@@ -1,0 +1,54 @@
+# Publica o site do GitHub Pages a partir do CONTEÚDO da pasta
+# jogo/ na raiz do site: https://guinspace.github.io/PokeTCGuin/
+# abre o jogo direto, sem redirecionar p/ /jogo/ e sem shim.
+# Substituir o conteúdo de jogo/ (como sempre) republica o site
+# sozinho; nada fora de jogo/ precisa mudar a cada versão.
+# Requer uma única configuração no GitHub: Settings > Pages >
+# Build and deployment > Source = "GitHub Actions".
+name: Publicar site (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'jogo/**'
+      - '.github/workflows/publicar-site.yml'
+  # O workflow "Importar projeto" commita com o GITHUB_TOKEN, e
+  # push de GITHUB_TOKEN não dispara outro workflow: sem isto,
+  # subir o projeto.zip atualizaria o repositório mas não o site.
+  workflow_run:
+    workflows: ['Importar projeto']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Um deploy por vez; não cancela o que já está publicando.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    # Via workflow_run, só publica se a importação deu certo.
+    if: >-
+      github.event_name != 'workflow_run' ||
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Enviar conteúdo de jogo/ como raiz do site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: jogo
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
