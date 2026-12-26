@@ -14,7 +14,7 @@ Funciona direto no navegador, inclusive no celular deitado. Onde o navegador per
 
 **[⬇ Baixar o jogo em zip (v0.16.6)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.16.6-jogo.zip)**
 
-O zip tem só o necessário para jogar: `Jogo.exe`, a pasta `jogo/` e a pasta `save/` vazia. Não precisa instalar nada:
+O zip vem com o necessário para jogar: `Jogo.exe`, a pasta `jogo/` e a pasta `save/` vazia. Não precisa instalar nada:
 
 1. Extraia o zip numa pasta qualquer.
 2. Abra o `Jogo.exe`.
@@ -73,10 +73,7 @@ Quem clona leva o projeto inteiro, incluindo o `Jogo.exe` pronto na raiz. A vers
 
 As mudanças de cada versão ficam em **[CHANGELOG.md](CHANGELOG.md)**.
 
-## Créditos
-
-O jogo foi produzido com o auxílio do Muse, da Meta.
-
 ## Aviso
 
 Projeto de fã, feito para uso pessoal e sem fins lucrativos. Não tem afiliação com Nintendo, Game Freak ou The Pokémon Company. Pokémon e os nomes das cartas pertencem aos seus respectivos donos.
+O jogo foi produzido com o auxílio do Muse, da Meta.
