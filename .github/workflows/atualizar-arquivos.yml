@@ -1,0 +1,769 @@
+# Atualização sem navegador: enviar arquivos de TEXTO para
+# .atualizacoes/ (manifesto.json + partes .b64) dispara este workflow,
+# que grava os arquivos finais (binários inclusive) nos destinos do
+# manifesto, remove .atualizacoes/, commita na main, cria/atualiza a
+# release se o manifesto pedir (zip limpo só Jogo.exe + jogo/ +
+# save/ vazia, via gh release create/upload --clobber) e republica o
+# Pages a partir de jogo/. Assim o conector do GitHub (que só envia
+# texto) atualiza imagens, Jogo.exe e releases sem abrir o site.
+# save/ e .github/workflows/ são recusados pelo script.
+# Instruções completas: INSTRUCOES-ATUALIZACAO-SEM-NAVEGADOR.md
+# (guardado fora do repositório, junto das ferramentas internas).
+name: Atualizar arquivos
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.atualizacoes/**'
+  # Repetir manualmente se uma execução falhar (ex.: push concorrente);
+  # com .atualizacoes/ presente na main, ele tenta de novo.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+# Uma atualização por vez; não cancela a que já está aplicando.
+concurrency:
+  group: atualizar-arquivos
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Aplicar manifesto, remover .atualizacoes e commitar
+        run: |
+          python3 - --commit <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica uma atualização enviada em .atualizacoes/ (manifesto JSON +
+          partes em base64), remove .atualizacoes/ e, com --commit, commita e
+          faz push para a main. Roda dentro do workflow atualizar-arquivos.yml
+          (cópia embutida no YAML); esta é a cópia de referência/teste local.
+
+          Formato do manifesto (.atualizacoes/manifesto.json):
+          {
+            "mensagem": "texto do commit (opcional)",
+            "arquivos": [
+              {"destino": "jogo/imagens/ícone novo.png",
+               "partes": ["0001-0001.b64", "0001-0002.b64"],
+               "sha256": "<hex opcional>"},
+              {"destino": "README.md", "base64": "<base64 inline>"},
+              {"destino": "jogo/arquivo-velho.js", "apagar": true}
+            ],
+            "release": {                      // opcional
+              "tag": "v0.17.0",
+              "titulo": "PokéTCGuin v0.17.0", // opcional
+              "notas": "texto da release",    // opcional
+              "asset": "PokemonTCG-v0.17.0-jogo.zip"  // opcional
+            }
+          }
+          Com "release", depois do commit o workflow monta o zip limpo
+          (só Jogo.exe + jogo/ sem .md + save/ e save/carreira/ vazias) a
+          partir do repositório atualizado e cria a release ou atualiza o
+          asset dela com gh release create/upload --clobber, sem navegador.
+          "arquivos" pode vir vazio/ausente se for só release.
+          As partes são arquivos de texto dentro de .atualizacoes/, concatenados
+          na ordem, ignorando espaços/quebras de linha, e decodificados como
+          base64. Serve para binários (imagens, Jogo.exe) e textos grandes,
+          que o conector do GitHub só envia como texto.
+          """
+          import base64
+          import binascii
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          RAIZ = Path.cwd().resolve()
+          PASTA = RAIZ / ".atualizacoes"
+          MAX_TOTAL = 95 * 1024 * 1024      # limite de arquivo do GitHub é 100 MB
+          MAX_ARQUIVOS = 200
+          MAX_PARTES = 2000
+          # Onde o pedido de release fica entre o passo de aplicar/commitar e o
+          # passo de publicar a release (o manifesto é apagado junto de
+          # .atualizacoes/ antes disso).
+          RELEASE_JSON = Path(os.environ.get(
+              "ATUALIZACAO_RELEASE_JSON", "/tmp/atualizacao-release.json"))
+
+
+          def erro(msg):
+              print(f"ERRO: {msg}", file=sys.stderr)
+              sys.exit(1)
+
+
+          def validar_destino(destino):
+              """Destino relativo seguro dentro do repositório, ou encerra."""
+              if not isinstance(destino, str) or not destino.strip():
+                  erro(f"destino inválido: {destino!r}")
+              if "\\" in destino or "\x00" in destino:
+                  erro(f"destino com caractere inválido: {destino!r}")
+              p = PurePosixPath(destino)
+              if p.is_absolute() or destino.startswith("/") or ":" in p.parts[0]:
+                  erro(f"destino absoluto não permitido: {destino!r}")
+              partes = [x for x in p.parts if x not in ("", ".")]
+              if not partes or any(x == ".." for x in partes):
+                  erro(f"destino fora do repositório: {destino!r}")
+              limpo = "/".join(partes)
+              baixo = limpo.casefold()
+              if baixo == "save" or baixo.startswith("save/"):
+                  erro(f"destino em save/ nunca é aceito: {destino!r}")
+              if baixo == ".git" or baixo.startswith(".git/"):
+                  erro(f"destino em .git/ não permitido: {destino!r}")
+              if baixo == ".atualizacoes" or baixo.startswith(".atualizacoes/"):
+                  erro(f"destino dentro de .atualizacoes/ não permitido: {destino!r}")
+              if baixo.startswith(".github/workflows/"):
+                  erro("workflow não pode ser alterado por este mecanismo "
+                       f"(limite do token do GitHub Actions): {destino!r}")
+              if baixo == "projeto.zip":
+                  erro("projeto.zip não é aceito por este mecanismo; "
+                       "envie os arquivos finais diretamente")
+              return limpo
+
+
+          def caminho_seguro(destino_limpo):
+              """Path absoluto do destino, garantindo que nenhum componente
+              existente seja symlink e que o resultado fique na raiz do repo."""
+              alvo = RAIZ.joinpath(*destino_limpo.split("/"))
+              atual = RAIZ
+              for parte in destino_limpo.split("/")[:-1]:
+                  atual = atual / parte
+                  if atual.is_symlink():
+                      erro(f"pasta com symlink no caminho: {destino_limpo!r}")
+                  if atual.exists() and not atual.is_dir():
+                      erro(f"componente do caminho não é pasta: {destino_limpo!r}")
+              if alvo.is_symlink():
+                  erro(f"destino é symlink: {destino_limpo!r}")
+              if alvo.exists() and alvo.is_dir():
+                  erro(f"destino é uma pasta existente: {destino_limpo!r}")
+              if RAIZ not in alvo.resolve().parents and alvo.resolve() != RAIZ:
+                  erro(f"destino resolve para fora do repositório: {destino_limpo!r}")
+              return alvo
+
+
+          def ler_parte(nome):
+              if not isinstance(nome, str) or "\\" in nome:
+                  erro(f"nome de parte inválido: {nome!r}")
+              p = PurePosixPath(nome)
+              partes = [x for x in p.parts if x not in ("", ".")]
+              if p.is_absolute() or not partes or any(x == ".." for x in partes):
+                  erro(f"parte fora de .atualizacoes/: {nome!r}")
+              caminho = PASTA.joinpath(*partes)
+              if caminho.is_symlink() or not caminho.is_file():
+                  erro(f"parte não encontrada: {nome!r}")
+              if PASTA.resolve() not in caminho.resolve().parents:
+                  erro(f"parte resolve para fora de .atualizacoes/: {nome!r}")
+              return caminho.read_text(encoding="ascii", errors="strict")
+
+
+          def decodificar(item, destino):
+              if "base64" in item and "partes" in item:
+                  erro(f"{destino!r}: use 'base64' ou 'partes', não os dois")
+              if "base64" in item:
+                  if not isinstance(item["base64"], str):
+                      erro(f"{destino!r}: 'base64' precisa ser texto")
+                  texto = item["base64"]
+              elif "partes" in item:
+                  nomes = item["partes"]
+                  if (not isinstance(nomes, list) or not nomes
+                          or len(nomes) > MAX_PARTES):
+                      erro(f"{destino!r}: 'partes' precisa ser lista de 1 a "
+                           f"{MAX_PARTES} nomes")
+                  texto = "".join(ler_parte(n) for n in nomes)
+              else:
+                  erro(f"{destino!r}: falta 'base64', 'partes' ou 'apagar': true")
+              compacto = "".join(texto.split())
+              try:
+                  dados = base64.b64decode(compacto, validate=True)
+              except (binascii.Error, ValueError) as e:
+                  erro(f"{destino!r}: base64 inválido ({e})")
+              esperado = item.get("sha256")
+              if esperado is not None:
+                  real = hashlib.sha256(dados).hexdigest()
+                  if not isinstance(esperado, str) or esperado.lower() != real:
+                      erro(f"{destino!r}: sha256 não confere "
+                           f"(esperado {esperado!r}, obtido {real})")
+              return dados
+
+
+          def git(*args, check=True):
+              return subprocess.run(["git", *args], cwd=RAIZ, check=check,
+                                    text=True, capture_output=True)
+
+
+          def validar_release(spec):
+              """Normaliza o pedido de release do manifesto, ou encerra."""
+              if spec is None:
+                  return None
+              if not isinstance(spec, dict):
+                  erro("'release' precisa ser um objeto JSON")
+              tag = spec.get("tag")
+              if (not isinstance(tag, str)
+                      or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", tag)
+                      or ".." in tag):
+                  erro(f"tag de release inválida: {tag!r}")
+              asset = spec.get("asset") or f"PokemonTCG-{tag}-jogo.zip"
+              if (not isinstance(asset, str) or "/" in asset or "\\" in asset
+                      or not asset.endswith(".zip") or len(asset) > 120):
+                  erro(f"nome de asset inválido: {asset!r}")
+              titulo = spec.get("titulo") or f"PokéTCGuin {tag}"
+              notas = spec.get("notas") or (
+                  "Baixe o zip, extraia e abra o Jogo.exe.\n\n"
+                  "Jogar na web: https://guinspace.github.io/PokeTCGuin/")
+              if not isinstance(titulo, str) or not isinstance(notas, str):
+                  erro("'titulo' e 'notas' da release precisam ser texto")
+              return {"tag": tag, "asset": asset,
+                      "titulo": " ".join(titulo.split())[:120],
+                      "notas": notas[:10000]}
+
+
+          def montar_zip_limpo(asset):
+              """Zip só com o necessário para jogar: Jogo.exe + jogo/ (sem .md,
+              sem __pycache__) + save/ e save/carreira/ vazias."""
+              exe = RAIZ / "Jogo.exe"
+              jogo = RAIZ / "jogo"
+              if not exe.is_file() or exe.is_symlink():
+                  erro("Jogo.exe não encontrado na raiz do repositório")
+              if not jogo.is_dir():
+                  erro("pasta jogo/ não encontrada no repositório")
+              destino_zip = Path("/tmp") / asset
+              arquivos = [exe]
+              for caminho in sorted(jogo.rglob("*")):
+                  if caminho.is_symlink():
+                      erro(f"symlink dentro de jogo/: {caminho}")
+                  if not caminho.is_file():
+                      continue
+                  if caminho.suffix.casefold() == ".md":
+                      continue
+                  if "__pycache__" in caminho.parts or caminho.suffix == ".pyc":
+                      continue
+                  arquivos.append(caminho)
+              with zipfile.ZipFile(destino_zip, "w", zipfile.ZIP_DEFLATED,
+                                   compresslevel=9) as z:
+                  for caminho in arquivos:
+                      info = zipfile.ZipInfo(
+                          caminho.relative_to(RAIZ).as_posix(),
+                          date_time=(1980, 1, 1, 0, 0, 0))
+                      info.compress_type = zipfile.ZIP_DEFLATED
+                      info.external_attr = 0o644 << 16
+                      z.writestr(info, caminho.read_bytes())
+                  for pasta in ("save/", "save/carreira/"):
+                      info = zipfile.ZipInfo(pasta, date_time=(1980, 1, 1, 0, 0, 0))
+                      info.external_attr = 0o755 << 16
+                      z.writestr(info, b"")
+              print(f"zip montado: {destino_zip} "
+                    f"({destino_zip.stat().st_size} bytes, "
+                    f"{len(arquivos)} arquivos + save/ vazia)")
+              return destino_zip
+
+
+          def publicar_release():
+              """Passo --release: lê o pedido salvo, monta o zip limpo do repo
+              já atualizado e cria a release ou troca o asset (gh + GITHUB_TOKEN)."""
+              if not RELEASE_JSON.is_file():
+                  print("manifesto não pediu release; nada a fazer")
+                  return
+              spec = validar_release(json.loads(
+                  RELEASE_JSON.read_text(encoding="utf-8")))
+              zip_path = montar_zip_limpo(spec["asset"])
+              existe = subprocess.run(
+                  ["gh", "release", "view", spec["tag"]],
+                  cwd=RAIZ, capture_output=True, text=True).returncode == 0
+              if existe:
+                  subprocess.run(["gh", "release", "edit", spec["tag"],
+                                  "--title", spec["titulo"],
+                                  "--notes", spec["notas"]],
+                                 cwd=RAIZ, check=True)
+                  subprocess.run(["gh", "release", "upload", spec["tag"],
+                                  str(zip_path), "--clobber"],
+                                 cwd=RAIZ, check=True)
+                  print(f"release {spec['tag']} atualizada, asset trocado")
+              else:
+                  subprocess.run(["gh", "release", "create", spec["tag"],
+                                  str(zip_path),
+                                  "--title", spec["titulo"],
+                                  "--notes", spec["notas"],
+                                  "--target", "main"],
+                                 cwd=RAIZ, check=True)
+                  print(f"release {spec['tag']} criada com {spec['asset']}")
+
+
+          def main():
+              if "--release" in sys.argv[1:]:
+                  publicar_release()
+                  return
+              fazer_commit = "--commit" in sys.argv[1:]
+              manifesto_path = PASTA / "manifesto.json"
+              if not manifesto_path.is_file():
+                  erro(".atualizacoes/manifesto.json não encontrado")
+              try:
+                  manifesto = json.loads(manifesto_path.read_text(encoding="utf-8"))
+              except (ValueError, UnicodeDecodeError) as e:
+                  erro(f"manifesto.json inválido: {e}")
+              if not isinstance(manifesto, dict):
+                  erro("manifesto precisa ser um objeto JSON")
+              release = validar_release(manifesto.get("release"))
+              itens = manifesto.get("arquivos") or []
+              if not isinstance(itens, list) or len(itens) > MAX_ARQUIVOS:
+                  erro(f"'arquivos' precisa ser lista de até {MAX_ARQUIVOS} itens")
+              if not itens and release is None:
+                  erro("manifesto sem 'arquivos' e sem 'release': nada a fazer")
+
+              # Valida e decodifica TUDO antes de escrever qualquer arquivo:
+              # manifesto inválido não deixa o repositório meio atualizado.
+              operacoes = []          # (destino_limpo, alvo, dados|None=apagar)
+              vistos = set()
+              total = 0
+              for item in itens:
+                  if not isinstance(item, dict):
+                      erro(f"item inválido no manifesto: {item!r}")
+                  destino = validar_destino(item.get("destino"))
+                  if destino.casefold() in vistos:
+                      erro(f"destino repetido no manifesto: {destino!r}")
+                  vistos.add(destino.casefold())
+                  alvo = caminho_seguro(destino)
+                  if item.get("apagar") is True:
+                      if "base64" in item or "partes" in item:
+                          erro(f"{destino!r}: 'apagar' não combina com conteúdo")
+                      operacoes.append((destino, alvo, None))
+                  else:
+                      dados = decodificar(item, destino)
+                      total += len(dados)
+                      if total > MAX_TOTAL:
+                          erro(f"total decodificado passa de {MAX_TOTAL} bytes")
+                      operacoes.append((destino, alvo, dados))
+
+              for destino, alvo, dados in operacoes:
+                  if dados is None:
+                      if alvo.exists():
+                          alvo.unlink()
+                          print(f"apagado: {destino}")
+                      else:
+                          print(f"já não existia: {destino}")
+                  else:
+                      alvo.parent.mkdir(parents=True, exist_ok=True)
+                      tmp = alvo.parent / (alvo.name + ".tmp-atualizacao")
+                      tmp.write_bytes(dados)
+                      os.replace(tmp, alvo)
+                      print(f"gravado: {destino} ({len(dados)} bytes)")
+
+              if release is not None:
+                  RELEASE_JSON.write_text(
+                      json.dumps(release, ensure_ascii=False), encoding="utf-8")
+                  print(f"release pedida: {release['tag']} ({release['asset']})")
+              elif RELEASE_JSON.exists():
+                  RELEASE_JSON.unlink()
+
+              # Remove a pasta de atualização inteira (manifesto + partes).
+              for caminho in sorted(PASTA.rglob("*"), reverse=True):
+                  if caminho.is_dir() and not caminho.is_symlink():
+                      caminho.rmdir()
+                  else:
+                      caminho.unlink()
+              PASTA.rmdir()
+              print("removido: .atualizacoes/")
+
+              if not fazer_commit:
+                  return
+              mensagem = manifesto.get("mensagem")
+              if not isinstance(mensagem, str) or not mensagem.strip():
+                  mensagem = "Atualizar arquivos"
+              mensagem = " ".join(mensagem.split())[:120]
+              git("config", "user.name", "github-actions[bot]")
+              git("config", "user.email",
+                  "41898282+github-actions[bot]@users.noreply.github.com")
+              git("add", "-A", "--", ".atualizacoes",
+                  *[d for d, _, _ in operacoes])
+              if git("diff", "--cached", "--quiet", check=False).returncode == 0:
+                  print("nada para commitar")
+                  return
+              git("commit", "-m", mensagem)
+              git("push", "origin", "HEAD:main")
+              print(f"commit enviado: {mensagem}")
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+      - name: Criar ou atualizar release (se o manifesto pediu)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          python3 - --release <<'PYEOF'
+          #!/usr/bin/env python3
+          """Aplica uma atualização enviada em .atualizacoes/ (manifesto JSON +
+          partes em base64), remove .atualizacoes/ e, com --commit, commita e
+          faz push para a main. Roda dentro do workflow atualizar-arquivos.yml
+          (cópia embutida no YAML); esta é a cópia de referência/teste local.
+
+          Formato do manifesto (.atualizacoes/manifesto.json):
+          {
+            "mensagem": "texto do commit (opcional)",
+            "arquivos": [
+              {"destino": "jogo/imagens/ícone novo.png",
+               "partes": ["0001-0001.b64", "0001-0002.b64"],
+               "sha256": "<hex opcional>"},
+              {"destino": "README.md", "base64": "<base64 inline>"},
+              {"destino": "jogo/arquivo-velho.js", "apagar": true}
+            ],
+            "release": {                      // opcional
+              "tag": "v0.17.0",
+              "titulo": "PokéTCGuin v0.17.0", // opcional
+              "notas": "texto da release",    // opcional
+              "asset": "PokemonTCG-v0.17.0-jogo.zip"  // opcional
+            }
+          }
+          Com "release", depois do commit o workflow monta o zip limpo
+          (só Jogo.exe + jogo/ sem .md + save/ e save/carreira/ vazias) a
+          partir do repositório atualizado e cria a release ou atualiza o
+          asset dela com gh release create/upload --clobber, sem navegador.
+          "arquivos" pode vir vazio/ausente se for só release.
+          As partes são arquivos de texto dentro de .atualizacoes/, concatenados
+          na ordem, ignorando espaços/quebras de linha, e decodificados como
+          base64. Serve para binários (imagens, Jogo.exe) e textos grandes,
+          que o conector do GitHub só envia como texto.
+          """
+          import base64
+          import binascii
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          import sys
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          RAIZ = Path.cwd().resolve()
+          PASTA = RAIZ / ".atualizacoes"
+          MAX_TOTAL = 95 * 1024 * 1024      # limite de arquivo do GitHub é 100 MB
+          MAX_ARQUIVOS = 200
+          MAX_PARTES = 2000
+          # Onde o pedido de release fica entre o passo de aplicar/commitar e o
+          # passo de publicar a release (o manifesto é apagado junto de
+          # .atualizacoes/ antes disso).
+          RELEASE_JSON = Path(os.environ.get(
+              "ATUALIZACAO_RELEASE_JSON", "/tmp/atualizacao-release.json"))
+
+
+          def erro(msg):
+              print(f"ERRO: {msg}", file=sys.stderr)
+              sys.exit(1)
+
+
+          def validar_destino(destino):
+              """Destino relativo seguro dentro do repositório, ou encerra."""
+              if not isinstance(destino, str) or not destino.strip():
+                  erro(f"destino inválido: {destino!r}")
+              if "\\" in destino or "\x00" in destino:
+                  erro(f"destino com caractere inválido: {destino!r}")
+              p = PurePosixPath(destino)
+              if p.is_absolute() or destino.startswith("/") or ":" in p.parts[0]:
+                  erro(f"destino absoluto não permitido: {destino!r}")
+              partes = [x for x in p.parts if x not in ("", ".")]
+              if not partes or any(x == ".." for x in partes):
+                  erro(f"destino fora do repositório: {destino!r}")
+              limpo = "/".join(partes)
+              baixo = limpo.casefold()
+              if baixo == "save" or baixo.startswith("save/"):
+                  erro(f"destino em save/ nunca é aceito: {destino!r}")
+              if baixo == ".git" or baixo.startswith(".git/"):
+                  erro(f"destino em .git/ não permitido: {destino!r}")
+              if baixo == ".atualizacoes" or baixo.startswith(".atualizacoes/"):
+                  erro(f"destino dentro de .atualizacoes/ não permitido: {destino!r}")
+              if baixo.startswith(".github/workflows/"):
+                  erro("workflow não pode ser alterado por este mecanismo "
+                       f"(limite do token do GitHub Actions): {destino!r}")
+              if baixo == "projeto.zip":
+                  erro("projeto.zip não é aceito por este mecanismo; "
+                       "envie os arquivos finais diretamente")
+              return limpo
+
+
+          def caminho_seguro(destino_limpo):
+              """Path absoluto do destino, garantindo que nenhum componente
+              existente seja symlink e que o resultado fique na raiz do repo."""
+              alvo = RAIZ.joinpath(*destino_limpo.split("/"))
+              atual = RAIZ
+              for parte in destino_limpo.split("/")[:-1]:
+                  atual = atual / parte
+                  if atual.is_symlink():
+                      erro(f"pasta com symlink no caminho: {destino_limpo!r}")
+                  if atual.exists() and not atual.is_dir():
+                      erro(f"componente do caminho não é pasta: {destino_limpo!r}")
+              if alvo.is_symlink():
+                  erro(f"destino é symlink: {destino_limpo!r}")
+              if alvo.exists() and alvo.is_dir():
+                  erro(f"destino é uma pasta existente: {destino_limpo!r}")
+              if RAIZ not in alvo.resolve().parents and alvo.resolve() != RAIZ:
+                  erro(f"destino resolve para fora do repositório: {destino_limpo!r}")
+              return alvo
+
+
+          def ler_parte(nome):
+              if not isinstance(nome, str) or "\\" in nome:
+                  erro(f"nome de parte inválido: {nome!r}")
+              p = PurePosixPath(nome)
+              partes = [x for x in p.parts if x not in ("", ".")]
+              if p.is_absolute() or not partes or any(x == ".." for x in partes):
+                  erro(f"parte fora de .atualizacoes/: {nome!r}")
+              caminho = PASTA.joinpath(*partes)
+              if caminho.is_symlink() or not caminho.is_file():
+                  erro(f"parte não encontrada: {nome!r}")
+              if PASTA.resolve() not in caminho.resolve().parents:
+                  erro(f"parte resolve para fora de .atualizacoes/: {nome!r}")
+              return caminho.read_text(encoding="ascii", errors="strict")
+
+
+          def decodificar(item, destino):
+              if "base64" in item and "partes" in item:
+                  erro(f"{destino!r}: use 'base64' ou 'partes', não os dois")
+              if "base64" in item:
+                  if not isinstance(item["base64"], str):
+                      erro(f"{destino!r}: 'base64' precisa ser texto")
+                  texto = item["base64"]
+              elif "partes" in item:
+                  nomes = item["partes"]
+                  if (not isinstance(nomes, list) or not nomes
+                          or len(nomes) > MAX_PARTES):
+                      erro(f"{destino!r}: 'partes' precisa ser lista de 1 a "
+                           f"{MAX_PARTES} nomes")
+                  texto = "".join(ler_parte(n) for n in nomes)
+              else:
+                  erro(f"{destino!r}: falta 'base64', 'partes' ou 'apagar': true")
+              compacto = "".join(texto.split())
+              try:
+                  dados = base64.b64decode(compacto, validate=True)
+              except (binascii.Error, ValueError) as e:
+                  erro(f"{destino!r}: base64 inválido ({e})")
+              esperado = item.get("sha256")
+              if esperado is not None:
+                  real = hashlib.sha256(dados).hexdigest()
+                  if not isinstance(esperado, str) or esperado.lower() != real:
+                      erro(f"{destino!r}: sha256 não confere "
+                           f"(esperado {esperado!r}, obtido {real})")
+              return dados
+
+
+          def git(*args, check=True):
+              return subprocess.run(["git", *args], cwd=RAIZ, check=check,
+                                    text=True, capture_output=True)
+
+
+          def validar_release(spec):
+              """Normaliza o pedido de release do manifesto, ou encerra."""
+              if spec is None:
+                  return None
+              if not isinstance(spec, dict):
+                  erro("'release' precisa ser um objeto JSON")
+              tag = spec.get("tag")
+              if (not isinstance(tag, str)
+                      or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}", tag)
+                      or ".." in tag):
+                  erro(f"tag de release inválida: {tag!r}")
+              asset = spec.get("asset") or f"PokemonTCG-{tag}-jogo.zip"
+              if (not isinstance(asset, str) or "/" in asset or "\\" in asset
+                      or not asset.endswith(".zip") or len(asset) > 120):
+                  erro(f"nome de asset inválido: {asset!r}")
+              titulo = spec.get("titulo") or f"PokéTCGuin {tag}"
+              notas = spec.get("notas") or (
+                  "Baixe o zip, extraia e abra o Jogo.exe.\n\n"
+                  "Jogar na web: https://guinspace.github.io/PokeTCGuin/")
+              if not isinstance(titulo, str) or not isinstance(notas, str):
+                  erro("'titulo' e 'notas' da release precisam ser texto")
+              return {"tag": tag, "asset": asset,
+                      "titulo": " ".join(titulo.split())[:120],
+                      "notas": notas[:10000]}
+
+
+          def montar_zip_limpo(asset):
+              """Zip só com o necessário para jogar: Jogo.exe + jogo/ (sem .md,
+              sem __pycache__) + save/ e save/carreira/ vazias."""
+              exe = RAIZ / "Jogo.exe"
+              jogo = RAIZ / "jogo"
+              if not exe.is_file() or exe.is_symlink():
+                  erro("Jogo.exe não encontrado na raiz do repositório")
+              if not jogo.is_dir():
+                  erro("pasta jogo/ não encontrada no repositório")
+              destino_zip = Path("/tmp") / asset
+              arquivos = [exe]
+              for caminho in sorted(jogo.rglob("*")):
+                  if caminho.is_symlink():
+                      erro(f"symlink dentro de jogo/: {caminho}")
+                  if not caminho.is_file():
+                      continue
+                  if caminho.suffix.casefold() == ".md":
+                      continue
+                  if "__pycache__" in caminho.parts or caminho.suffix == ".pyc":
+                      continue
+                  arquivos.append(caminho)
+              with zipfile.ZipFile(destino_zip, "w", zipfile.ZIP_DEFLATED,
+                                   compresslevel=9) as z:
+                  for caminho in arquivos:
+                      info = zipfile.ZipInfo(
+                          caminho.relative_to(RAIZ).as_posix(),
+                          date_time=(1980, 1, 1, 0, 0, 0))
+                      info.compress_type = zipfile.ZIP_DEFLATED
+                      info.external_attr = 0o644 << 16
+                      z.writestr(info, caminho.read_bytes())
+                  for pasta in ("save/", "save/carreira/"):
+                      info = zipfile.ZipInfo(pasta, date_time=(1980, 1, 1, 0, 0, 0))
+                      info.external_attr = 0o755 << 16
+                      z.writestr(info, b"")
+              print(f"zip montado: {destino_zip} "
+                    f"({destino_zip.stat().st_size} bytes, "
+                    f"{len(arquivos)} arquivos + save/ vazia)")
+              return destino_zip
+
+
+          def publicar_release():
+              """Passo --release: lê o pedido salvo, monta o zip limpo do repo
+              já atualizado e cria a release ou troca o asset (gh + GITHUB_TOKEN)."""
+              if not RELEASE_JSON.is_file():
+                  print("manifesto não pediu release; nada a fazer")
+                  return
+              spec = validar_release(json.loads(
+                  RELEASE_JSON.read_text(encoding="utf-8")))
+              zip_path = montar_zip_limpo(spec["asset"])
+              existe = subprocess.run(
+                  ["gh", "release", "view", spec["tag"]],
+                  cwd=RAIZ, capture_output=True, text=True).returncode == 0
+              if existe:
+                  subprocess.run(["gh", "release", "edit", spec["tag"],
+                                  "--title", spec["titulo"],
+                                  "--notes", spec["notas"]],
+                                 cwd=RAIZ, check=True)
+                  subprocess.run(["gh", "release", "upload", spec["tag"],
+                                  str(zip_path), "--clobber"],
+                                 cwd=RAIZ, check=True)
+                  print(f"release {spec['tag']} atualizada, asset trocado")
+              else:
+                  subprocess.run(["gh", "release", "create", spec["tag"],
+                                  str(zip_path),
+                                  "--title", spec["titulo"],
+                                  "--notes", spec["notas"],
+                                  "--target", "main"],
+                                 cwd=RAIZ, check=True)
+                  print(f"release {spec['tag']} criada com {spec['asset']}")
+
+
+          def main():
+              if "--release" in sys.argv[1:]:
+                  publicar_release()
+                  return
+              fazer_commit = "--commit" in sys.argv[1:]
+              manifesto_path = PASTA / "manifesto.json"
+              if not manifesto_path.is_file():
+                  erro(".atualizacoes/manifesto.json não encontrado")
+              try:
+                  manifesto = json.loads(manifesto_path.read_text(encoding="utf-8"))
+              except (ValueError, UnicodeDecodeError) as e:
+                  erro(f"manifesto.json inválido: {e}")
+              if not isinstance(manifesto, dict):
+                  erro("manifesto precisa ser um objeto JSON")
+              release = validar_release(manifesto.get("release"))
+              itens = manifesto.get("arquivos") or []
+              if not isinstance(itens, list) or len(itens) > MAX_ARQUIVOS:
+                  erro(f"'arquivos' precisa ser lista de até {MAX_ARQUIVOS} itens")
+              if not itens and release is None:
+                  erro("manifesto sem 'arquivos' e sem 'release': nada a fazer")
+
+              # Valida e decodifica TUDO antes de escrever qualquer arquivo:
+              # manifesto inválido não deixa o repositório meio atualizado.
+              operacoes = []          # (destino_limpo, alvo, dados|None=apagar)
+              vistos = set()
+              total = 0
+              for item in itens:
+                  if not isinstance(item, dict):
+                      erro(f"item inválido no manifesto: {item!r}")
+                  destino = validar_destino(item.get("destino"))
+                  if destino.casefold() in vistos:
+                      erro(f"destino repetido no manifesto: {destino!r}")
+                  vistos.add(destino.casefold())
+                  alvo = caminho_seguro(destino)
+                  if item.get("apagar") is True:
+                      if "base64" in item or "partes" in item:
+                          erro(f"{destino!r}: 'apagar' não combina com conteúdo")
+                      operacoes.append((destino, alvo, None))
+                  else:
+                      dados = decodificar(item, destino)
+                      total += len(dados)
+                      if total > MAX_TOTAL:
+                          erro(f"total decodificado passa de {MAX_TOTAL} bytes")
+                      operacoes.append((destino, alvo, dados))
+
+              for destino, alvo, dados in operacoes:
+                  if dados is None:
+                      if alvo.exists():
+                          alvo.unlink()
+                          print(f"apagado: {destino}")
+                      else:
+                          print(f"já não existia: {destino}")
+                  else:
+                      alvo.parent.mkdir(parents=True, exist_ok=True)
+                      tmp = alvo.parent / (alvo.name + ".tmp-atualizacao")
+                      tmp.write_bytes(dados)
+                      os.replace(tmp, alvo)
+                      print(f"gravado: {destino} ({len(dados)} bytes)")
+
+              if release is not None:
+                  RELEASE_JSON.write_text(
+                      json.dumps(release, ensure_ascii=False), encoding="utf-8")
+                  print(f"release pedida: {release['tag']} ({release['asset']})")
+              elif RELEASE_JSON.exists():
+                  RELEASE_JSON.unlink()
+
+              # Remove a pasta de atualização inteira (manifesto + partes).
+              for caminho in sorted(PASTA.rglob("*"), reverse=True):
+                  if caminho.is_dir() and not caminho.is_symlink():
+                      caminho.rmdir()
+                  else:
+                      caminho.unlink()
+              PASTA.rmdir()
+              print("removido: .atualizacoes/")
+
+              if not fazer_commit:
+                  return
+              mensagem = manifesto.get("mensagem")
+              if not isinstance(mensagem, str) or not mensagem.strip():
+                  mensagem = "Atualizar arquivos"
+              mensagem = " ".join(mensagem.split())[:120]
+              git("config", "user.name", "github-actions[bot]")
+              git("config", "user.email",
+                  "41898282+github-actions[bot]@users.noreply.github.com")
+              git("add", "-A", "--", ".atualizacoes",
+                  *[d for d, _, _ in operacoes])
+              if git("diff", "--cached", "--quiet", check=False).returncode == 0:
+                  print("nada para commitar")
+                  return
+              git("commit", "-m", mensagem)
+              git("push", "origin", "HEAD:main")
+              print(f"commit enviado: {mensagem}")
+
+
+          if __name__ == "__main__":
+              main()
+          PYEOF
+      # O push do commit acima usa o GITHUB_TOKEN e não dispara o
+      # workflow "Publicar site"; por isso o Pages é republicado aqui.
+      - uses: actions/configure-pages@v5
+      - name: Enviar conteúdo de jogo/ como raiz do site
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: jogo
+      - name: Publicar no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
