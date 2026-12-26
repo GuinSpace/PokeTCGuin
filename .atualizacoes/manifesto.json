@@ -1,0 +1,10 @@
+{
+  "mensagem": "Atualizar zip da v0.16.5",
+  "arquivos": [],
+  "release": {
+    "tag": "v0.16.5",
+    "titulo": "PokéTCGuin v0.16.5",
+    "notas": "Jogue na web: https://guinspace.github.io/PokeTCGuin/",
+    "asset": "PokemonTCG-v0.16.5-jogo.zip"
+  }
+}
