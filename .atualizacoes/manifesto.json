@@ -1,0 +1,10 @@
+{
+  "mensagem": "PokeTCGuin v0.16.6",
+  "arquivos": [],
+  "release": {
+    "tag": "v0.16.6",
+    "titulo": "PokéTCGuin v0.16.6",
+    "notas": "Correções de batalha. Jogue na web: https://guinspace.github.io/PokeTCGuin/",
+    "asset": "PokemonTCG-v0.16.6-jogo.zip"
+  }
+}
