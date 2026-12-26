@@ -138,6 +138,15 @@ let efeitos = {};
 let marcadores = {}; // Tera/Ancient/Future (v0.9.1, offline)
 let telaAtual = 'carreira';
 let batalha = null; // { state, tipoBatalha, recompensaAplicada }
+// Geração da partida: sequência global monotônica, nunca reaproveitada
+// (auditoria 2026-12-26). Antes ela nascia de (batalha?.geracao || 0) + 1:
+// ao sair, batalha virava null e a partida seguinte nascia com geração 1
+// de novo — os loops async da partida antiga passavam no teste
+// batalha.geracao === geracao e agiam na partida nova (dois loops de
+// espectador no IA vs IA). Agora cada partida recebe um número único,
+// maior que todos os anteriores, saia ela como sair.
+let geracaoBatalhaSeq = 0;
+function proximaGeracaoBatalha() { return ++geracaoBatalhaSeq; }
 let registroAberto = false; // registro retrátil no celular (v0.15.0)
 let ultimoPacote = null; // { colecao, itens: [{id, variante, nova}] }
 let editorDeck = null; // { id, nome, cartas: [{id, quantidade}] }
@@ -176,7 +185,10 @@ let selecaoIA = {
   deckLivreJogador: null, deckLivreIA: null, listaCompetitiva: null,
   deckIAvsIA1: null, deckIAvsIA2: null,
 };
-let historicoDeckAberto = null; // índice na lista exibida
+let historicoDeckAberto = null; // referência à entrada do histórico
+// (identidade do objeto, não índice: depois de uma revanche a lista
+// invertida ganha uma entrada no topo e o índice antigo passava a
+// apontar para outra partida, que abria sozinha — auditoria 2026-12-26)
 // Nomes de personagem da IA aleatória (v0.16.0): lista do arquivo
 // editável jogo/nomes-ia.txt (lida na abertura e ao entrar na tela
 // Batalhar); reserva embutida se o arquivo faltar/estiver vazio.
@@ -739,6 +751,17 @@ async function persistirCarreira() {
   // Topo em tempo real (v0.11.5): moedas e "Loja (x)"
   // acompanham recompensa, venda e compra/abertura de pacote.
   renderChrome();
+}
+// Grava a carreira capturada no início de uma operação async (ex.:
+// finalização da batalha), mesmo que carreiraAtual já seja outra
+// quando o await termina: a recompensa/vitrine daquela partida vai
+// para o arquivo da carreira dela, nunca para o da carreira nova.
+async function persistirCarreiraAlvo(carreira) {
+  if (!carreira) return;
+  if (carreiraAtual === carreira) return persistirCarreira();
+  await storeCareerFile(platform, carreira.arquivo, carreira.dados);
+  const entrada = carreiras.find((c) => c.arquivo === carreira.arquivo);
+  if (entrada) entrada.dados = carreira.dados;
 }
 
 async function carregarCatalogo(code) {
@@ -1570,7 +1593,7 @@ function telaHistorico() {
         <button class="botao destaque" data-hist-revanche="${idx}"
           ${atual?.jogavel ? '' : 'disabled'}>${esc(tr('enfrentarNovamente'))}</button>` : ''}
       </div></div>
-      ${historicoDeckAberto === idx && temDeck
+      ${historicoDeckAberto === h && temDeck
         ? `<div class="grade-cartas">${h.deckOponente.map((e) =>
             cartaTileHtml(e.id, {
               coracao: iconesCartaHtml(e.id, desejadas),
@@ -1585,8 +1608,9 @@ function telaHistorico() {
   app.querySelector('[data-voltar-carreira]').onclick = () => irPara('carreira');
   app.querySelectorAll('[data-hist-ver]').forEach((b) =>
     b.addEventListener('click', () => {
-      const idx = Number(b.dataset.histVer);
-      historicoDeckAberto = historicoDeckAberto === idx ? null : idx;
+      const entrada = historico[Number(b.dataset.histVer)];
+      historicoDeckAberto = historicoDeckAberto === entrada
+        ? null : entrada;
       telaHistorico();
     }));
   app.querySelectorAll('[data-hist-copiar]').forEach((b) =>
@@ -4053,6 +4077,11 @@ function telaIAvsIA() {
   return telaBatalhaIA();
 }
 function iniciarBatalhaIAvsIA(deckA, deckB) {
+  // Modal de leitura aberto não sobrevive ao início da partida: por
+  // teclado (Tab) dá p/ alcançar Começar/Enfrentar atrás do pop-up e
+  // a leitura ficava aberta sobre a partida nova (auditoria 2026-12-26).
+  fecharModal();
+  popupColecaoMudou = false;
   // Deck válido com poucos Básicos pode não posicionar Ativo no limite
   // de mulligans (startBattle 'semAtivo'); tenta outra semente em vez
   // de abrir a tela de preparação travada (v0.6.1).
@@ -4076,13 +4105,14 @@ function iniciarBatalhaIAvsIA(deckA, deckB) {
     if (startBattle(candidato).ok) state = candidato;
   }
   if (!state) { batalha = null; selecaoIA.modo = 'iaVsIa'; irPara('batalhaIA'); return; }
+  registroAberto = false; // cada partida começa com Registro fechado
   batalha = {
     state, tipoBatalha: 'iaVsIa', espectador: true, pausado: false,
     recompensaAplicada: true, recompensa: null, recompensaSalva: true,
     erroSalvarRecompensa: false, finalizando: null, tentativasFinalizar: 0,
     timerRevisao: null, selecaoMao: null, escolhaUI: null, arrastando: null,
     modoAlvo: null, suprimirClique: false, iaJogando: false,
-    destaqueUid: null, geracao: (batalha?.geracao || 0) + 1,
+    destaqueUid: null, geracao: proximaGeracaoBatalha(),
     moedaFace: sortearMoedaPartida(),
     animSnapshot: null, moedaInicialAnimada: false,
     animacaoAte: 0, animacoesAtivas: [], mascaraPromocaoUid: null,
@@ -4097,7 +4127,8 @@ function iniciarBatalhaIAvsIA(deckA, deckB) {
 // Pausar congela entre ações; Encerrar Disputa sai na hora. Sem
 // recompensa e sem tocar no save.
 async function rodarEspectadorIAvsIA() {
-  const { state, geracao } = batalha;
+  const alvo = batalha;
+  const { state, geracao } = alvo;
   batalha.iaJogando = true;
   try {
     telaBatalha();
@@ -4152,19 +4183,25 @@ async function rodarEspectadorIAvsIA() {
   } catch (e) {
     console.error('Falha no modo IA vs IA', e);
   } finally {
-    if (batalha && batalha.geracao === geracao) {
-      batalha.iaJogando = false;
-      batalha.mascaraPromocaoUid = null;
-      batalha.destaqueUid = null;
+    if (batalha === alvo) {
+      alvo.iaJogando = false;
+      alvo.mascaraPromocaoUid = null;
+      alvo.destaqueUid = null;
       // Assistiu até o fim: a vitrine troca (v0.13). Encerrar
-      // antes do fim não chega aqui com fase 'fim' disputada.
-      await trocarVitrineAposPartida().catch(() => {});
-      if (telaAtual === 'batalha') telaBatalha();
+      // antes do fim não chega aqui com fase 'fim' disputada. A
+      // vitrine é da partida capturada: se ele já saiu e começou
+      // outra durante o await, nada redesenha por cima dela.
+      await trocarVitrineAposPartida(alvo).catch(() => {});
+      if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
     }
   }
 }
 
 function iniciarBatalha(tipoBatalha, opcoes = {}) {
+  // Idem IA vs IA: Revanche/Enfrentar por teclado atrás da leitura
+  // fecha o pop-up ao iniciar (auditoria 2026-12-26).
+  fecharModal();
+  popupColecaoMudou = false;
   const dados = carreiraAtual.dados;
   // Batalhas da Carreira (aleatória/espelho/rival/revanche) usam o
   // deck ativo e só com ele jogável (v0.11.3): ativo inválido de
@@ -4289,13 +4326,14 @@ function iniciarBatalha(tipoBatalha, opcoes = {}) {
     iaB: true,
     premios,
   });
+  registroAberto = false; // cada partida/revanche começa fechado
   batalha = {
     state, tipoBatalha, meta, recompensaAplicada: false, recompensa: null,
     recompensaSalva: false, erroSalvarRecompensa: false,
     finalizando: null, tentativasFinalizar: 0, timerRevisao: null,
     selecaoMao: null, escolhaUI: null, arrastando: null, modoAlvo: null,
     suprimirClique: false, iaJogando: false, destaqueUid: null,
-    geracao: (batalha?.geracao || 0) + 1,
+    geracao: proximaGeracaoBatalha(),
     // Pokémon da cara da moeda: escolhido/sorteado uma vez por partida
     // e o mesmo em todas as jogadas de moeda dela.
     moedaFace: sortearMoedaPartida(),
@@ -4596,31 +4634,40 @@ function chatLogHtml(state) {
 // vs IA assistida até o fim — partidaDisputada em loja.js).
 // Desistência imediata/abrir-fechar não troca; vitrine nunca
 // sorteada continua p/ nascer ao abrir a loja.
-async function trocarVitrineAposPartida() {
-  if (!batalha || batalha.vitrineTrocada || !carreiraAtual) return;
-  if (!partidaDisputada(batalha.state)) return;
-  batalha.vitrineTrocada = true;
-  const { trocou } = trocarVitrine(carreiraAtual.dados, {
+// Identidade da partida (auditoria 2026-12-26): vitrine, registro e
+// finalização trabalham SEMPRE no objeto capturado (alvo) e na
+// carreira capturada, nunca no `batalha`/`carreiraAtual` globais
+// depois de um await. O pop-up de fim já está clicável enquanto a
+// finalização aguarda vitrine/save: clicar Revanche rápido trocava o
+// global e a finalização antiga retomava sobre a partida nova —
+// marcando a recompensa dela como salva sem gravar, ou creditando de
+// novo com dados misturados e histórico duplicado.
+async function trocarVitrineAposPartida(alvo = batalha,
+    carreira = carreiraAtual) {
+  if (!alvo || alvo.vitrineTrocada || !carreira) return;
+  if (!partidaDisputada(alvo.state)) return;
+  alvo.vitrineTrocada = true;
+  const { trocou } = trocarVitrine(carreira.dados, {
     cardsById: catalogs.en, listasCompetitivas: decksCompetitivos,
   });
-  if (trocou) await persistirCarreira().catch(() => {});
+  if (trocou) await persistirCarreiraAlvo(carreira).catch(() => {});
 }
-function registrarMotivoFimNoRegistro() {
-  if (!batalha || batalha.motivoNoRegistro) return;
-  batalha.motivoNoRegistro = true;
-  batalha.state.log.push({ chave: 'logMotivoFim',
-    params: { motivo: batalha.state.motivoVitoria },
-    turno: batalha.state.turno });
+function registrarMotivoFimNoRegistro(alvo = batalha) {
+  if (!alvo || alvo.motivoNoRegistro) return;
+  alvo.motivoNoRegistro = true;
+  alvo.state.log.push({ chave: 'logMotivoFim',
+    params: { motivo: alvo.state.motivoVitoria },
+    turno: alvo.state.turno });
 }
-function registrarRecompensaNoRegistro() {
-  if (!batalha || batalha.recompensaNoRegistro) return;
-  batalha.recompensaNoRegistro = true;
-  registrarMotivoFimNoRegistro();
-  const { state } = batalha;
-  const meta = batalha.meta || {};
+function registrarRecompensaNoRegistro(alvo = batalha) {
+  if (!alvo || alvo.recompensaNoRegistro) return;
+  alvo.recompensaNoRegistro = true;
+  registrarMotivoFimNoRegistro(alvo);
+  const { state } = alvo;
+  const meta = alvo.meta || {};
   const empurrar = (chave, params = {}) =>
     state.log.push({ chave, params, turno: state.turno });
-  if (batalha.espectador) {
+  if (alvo.espectador) {
     empurrar('semRecompensaEspectador');
     return;
   }
@@ -4634,7 +4681,7 @@ function registrarRecompensaNoRegistro() {
     empurrar('recompensaDesistencia');
     return;
   }
-  const r = batalha.recompensa || { moedas: 0, pacotes: 0 };
+  const r = alvo.recompensa || { moedas: 0, pacotes: 0 };
   empurrar('recompensaRecebida', {
     moedas: r.moedas,
     extra: (r.pacotes ? tr('recompensaPacote', { n: r.pacotes }) : '')
@@ -4648,34 +4695,48 @@ function registrarRecompensaNoRegistro() {
     empurrar('bonusPrimeiraVitoria', { n: r.bonusPrimeiraVitoria });
   }
 }
-function registrarErroSalvarNoRegistro() {
-  if (!batalha || batalha.erroSalvarNoRegistro) return;
-  batalha.erroSalvarNoRegistro = true;
-  registrarMotivoFimNoRegistro();
-  batalha.state.log.push({ chave: 'erroSalvarRecompensa',
-    params: {}, turno: batalha.state.turno });
+function registrarErroSalvarNoRegistro(alvo = batalha) {
+  if (!alvo || alvo.erroSalvarNoRegistro) return;
+  alvo.erroSalvarNoRegistro = true;
+  registrarMotivoFimNoRegistro(alvo);
+  alvo.state.log.push({ chave: 'erroSalvarRecompensa',
+    params: {}, turno: alvo.state.turno });
 }
-async function finalizarBatalhaSeFim() {
-  if (!batalha) return;
-  const { state } = batalha;
-  if (state.fase !== 'fim') return;
-  await trocarVitrineAposPartida();
-  if (batalha.espectador) {
-    registrarRecompensaNoRegistro();
+// Uma finalização por partida: chamadas concorrentes (fluxo normal,
+// watchdog, clique em Revanche/Sair durante o await) esperam a MESMA
+// promessa em vez de creditar/gravar duas vezes. Terminada ela, uma
+// chamada nova só retenta o que faltou (recompensaAplicada/Salva).
+function finalizarBatalhaSeFim(alvo = batalha) {
+  if (!alvo || alvo.state.fase !== 'fim') return Promise.resolve();
+  if (alvo.finalizando) return alvo.finalizando;
+  const carreira = carreiraAtual;
+  const promessa = finalizarBatalhaInterno(alvo, carreira)
+    .finally(() => {
+      if (alvo.finalizando === promessa) alvo.finalizando = null;
+    });
+  alvo.finalizando = promessa;
+  return promessa;
+}
+async function finalizarBatalhaInterno(alvo, carreira) {
+  const { state } = alvo;
+  const dados = carreira?.dados;
+  await trocarVitrineAposPartida(alvo, carreira);
+  if (alvo.espectador) {
+    registrarRecompensaNoRegistro(alvo);
     return;
   }
-  if (!batalha.recompensaAplicada) {
+  if (!alvo.recompensaAplicada) {
     const vitoria = state.vencedor === 0;
     const desistiu = state.motivoVitoria === 'desistencia' && !vitoria;
-    const meta = batalha.meta || {};
+    const meta = alvo.meta || {};
     try {
       if (meta.semRecompensa) {
         // Teste do construtor (v0.11): sem recompensa, sem histórico,
         // sem tocar no save.
-        batalha.recompensa = { moedas: 0, pacotes: 0 };
-        batalha.recompensaAplicada = true;
-        batalha.recompensaSalva = true;
-        registrarRecompensaNoRegistro();
+        alvo.recompensa = { moedas: 0, pacotes: 0 };
+        alvo.recompensaAplicada = true;
+        alvo.recompensaSalva = true;
+        registrarRecompensaNoRegistro(alvo);
         return;
       }
       // Recompensa por dificuldade/faixa (v0.11): Nivelado paga pela
@@ -4687,10 +4748,10 @@ async function finalizarBatalhaSeFim() {
       const recompensaPronta = meta.faixa
         ? recompensaEspecialista({
             faixa: meta.faixa, vitoria, desistiu, promos,
-            rival: batalha.tipoBatalha === 'rival',
+            rival: alvo.tipoBatalha === 'rival',
             // Competitivo (v0.12.4): carta do deck do oponente em
             // vez de promo, mesma chance por faixa.
-            competitivo: batalha.tipoBatalha === 'competitivo',
+            competitivo: alvo.tipoBatalha === 'competitivo',
             deckOponente: meta.deckOponente || [],
             cardsById: catalogs.en,
             colecaoTema: meta.colecaoTema,
@@ -4704,8 +4765,8 @@ async function finalizarBatalhaSeFim() {
         : sortearPromoRecompensa({
             faixa: meta.faixaPromo, vitoria, desistiu, promos,
           }).promoId;
-      batalha.recompensa = applyBattleReward(carreiraAtual.dados, {
-        vitoria, desistiu, tipoBatalha: batalha.tipoBatalha, promoId,
+      alvo.recompensa = applyBattleReward(dados, {
+        vitoria, desistiu, tipoBatalha: alvo.tipoBatalha, promoId,
         cartaOponenteId: recompensaPronta?.cartaOponenteId || null,
         colecaoPacotes: colecaoPacotes(), colecoesPadrao: colecoesPadrao(),
         recompensaPronta,
@@ -4715,9 +4776,9 @@ async function finalizarBatalhaSeFim() {
       });
       // Só marca depois de creditar: se algo falhar antes, uma nova
       // tentativa (watchdog/botão voltar) ainda consegue creditar.
-      batalha.recompensaAplicada = true;
-      registrarHistoricoBatalha(carreiraAtual.dados, {
-        data: new Date().toISOString(), tipo: batalha.tipoBatalha, vitoria,
+      alvo.recompensaAplicada = true;
+      registrarHistoricoBatalha(dados, {
+        data: new Date().toISOString(), tipo: alvo.tipoBatalha, vitoria,
         motivo: state.motivoVitoria,
         dificuldade: meta.dificuldade, faixa: meta.faixa,
         tipoOponente: meta.tipoOponente, tipoPedido: meta.tipoPedido || null,
@@ -4725,68 +4786,75 @@ async function finalizarBatalhaSeFim() {
         colecaoTema: meta.colecaoTema, nomeOponente: meta.nomeOponente,
         competitivoId: meta.competitivoId || null,
         deckOponente: meta.deckOponente,
-        recompensa: { moedas: batalha.recompensa.moedas,
-          pacotes: batalha.recompensa.pacotes,
-          promoId: batalha.recompensa.promoId || null,
-          cartaOponenteId: batalha.recompensa.cartaOponenteId || null },
+        recompensa: { moedas: alvo.recompensa.moedas,
+          pacotes: alvo.recompensa.pacotes,
+          promoId: alvo.recompensa.promoId || null,
+          cartaOponenteId: alvo.recompensa.cartaOponenteId || null },
       });
-      registrarRecompensaNoRegistro();
+      registrarRecompensaNoRegistro(alvo);
     } catch (e) {
       console.error('Falha ao creditar a recompensa da batalha', e);
-      batalha.erroSalvarRecompensa = true;
-      registrarErroSalvarNoRegistro();
+      alvo.erroSalvarRecompensa = true;
+      registrarErroSalvarNoRegistro(alvo);
       return;
     }
   }
-  if (!batalha.recompensaSalva) {
+  if (!alvo.recompensaSalva) {
     // Grava o save com uma nova tentativa; se mesmo assim falhar, a
     // recompensa continua creditada em memória, o banner avisa e o
     // botão de voltar tenta gravar de novo — nunca trava a tela.
-    for (let tentativa = 0; tentativa < 2 && !batalha.recompensaSalva; tentativa++) {
+    for (let tentativa = 0; tentativa < 2 && !alvo.recompensaSalva; tentativa++) {
       try {
-        await persistirCarreira();
-        batalha.recompensaSalva = true;
-        batalha.erroSalvarRecompensa = false;
+        await persistirCarreiraAlvo(carreira);
+        alvo.recompensaSalva = true;
+        alvo.erroSalvarRecompensa = false;
       } catch (e) {
         console.error('Falha ao gravar o save no fim da batalha', e);
-        batalha.erroSalvarRecompensa = true;
-        registrarErroSalvarNoRegistro();
+        alvo.erroSalvarRecompensa = true;
+        registrarErroSalvarNoRegistro(alvo);
       }
     }
   }
 }
 
-// Rede de segurança do fim da partida e da promoção: o banner de
-// resultado (e a faixa de escolha) fica suprimido enquanto a animação
-// de dano/nocaute está na tela e só aparecia quando a continuação
-// async redesenhava. Se essa continuação morrer (exceção, clique no
-// meio, animação que falhou), nada redesenhava e a tela travava sem
-// saída. Este watchdog agenda o redesenho para quando a animação
-// terminar e garante a finalização (recompensa + save) mesmo que o
-// fluxo normal não tenha chegado nela.
+// Rede de segurança do fim da partida, da promoção e da liberação
+// do turno: banner/faixa ficam suprimidos enquanto a animação de
+// dano/nocaute está na tela, e Encerrar/Desistir/mão nascem
+// desabilitados num redesenho feito com animação pendente — tudo só
+// liberava quando a continuação async redesenhava. Se essa
+// continuação morrer (exceção, clique no meio, animação que
+// falhou), nada redesenhava e a tela ficava travada no turno dele
+// até abrir/fechar a leitura de uma carta (relato 2026-12-26).
+// Este watchdog agenda o redesenho para quando a animação terminar
+// e garante a finalização (recompensa + save) mesmo que o fluxo
+// normal não tenha chegado nela.
 function garantirRevisaoBatalha() {
   if (!batalha || telaAtual !== 'batalha') return;
-  const { state, geracao } = batalha;
+  const alvo = batalha;
+  const { state, geracao } = alvo;
   const precisaRevisar = !batalha.espectador && (state.fase === 'fim' ||
-    (state.pendente && state.pendente.jogador === 0));
+    (state.pendente && state.pendente.jogador === 0) ||
+    // Turno dele desenhado com animação pendente: sem redesenho ao
+    // expirar, botões e mão ficam desabilitados no visual.
+    (state.fase === 'jogando' && state.jogadorAtual === 0 &&
+      !alvo.iaJogando && restoAnimacao() > 0));
   if (!precisaRevisar) return;
   if (state.fase === 'fim' && !batalha.recompensaSalva &&
       !batalha.finalizando && batalha.tentativasFinalizar < 3) {
-    batalha.tentativasFinalizar++;
-    batalha.finalizando = finalizarBatalhaSeFim()
+    alvo.tentativasFinalizar++;
+    finalizarBatalhaSeFim(alvo)
       .catch((e) => console.error('Falha ao finalizar a batalha', e))
       .finally(() => {
-        if (batalha && batalha.geracao === geracao) batalha.finalizando = null;
-        if (batalha && batalha.geracao === geracao && telaAtual === 'batalha') {
-          telaBatalha();
-        }
+        // Só redesenha se ainda é a mesma partida na tela: Revanche/
+        // Sair durante a finalização já trocou de partida/tela.
+        if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
       });
   }
   if (aguardandoAnimacao()) {
-    clearTimeout(batalha.timerRevisao);
-    batalha.timerRevisao = setTimeout(() => {
-      if (batalha && batalha.geracao === geracao && telaAtual === 'batalha') {
-        batalha.mascaraPromocaoUid = null;
+    clearTimeout(alvo.timerRevisao);
+    alvo.timerRevisao = setTimeout(() => {
+      if (batalha === alvo && telaAtual === 'batalha') {
+        alvo.mascaraPromocaoUid = null;
         telaBatalha();
       }
     }, restoAnimacao() + 60);
@@ -4797,9 +4865,10 @@ function garantirRevisaoBatalha() {
 // e destaque na carta afetada, para acompanhar tudo que a IA fez. Para
 // na hora se surgir escolha obrigatória do jogador.
 async function rodarTurnoIA() {
-  const { state, geracao } = batalha;
-  if (batalha.iaJogando) return;
-  batalha.iaJogando = true;
+  const alvo = batalha;
+  const { state, geracao } = alvo;
+  if (alvo.iaJogando) return;
+  alvo.iaJogando = true;
   try {
   telaBatalha();
   await dormir(650);
@@ -4818,8 +4887,8 @@ async function rodarTurnoIA() {
     // Fila de moedas pode durar mais que o tempo reservado (v0.16.2):
     // a próxima ação só depois da revelação.
     await esperarMoedas(geracao);
-    batalha.destaqueUid = null;
-    if (!batalha || batalha.geracao !== geracao) return;
+    if (batalha !== alvo) return;
+    alvo.destaqueUid = null;
     if (batalha.mascaraPromocaoUid) {
       batalha.mascaraPromocaoUid = null;
       telaBatalha();
@@ -4838,25 +4907,25 @@ async function rodarTurnoIA() {
   if (restoAnimacao()) await dormir(restoAnimacao());
   await esperarMoedas(geracao);
   if (!batalha || batalha.geracao !== geracao) return;
-  batalha.mascaraPromocaoUid = null;
-  batalha.destaqueUid = null;
-  await finalizarBatalhaSeFim();
-  if (telaAtual === 'batalha') telaBatalha();
+  alvo.mascaraPromocaoUid = null;
+  alvo.destaqueUid = null;
+  await finalizarBatalhaSeFim(alvo);
+  if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
   } catch (e) {
     // Nunca deixar a tela presa por uma falha no turno da IA: tenta
     // finalizar (recompensa/save) e redesenha com o banner de fim ou
     // a escolha de promoção, que têm saída.
     console.error('Falha no turno da IA', e);
-    if (batalha && batalha.geracao === geracao) {
-      batalha.mascaraPromocaoUid = null;
-      batalha.destaqueUid = null;
-      batalha.animacaoAte = 0;
-      await finalizarBatalhaSeFim().catch(() => {});
-      if (telaAtual === 'batalha') telaBatalha();
+    if (batalha === alvo) {
+      alvo.mascaraPromocaoUid = null;
+      alvo.destaqueUid = null;
+      alvo.animacaoAte = 0;
+      await finalizarBatalhaSeFim(alvo).catch(() => {});
+      if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
     }
   } finally {
-    if (batalha && batalha.geracao === geracao) {
-      batalha.iaJogando = false;
+    if (batalha === alvo) {
+      alvo.iaJogando = false;
       // Redesenha DEPOIS de liberar: o último telaBatalha() acima ainda
       // renderizava com iaJogando=true, deixando "Encerrar turno" e
       // "Desistir" desabilitados e o aviso "oponente jogando" na tela
@@ -4867,12 +4936,14 @@ async function rodarTurnoIA() {
 }
 
 async function aposAcaoBatalha() {
-  const { state, geracao } = batalha;
-  batalha.selecaoMao = null;
+  const alvo = batalha;
+  const { state, geracao } = alvo;
+  alvo.selecaoMao = null;
   fecharModal();
   try {
   aiResolvePending(state);
-  await finalizarBatalhaSeFim();
+  await finalizarBatalhaSeFim(alvo);
+  if (batalha !== alvo) return;
   telaBatalha();
   // A animação do que o jogador causou (dano no oponente, nocaute,
   // moeda, status) fica na tela até terminar: só depois a promoção
@@ -4897,11 +4968,11 @@ async function aposAcaoBatalha() {
     // recompensa se a partida acabou e redesenha já sem esperar
     // animação, para o banner de fim (com saída) aparecer.
     console.error('Falha após ação de batalha', e);
-    if (batalha && batalha.geracao === geracao) {
-      batalha.mascaraPromocaoUid = null;
-      batalha.animacaoAte = 0;
-      await finalizarBatalhaSeFim().catch(() => {});
-      if (telaAtual === 'batalha') telaBatalha();
+    if (batalha === alvo) {
+      alvo.mascaraPromocaoUid = null;
+      alvo.animacaoAte = 0;
+      await finalizarBatalhaSeFim(alvo).catch(() => {});
+      if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
     }
   }
 }
@@ -6648,13 +6719,8 @@ function telaBatalha() {
   // pop-up, sem parágrafo (recompensa continua no Registro).
   let popupFim = '';
   const fimPronto = state.fase === 'fim' && !aguardandoAnimacao();
-  if (fimPronto && !batalha.fimRegistroAberto) {
-    // Registro já nasce aberto no fim (no celular, retrátil
-    // aberto com Fechar); fechar depois é escolha dele e não
-    // reabre sozinho nos redesenhos seguintes.
-    batalha.fimRegistroAberto = true;
-    registroAberto = true;
-  }
+  // Registro NÃO abre sozinho no fim: o botão de abrir fica
+  // fora do campo escurecido e clicável; abrir é escolha dele.
   // Pop-ups sobre a batalha (v0.15.2, prints dele): só título
   // curto, sem parágrafo explicativo (e sem enfiar a explicação
   // no título). Nos pop-ups do TOPO (preparação, fim de partida e
@@ -6708,7 +6774,7 @@ function telaBatalha() {
           aria-label="${esc(tituloFim)}">
         <h2>${esc(tituloFim)}</h2>
         <div class="fim-popup-acoes">
-          <button class="botao fim-sair" id="voltar-ia-vs-ia">${esc(tr('sairFim'))}</button>
+          <button class="botao fim-sair" id="voltar-ia-vs-ia" ${batalha.saindoBatalha ? 'disabled' : ''}>${esc(tr('sairFim'))}</button>
         </div>
       </div>
     </div>`;
@@ -6727,12 +6793,13 @@ function telaBatalha() {
       : desistiuFim ? 'desistencia' : 'derrota';
     const tituloFim = tr(tipoFim === 'vitoria' ? 'fimVitoria'
       : tipoFim === 'desistencia' ? 'fimDesistencia' : 'fimDerrota');
+    const saindo = batalha.saindoBatalha ? 'disabled' : '';
     const botaoSair = metaBatalha.tipoBatalha === 'teste'
-      ? `<button class="botao fim-sair" id="voltar-construtor">${esc(tr('sairFim'))}</button>`
-      : `<button class="botao fim-sair" id="voltar-carreira">${esc(tr('sairFim'))}</button>`;
+      ? `<button class="botao fim-sair" id="voltar-construtor" ${saindo}>${esc(tr('sairFim'))}</button>`
+      : `<button class="botao fim-sair" id="voltar-carreira" ${saindo}>${esc(tr('sairFim'))}</button>`;
     const botaoRevanche = !metaBatalha.semRecompensa &&
         metaBatalha.deckOponente?.length
-      ? `<button class="botao fim-revanche" id="revanche">${esc(tr('revanche'))}</button>`
+      ? `<button class="botao fim-revanche" id="revanche" ${saindo}>${esc(tr('revanche'))}</button>`
       : '';
     popupFim = `<div class="fim-overlay">
       <div class="fim-popup fim-${tipoFim}" role="alertdialog"
@@ -6795,15 +6862,24 @@ function telaBatalha() {
          botaoDesistir];
   }
 
-  const seloTurno = state.fase === 'jogando' && !moedaInicialPendente ? `
-    <div class="selo-turno ${vezOponente ? 'do-oponente' : 'do-jogador'}">
-      ${iconeHtml('play')} ${esc(tr(vezOponente ? 'turnoOponente' : 'seuTurno'))}
+  // Indicador de vez já na preparação, depois da moeda revelar
+  // (colocando Ativo/Banco já se sabe quem começa); antes da
+  // revelação, nada que entregue quem começa. O nome é absoluto
+  // ancorado na divisa: o indicador aparecer não desloca o nome.
+  const seloOponente = state.fase === 'preparacao'
+    ? state.primeiroJogador === 1 : vezOponente;
+  const seloTurno = (state.fase === 'jogando' && !moedaInicialPendente) ||
+      (state.fase === 'preparacao' && batalha.moedaInicialRevelada) ? `
+    <div class="selo-turno ${seloOponente ? 'do-oponente' : 'do-jogador'}">
+      ${iconeHtml('play')} ${esc(tr(seloOponente ? 'turnoOponente' : 'seuTurno'))}
     </div>` : '';
-  const pillTurno = state.fase === 'preparacao' || moedaInicialPendente
-    ? esc(tr('aguardandoComecar'))
+  const pillTurnoTexto = (state.fase === 'preparacao' || moedaInicialPendente
+    ? tr('aguardandoComecar')
     : state.fase === 'jogando'
-      ? esc(tr(vezOponente ? 'turnoNumeroOponente' : 'turnoNumeroSuaVez', { n: state.turno }))
-      : esc(tr('fimPartida'));
+      ? tr(vezOponente ? 'turnoNumeroOponente' : 'turnoNumeroSuaVez', { n: state.turno })
+      : tr('fimPartida'))
+    + (batalha.iaJogando ? ` • ${tr('iaJogando')}` : '');
+  const pillTurno = esc(pillTurnoTexto);
 
   const estadioImg = state.estadio
     ? imagemCarta(cartaLocalizada(state.estadio)?.card, 'low') : '';
@@ -6873,6 +6949,16 @@ function telaBatalha() {
   app.querySelectorAll('.poke[data-uid]').forEach((el) =>
     rectsAntes.set(el.dataset.uid, el.getBoundingClientRect()));
   const rectsMaoAntes = capturarRectsMao();
+  // Registro (auditoria 2026-12-26): mensagem nova só puxa p/ o fundo
+  // se ele já estava no fundo (acompanhando). Rolou p/ cima p/ reler,
+  // redesenho nenhum — ação dele ou turno da IA — arranca a leitura:
+  // desenharApp restaura o scrollTop e ele fica onde estava. Partida
+  // nova (primeiro desenho dela) nasce no fundo, nas mensagens mais
+  // recentes, mesmo que a partida anterior estivesse rolada p/ cima.
+  const chatAntes = document.getElementById('chat-mensagens');
+  const registroEstavaNoFundo = !chatAntes || !batalha.registroDesenhado ||
+    chatAntes.scrollHeight - chatAntes.scrollTop -
+      chatAntes.clientHeight <= 32;
   desenharApp(`<div class="batalha-tela ${registroAberto ? 'registro-aberto' : ''} ${popupFim ? 'fim-partida' : ''}">
     <div class="campo ${banner || escolhaMinimizada() ? 'com-banner' : ''} ${batalha.espectador ? 'espectador' : ''} fase-${state.fase}"${estiloMao}>
       <div class="metade metade-oponente ${vezOponente ? 'vez' : ''}"></div>
@@ -6906,7 +6992,7 @@ function telaBatalha() {
         <button type="button" class="botao fechar-registro-log"
           id="fechar-registro-log">${esc(tr('fechar'))}</button>
       </div>
-      <div class="pill-turno">${pillTurno}${batalha.iaJogando ? ` • ${esc(tr('iaJogando'))}` : ''}</div>
+      <div class="pill-turno" title="${pillTurno}">${pillTurno}</div>
       ${chatLogHtml(state)}
     </aside>
     <div class="batalha-acoes">
@@ -6922,11 +7008,17 @@ function telaBatalha() {
 
   ajustarDivisa();
   const chat = document.getElementById('chat-mensagens');
-  // No fim, a primeira exibição do pop-up rola o Registro p/ o
-  // fundo (recompensa visível); depois disso a posição é dele —
-  // redesenho não arranca a leitura dos movimentos (v0.16.3).
-  if (chat && !(popupFim && batalha.fimPopupExibido)) {
-    chat.scrollTop = chat.scrollHeight;
+  if (chat) {
+    // Fundo só acompanhando: já estava no fundo (mensagem nova puxa
+    // junto; sem mensagem nova, mantém o fundo se a altura mudou) ou
+    // primeira exibição do pop-up de fim, p/ a recompensa ficar
+    // visível (v0.16.3); depois disso a posição é dele. Mensagem
+    // nova com leitura rolada p/ cima NÃO puxa p/ o fundo.
+    if (registroEstavaNoFundo ||
+        (popupFim && !batalha.fimPopupExibido)) {
+      chat.scrollTop = chat.scrollHeight;
+    }
+    batalha.registroDesenhado = true;
   }
   if (popupFim) batalha.fimPopupExibido = true;
   document.getElementById('alternar-registro')?.addEventListener(
@@ -7053,19 +7145,35 @@ function moverFantasmaArrasto(fantasma, ev) {
     `${ev.clientY - Number(fantasma.dataset.altura) / 2}px`;
 }
 
+// Trava contra clique duplo em Revanche/Sair (auditoria 2026-12-26):
+// o primeiro clique marca a partida e desabilita os botões do pop-up
+// na hora; redesenho durante o await da finalização nasce com eles
+// desabilitados (saindoBatalha no template). Devolve false se a
+// saída já foi acionada ou a partida já trocou.
+function travarSaidaBatalha(alvo) {
+  if (!alvo || batalha !== alvo || alvo.saindoBatalha) return false;
+  alvo.saindoBatalha = true;
+  document.querySelectorAll('.fim-popup-acoes button')
+    .forEach((b) => { b.disabled = true; });
+  return true;
+}
+
 function ligarEventosBatalha(meuTurno) {
-  const { state } = batalha;
+  const alvoBatalha = batalha;
+  const { state } = alvoBatalha;
   const eu = state.jogadores[0];
   document.getElementById('comecar')?.addEventListener('click', async () => {
     if (!batalha.moedaInicialRevelada) return; // giro ainda não revelou
     if (startBattle(state).ok) await aposAcaoBatalha();
   });
   document.getElementById('revanche')?.addEventListener('click', async () => {
-    batalha.tentativasFinalizar = 0;
-    await finalizarBatalhaSeFim().catch(() => {});
-    const meta = batalha.meta || {};
-    clearTimeout(batalha.timerRevisao);
-    batalha.geracao++;
+    const alvo = alvoBatalha;
+    if (!travarSaidaBatalha(alvo)) return;
+    alvo.tentativasFinalizar = 0;
+    await finalizarBatalhaSeFim(alvo).catch(() => {});
+    if (batalha !== alvo) return; // já saiu/trocou durante o await
+    const meta = alvo.meta || {};
+    clearTimeout(alvo.timerRevisao);
     batalha = null;
     iniciarRevanche({
       tipo: meta.tipoBatalha, deckOponente: meta.deckOponente,
@@ -7075,6 +7183,13 @@ function ligarEventosBatalha(meuTurno) {
       arquetipo: meta.arquetipo, colecaoTema: meta.colecaoTema,
       competitivoId: meta.competitivoId || null,
     });
+    if (!batalha) {
+      // Revanche não nasceu (deck deixou de ser jogável): volta p/ o
+      // pop-up de fim com os botões liberados, sem prender a tela.
+      batalha = alvo;
+      alvo.saindoBatalha = false;
+      telaBatalha();
+    }
   });
   document.getElementById('voltar-carreira')?.addEventListener('click', async () => {
     // Última chance de gravar a recompensa antes de sair; mesmo se a
@@ -7084,11 +7199,13 @@ function ligarEventosBatalha(meuTurno) {
     // Livre/IA vs IA ficam em selecaoIA), competitivo volta p/ a
     // biblioteca competitiva. Revanche/histórico restauram a
     // seleção daquela partida pelo meta.
-    const meta = batalha.meta || {};
-    batalha.tentativasFinalizar = 0;
-    await finalizarBatalhaSeFim().catch(() => {});
-    clearTimeout(batalha.timerRevisao);
-    batalha.geracao++;
+    const alvo = alvoBatalha;
+    if (!travarSaidaBatalha(alvo)) return;
+    const meta = alvo.meta || {};
+    alvo.tentativasFinalizar = 0;
+    await finalizarBatalhaSeFim(alvo).catch(() => {});
+    if (batalha !== alvo) return;
+    clearTimeout(alvo.timerRevisao);
     batalha = null;
     if (meta.tipoBatalha === 'competitivo' || meta.competitivoId) {
       selecaoIA.modo = 'competitivo';
@@ -7117,10 +7234,12 @@ function ligarEventosBatalha(meuTurno) {
   // a edição como estava (salva antes do teste, ou intacta quando o
   // salvar estava bloqueado por ativo inválido).
   document.getElementById('voltar-construtor')?.addEventListener('click', async () => {
-    batalha.tentativasFinalizar = 0;
-    await finalizarBatalhaSeFim().catch(() => {});
-    clearTimeout(batalha.timerRevisao);
-    batalha.geracao++;
+    const alvo = alvoBatalha;
+    if (!travarSaidaBatalha(alvo)) return;
+    alvo.tentativasFinalizar = 0;
+    await finalizarBatalhaSeFim(alvo).catch(() => {});
+    if (batalha !== alvo) return;
+    clearTimeout(alvo.timerRevisao);
     batalha = null;
     irPara(editorDeck ? 'editorDeck' : 'decks');
   });
@@ -7129,8 +7248,11 @@ function ligarEventosBatalha(meuTurno) {
     telaBatalha();
   });
   const sairEspectador = () => {
-    clearTimeout(batalha.timerRevisao);
-    batalha.geracao++;
+    const alvo = alvoBatalha;
+    // Clique duplo (o segundo já com batalha null) morria com erro
+    // no console; a trava + identidade fazem dele um no-op.
+    if (!travarSaidaBatalha(alvo)) return;
+    clearTimeout(alvo.timerRevisao);
     batalha = null;
     selecaoIA.modo = 'iaVsIa';
     irPara('batalhaIA');
@@ -7484,9 +7606,18 @@ function sacudirFaixa() {
 let aoFecharModalAtual = null; // v0.15.1: ex.: voltar do pacote p/ loja
 function fecharModal() {
   const modal = document.getElementById('modal');
+  const jaOculto = !modal || modal.classList.contains('oculto');
   modal?.classList.add('oculto');
   modal?.classList.remove('sobre-escolha');
-  const aoFechar = aoFecharModalAtual;
+  // popupColecaoMudou é da leitura que está fechando: zera em TODO
+  // fechamento (botão, fundo, Esc, iniciar partida). Antes, fechar
+  // pelo fundo/Esc não zerava e a flag disparava um redesenho
+  // espúrio numa leitura futura, inclusive em outra partida
+  // (auditoria 2026-12-26). Quem precisa atualizar a tela atrás
+  // captura o valor ANTES de fechar (botão Fechar da leitura e
+  // fundo/Esc em abrirModal).
+  popupColecaoMudou = false;
+  const aoFechar = jaOculto ? null : aoFecharModalAtual;
   aoFecharModalAtual = null;
   if (aoFechar) aoFechar();
 }
@@ -7512,21 +7643,28 @@ function abrirModal(html, classe = '', aoFechar = null, opcoes = {}) {
   modal.classList.remove('oculto');
   if (mapa) restaurarScrolls(caixa, mapa);
   else zerarScrolls(caixa);
-  modal.onclick = (e) => {
-    if (e.target !== modal) return;
+  const fecharPeloFundoOuEsc = () => {
+    // Capturar antes: fecharModal zera a flag (ver lá). Só leitura
+    // de carta (popup-carta) atualiza a tela atrás; modal genérico
+    // (pacote, importar...) tem o aoFechar dele e não redesenha a
+    // tela por uma mudança de coleção antiga.
+    const mudouColecao = popupColecaoMudou &&
+      caixa.classList.contains('popup-carta');
     fecharModal();
     if (batalha && telaAtual === 'batalha') {
       batalha.selecaoMao = null;
       telaBatalha();
+    } else if (mudouColecao) {
+      irPara(telaAtual);
     }
+  };
+  modal.onclick = (e) => {
+    if (e.target !== modal) return;
+    fecharPeloFundoOuEsc();
   };
   document.onkeydown = (e) => {
     if (e.key !== 'Escape' || modal.classList.contains('oculto')) return;
-    fecharModal();
-    if (batalha && telaAtual === 'batalha') {
-      batalha.selecaoMao = null;
-      telaBatalha();
-    }
+    fecharPeloFundoOuEsc();
   };
 }
 
@@ -7749,6 +7887,7 @@ function acoesAtivoHtml(id, inst, meuTurno) {
 }
 
 function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
+  if (!opcoes.preservarScroll) popupColecaoMudou = false;
   const id = BASIC_ENERGY_CATALOG_ID[idBruto] || idBruto;
   const loc = cartaLocalizada(id);
   if (!loc) return;
@@ -7865,7 +8004,9 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
     });
   }
   document.getElementById('fechar-modal').onclick = () => {
+    const mudouColecao = popupColecaoMudou;
     if (contexto?.voltarPacote && ultimoPacote) {
+      popupColecaoMudou = false;
       // Volta ao pacote aberto (v0.15.1) na posição em que estava
       // antes de ler a carta (v0.16.1) — pacote novo é que abre
       // no topo.
@@ -7878,9 +8019,8 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
     if (batalha && telaAtual === 'batalha') {
       batalha.selecaoMao = null;
       telaBatalha();
-    } else if (popupColecaoMudou) {
+    } else if (mudouColecao) {
       // Vendeu/desejou/protegeu no pop-up: a tela atrás atualiza.
-      popupColecaoMudou = false;
       irPara(telaAtual);
     }
   };

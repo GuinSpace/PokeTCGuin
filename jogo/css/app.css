@@ -126,7 +126,7 @@ body.em-batalha { overflow:hidden; }
   transform:translate(-50%,-50%); border-radius:50%; z-index:0;
   background:radial-gradient(ellipse at center, rgba(30,48,92,.55) 0%, rgba(30,48,92,.25) 55%, transparent 72%);
   border:1px solid rgba(255,255,255,.10); }
-.selo-turno { position:absolute; left:16px; z-index:6; background:var(--destaque);
+.selo-turno { position:absolute; left:12px; z-index:6; background:var(--destaque);
   color:#191407; font-weight:800; font-size:15px; border-radius:20px; padding:5px 16px;
   box-shadow:0 3px 12px rgba(0,0,0,.45); }
 .selo-turno.do-jogador { top:calc(var(--divisa) + 12px); }
@@ -163,10 +163,12 @@ body.em-batalha { overflow:hidden; }
    longe do marcador. Largura limitada c/ reticências p/ nome
    longo nunca cobrir Banco/Estádio/Prêmios/deck/descarte, e sem
    capturar clique. Prêmios continuam à esquerda como aprovados.
-   v0.16.1 (relato dele): nomes encostados no canto esquerdo
-   (desktop 18px -> 12px; celular 60px -> 46px, logo à direita da
-   coluna de Prêmios, que termina a ~42-45px — mais p/ a esquerda
-   cobriria a pilha), MANTENDO a altura da v0.16.0 dos dois. */
+   v0.16.1 (relato dele): nomes encostados no canto esquerdo.
+   Depois (print dele): nome, indicador de turno e Prêmios
+   alinhados pelo MESMO canto esquerdo (desktop 12px, celular
+   10px + safe-area), respiro indicador-nome igual espelhado
+   nos dois lados e nome absoluto na divisa — o indicador
+   aparecer não desloca o nome. */
 .nome-lado { position:absolute; left:12px; z-index:5; display:flex;
   flex-direction:column; gap:1px; text-shadow:0 1px 4px rgba(0,0,0,.6);
   max-width:min(260px,30%); pointer-events:none; }
@@ -174,9 +176,9 @@ body.em-batalha { overflow:hidden; }
   overflow:hidden; text-overflow:ellipsis; }
 .nome-lado span { font-size:13px; color:#d7dce8; }
 .nome-oponente { top:calc(var(--divisa) - 74px); }
-.nome-jogador { top:calc(var(--divisa) + 50px); }
-.premios { position:absolute; left:18px; z-index:5; display:flex;
-  flex-direction:column; align-items:center; gap:3px; }
+.nome-jogador { top:calc(var(--divisa) + 51px); }
+.premios { position:absolute; left:12px; z-index:5; display:flex;
+  flex-direction:column; align-items:flex-start; gap:3px; }
 .premios-oponente { top:76px; }
 .premios-jogador { bottom:calc(var(--mao-visivel) + 16px); }
 .pilha-rotulo { font-size:13px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.7); }
@@ -360,7 +362,13 @@ button.pilha-descarte:hover .pilha-carta { outline:3px solid var(--destaque); ou
   background:#0f1320; border-left:1px solid #262e44; padding:14px 14px 16px; }
 .coluna-log h3 { margin:0; font-size:19px; flex:0 0 auto; }
 .pill-turno { align-self:center; background:#232c47; color:#dbe4f7; border-radius:20px;
-  padding:4px 16px; font-size:13.5px; flex:0 0 auto; text-align:center; }
+  padding:4px 16px; font-size:13.5px; flex:0 0 auto; text-align:center;
+  /* Uma linha só (auditoria 2026-12-26): com "• O oponente está
+     jogando…" a pílula quebrava em duas linhas no turno da IA e
+     empurrava o Registro p/ baixo a cada turno. Texto inteiro no
+     title; se não couber na coluna, corta com reticências. */
+  white-space:nowrap; max-width:100%; overflow:hidden;
+  text-overflow:ellipsis; }
 .chat-mensagens { flex:1; min-height:0; overflow-y:auto; display:flex;
   flex-direction:column; gap:7px; padding-right:3px; }
 .chat-msg { max-width:92%; padding:7px 12px; border-radius:14px; font-size:14px;
@@ -1675,19 +1683,18 @@ body.em-batalha main { max-width:none; padding:0; }
 
   /* Lados: nome/Prêmios à esquerda, deck/descarte à direita,
      cada um no seu canto (sem duplicar por sobreposição). */
-  /* Nomes junto ao marcador também no celular (v0.16.0): acima
-     do marcador do oponente e abaixo do do jogador. v0.16.1:
-     encostados no canto esquerdo tanto quanto dá sem cobrir a
-     coluna de Prêmios (46px; a pilha termina a ~42-45px e os
-     Prêmios do jogador ficam na altura da divisa). Altura igual
-     à da v0.16.0. Largura limitada p/ não encostar no Banco. */
-  .nome-lado { left:calc(46px + env(safe-area-inset-left));
-    max-width:min(200px,34%); }
-  .nome-oponente { top:calc(var(--divisa) - 66px); }
-  .nome-jogador { top:calc(var(--divisa) + 37px); }
+  /* Nomes junto ao marcador também no celular: acima do
+     marcador do oponente e abaixo do do jogador, alinhados
+     pelo canto esquerdo com marcador e Prêmios (10px).
+     Nome do jogador e Prêmios alguns px mais baixos p/ o
+     respiro indicador-nome-Prêmios espelhar o do oponente. */
+  .nome-lado { left:calc(10px + env(safe-area-inset-left));
+    max-width:min(170px,34%); }
+  .nome-oponente { top:calc(var(--divisa) - 69px); }
+  .nome-jogador { top:calc(var(--divisa) + 43px); }
   .nome-lado strong { font-size:15px; }
   .premios { left:calc(10px + env(safe-area-inset-left)); }
-  .premios-oponente { top:36px; }
+  .premios-oponente { top:18px; }
   .campo.espectador .premios-oponente { top:64px; }
   .campo.espectador.com-banner .premios-oponente { top:64px; }
   .premios-jogador { bottom:calc(var(--mao-visivel) + 8px); }
@@ -2338,7 +2345,7 @@ body.em-batalha main { max-width:none; padding:0; }
     --largura-mao:calc(100dvw - 16px
       - env(safe-area-inset-left) - env(safe-area-inset-right)); }
   .pilhas-jogador { bottom:calc(var(--mao-visivel) + 16px); }
-  .premios-jogador { bottom:calc(var(--mao-visivel) + 40px); }
+  .premios-jogador { bottom:calc(var(--mao-visivel) + 24px); }
 }
 
 /* v0.15.9 — seleção com limites independentes por grupo (Rede
@@ -2603,3 +2610,53 @@ body.em-batalha main { max-width:none; padding:0; }
 .config-janela .config-opcao input[type="checkbox"] {
   width:22px; height:22px; flex:0 0 auto; }
 .config-aplicativo .aviso { margin:0; }
+
+/* ================= v0.16.x — banner/faixa sem empurrar a mesa ==
+   Auditoria de deslocamentos: banner do topo (preparação/moeda,
+   faixa de escolha, alvo) e faixa minimizada ("Escolha pendente")
+   ligavam .com-banner, que no desktop descia a mesa inteira
+   (padding-top 34->104, Banco do oponente +70px, Ativos/divisa/
+   nomes/marcador +35px, cartas do Banco/Ativo encolhendo e
+   deck/descarte +72px, mas Prêmios parados) e no celular subia
+   a mesa ~14px (padding-top ~30->16). Agora o banner/faixa é
+   pílula compacta SOBREPOSTA no topo (sobre a mão do oponente e
+   a reserva da barra de HP do Banco, sem cobrir as cartas do
+   Banco, Prêmios nem deck/descarte) e .com-banner vira no-op
+   geométrico: mesa, divisa, nomes, marcador e Registro não se
+   mexem quando ele aparece/some, desktop, celular e espectador.
+   Botão único (Pular do alvo opcional): a área de ações reserva
+   os dois lugares (desktop min-height 112 = 44+8+44+16; celular
+   linhas fixas 52/44, 52 = "Encerrar turno" em 2 linhas), então
+   o Pular fica no lugar e tamanho exatos do Encerrar turno e o
+   Registro não cresce/encolhe. Fim de partida no celular volta
+   a 1 linha (só o botão do Registro, como hoje). Sem JS. */
+.campo.com-banner { padding-top:34px;
+  --hb:clamp(64px,11.2vh,150px); --ha:clamp(92px,16vh,208px); }
+.campo.com-banner .pilhas-oponente { top:40px; }
+.campo.espectador.com-banner { padding-top:104px;
+  --hb:clamp(72px,10vh,132px); --ha:clamp(104px,14.2vh,184px); }
+.campo.espectador.com-banner .pilhas-oponente { top:104px; }
+.campo.espectador.com-banner .premios-oponente { top:110px; }
+.banner-topo { top:6px; padding:7px 14px; }
+.banner-texto strong { font-size:16px; }
+.campo.espectador .banner-topo { top:100px; }
+.faixa-escolha-minimizada { top:6px; padding:6px 8px 6px 15px; }
+.batalha-acoes { min-height:112px; }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .campo.com-banner { padding-top:clamp(20px,8.3dvh,30px);
+    --hb:clamp(36px,12.5dvh,84px); --ha:clamp(50px,17dvh,128px); }
+  .campo.com-banner .pilhas-oponente { top:26px; }
+  .campo.espectador.com-banner { padding-top:58px;
+    --hb:clamp(34px,11dvh,72px); --ha:clamp(48px,15dvh,120px); }
+  .campo.espectador.com-banner .pilhas-oponente { top:58px; }
+  .campo.espectador.com-banner .premios-oponente { top:64px; }
+  .banner-topo { top:calc(6px + env(safe-area-inset-top));
+    padding:7px 12px; }
+  .banner-texto strong { font-size:15.5px; }
+  .campo.espectador .banner-topo { top:58px; }
+  .faixa-escolha-minimizada {
+    top:calc(6px + env(safe-area-inset-top)); }
+  .batalha-acoes { min-height:0; grid-template-rows:52px 44px; }
+  .batalha-tela.fim-partida .batalha-acoes {
+    grid-template-rows:44px; }
+}

@@ -1,5 +1,36 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.16.6 traz
+
+- **Registro da partida não abre sozinho**: vencer não abre mais
+  o Registro automaticamente — o botão de abrir continua
+  clicável acima do fundo escurecido no fim da partida, para
+  ver quando quiser. E toda partida nova ou revanche começa
+  com o Registro fechado (antes o estado vazava da partida
+  anterior e obrigava a fechar no início de cada uma).
+- **Nomes encostados no canto esquerdo, sem deslocar**: nome,
+  indicador de turno e Prêmios alinhados pelo mesmo canto
+  esquerdo nos dois lados, com respiros iguais e espelhados.
+  O indicador aparecer não desloca mais o nome do jogador
+  para baixo. E o indicador de vez já aparece na preparação,
+  depois que a moeda revela, enquanto coloca Ativo/Banco —
+  sem entregar quem começa antes da revelação.
+- **Auditoria de vazamentos entre partidas**: a geração da
+  partida é única e crescente (loop da partida antiga nunca
+  age na nova, inclusive no IA vs IA); a finalização trabalha
+  só na partida que terminou, mesmo clicando Revanche rápido
+  (sem recompensa ou histórico duplicados); clique duplo em
+  Revanche/Sair não gira a moeda de novo; o scroll do Registro
+  fica onde você deixou ao rolar para reler. Banner e faixa
+  de escolha não empurram mais a mesa, e o botão Pular nasce
+  no mesmo lugar e tamanho do Encerrar turno.
+- **Troca Banco↔Ativo não deixa a tela desativada**: depois
+  da troca animada (promoção após nocaute ou recuo), Encerrar,
+  Desistir e a mão podiam ficar com visual de desabilitados no
+  turno recém-começado até abrir e fechar a leitura de uma
+  carta. Agora, terminada a animação, a tela redesenha sozinha
+  e libera botões e mão.
+
 ## O que a v0.16.5 traz
 
 - **Correção: Batalhar volta a abrir**: na v0.16.4 a página
