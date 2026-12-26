@@ -37,6 +37,33 @@ test('pool: as 223 promos legais svp/mep do catálogo', () => {
   assert.ok(promos.every((id) => ['svp', 'mep'].includes(en[id].setId)));
 });
 
+test('pool: só promo legal no Padrão, nunca só do Expandido', async () => {
+  const { cardFormats } = await import('../jogo/js/core/format.js');
+  // Todas as 223 atuais são do Padrão (marcas H/I/J).
+  assert.ok(promos.every((id) => cardFormats(en[id]).padrao));
+  // Promo hipotética só do Expandido (marca fora do Padrão) e
+  // carta não-promo do Padrão ficam fora do pool.
+  const sintetico = {
+    'svp-999': { id: 'svp-999', setId: 'svp', regulationMark: 'G',
+      legal: { expanded: true } },
+    'mep-999': { id: 'mep-999', setId: 'mep', regulationMark: 'J',
+      legal: { expanded: true } },
+    'sv01-001': { id: 'sv01-001', setId: 'sv01', regulationMark: 'J',
+      legal: { expanded: true } },
+  };
+  assert.deepEqual(promosDoCatalogo(sintetico), ['mep-999']);
+});
+
+test('sorteio: repetição permitida, sem excluir as que já tem', () => {
+  // Mesmo rng sorteia a mesma promo duas vezes seguidas: o pool
+  // não filtra pela coleção do jogador.
+  const sorteio = () => sortearPromoRecompensa({
+    faixa: 'lendario', vitoria: true, promos,
+    rng: (() => { const v = [0, 0]; return () => v.shift(); })(),
+  }).promoId;
+  assert.equal(sorteio(), sorteio());
+});
+
 test('sorteio: só vitória; Lendário 100% mesmo com rng no teto', () => {
   const teto = () => 0.999999;
   for (const faixa of FAIXAS) {

@@ -78,11 +78,15 @@ export function chancePromoFaixa(faixa, { rival = false } = {}) {
     (rival ? BONUS_CHANCE_PROMO_RIVAL : 0)) * 100) / 100);
 }
 
-// Pool da promo de recompensa: as promos legais do catálogo
-// (svp/mep), ids ordenados p/ sorteio determinístico com rng.
+// Pool da promo de recompensa: só promos (svp/mep) legais no
+// formato Padrão — promo só do Expandido nunca entra, mesmo se o
+// catálogo ganhar uma no futuro (decisão do Guinsilva em
+// 2026-12-26; repetição é permitida, sorteio puro sem excluir as
+// que ele já tem). Ids ordenados p/ sorteio determinístico com rng.
 export function promosDoCatalogo(cardsById = {}) {
   return Object.values(cardsById || {})
-    .filter((c) => c?.id && ['svp', 'mep'].includes(c.setId))
+    .filter((c) => c?.id && ['svp', 'mep'].includes(c.setId) &&
+      cardFormats(c).padrao)
     .map((c) => c.id).sort();
 }
 
