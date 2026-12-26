@@ -1,0 +1,1526 @@
+[
+ {
+  "id": 3,
+  "nome": "Venusaur"
+ },
+ {
+  "id": 6,
+  "nome": "Charizard"
+ },
+ {
+  "id": 9,
+  "nome": "Blastoise"
+ },
+ {
+  "id": 15,
+  "nome": "Beedrill"
+ },
+ {
+  "id": 18,
+  "nome": "Pidgeot"
+ },
+ {
+  "id": 24,
+  "nome": "Arbok"
+ },
+ {
+  "id": 25,
+  "nome": "Pikachu"
+ },
+ {
+  "id": 26,
+  "nome": "Raichu"
+ },
+ {
+  "id": 36,
+  "nome": "Clefable"
+ },
+ {
+  "id": 38,
+  "nome": "Ninetales"
+ },
+ {
+  "id": 40,
+  "nome": "Wigglytuff"
+ },
+ {
+  "id": 45,
+  "nome": "Vileplume"
+ },
+ {
+  "id": 53,
+  "nome": "Persian"
+ },
+ {
+  "id": 59,
+  "nome": "Arcanine"
+ },
+ {
+  "id": 65,
+  "nome": "Alakazam"
+ },
+ {
+  "id": 68,
+  "nome": "Machamp"
+ },
+ {
+  "id": 71,
+  "nome": "Victreebel"
+ },
+ {
+  "id": 80,
+  "nome": "Slowbro"
+ },
+ {
+  "id": 83,
+  "nome": "Farfetchd"
+ },
+ {
+  "id": 94,
+  "nome": "Gengar"
+ },
+ {
+  "id": 115,
+  "nome": "Kangaskhan"
+ },
+ {
+  "id": 121,
+  "nome": "Starmie"
+ },
+ {
+  "id": 122,
+  "nome": "Mr Mime"
+ },
+ {
+  "id": 127,
+  "nome": "Pinsir"
+ },
+ {
+  "id": 128,
+  "nome": "Tauros"
+ },
+ {
+  "id": 130,
+  "nome": "Gyarados"
+ },
+ {
+  "id": 132,
+  "nome": "Ditto"
+ },
+ {
+  "id": 134,
+  "nome": "Vaporeon"
+ },
+ {
+  "id": 135,
+  "nome": "Jolteon"
+ },
+ {
+  "id": 136,
+  "nome": "Flareon"
+ },
+ {
+  "id": 142,
+  "nome": "Aerodactyl"
+ },
+ {
+  "id": 143,
+  "nome": "Snorlax"
+ },
+ {
+  "id": 149,
+  "nome": "Dragonite"
+ },
+ {
+  "id": 154,
+  "nome": "Meganium"
+ },
+ {
+  "id": 157,
+  "nome": "Typhlosion"
+ },
+ {
+  "id": 160,
+  "nome": "Feraligatr"
+ },
+ {
+  "id": 168,
+  "nome": "Ariados"
+ },
+ {
+  "id": 181,
+  "nome": "Ampharos"
+ },
+ {
+  "id": 184,
+  "nome": "Azumarill"
+ },
+ {
+  "id": 186,
+  "nome": "Politoed"
+ },
+ {
+  "id": 196,
+  "nome": "Espeon"
+ },
+ {
+  "id": 197,
+  "nome": "Umbreon"
+ },
+ {
+  "id": 199,
+  "nome": "Slowking"
+ },
+ {
+  "id": 205,
+  "nome": "Forretress"
+ },
+ {
+  "id": 208,
+  "nome": "Steelix"
+ },
+ {
+  "id": 211,
+  "nome": "Qwilfish"
+ },
+ {
+  "id": 212,
+  "nome": "Scizor"
+ },
+ {
+  "id": 214,
+  "nome": "Heracross"
+ },
+ {
+  "id": 227,
+  "nome": "Skarmory"
+ },
+ {
+  "id": 229,
+  "nome": "Houndoom"
+ },
+ {
+  "id": 248,
+  "nome": "Tyranitar"
+ },
+ {
+  "id": 254,
+  "nome": "Sceptile"
+ },
+ {
+  "id": 257,
+  "nome": "Blaziken"
+ },
+ {
+  "id": 260,
+  "nome": "Swampert"
+ },
+ {
+  "id": 279,
+  "nome": "Pelipper"
+ },
+ {
+  "id": 282,
+  "nome": "Gardevoir"
+ },
+ {
+  "id": 302,
+  "nome": "Sableye"
+ },
+ {
+  "id": 303,
+  "nome": "Mawile"
+ },
+ {
+  "id": 306,
+  "nome": "Aggron"
+ },
+ {
+  "id": 308,
+  "nome": "Medicham"
+ },
+ {
+  "id": 310,
+  "nome": "Manectric"
+ },
+ {
+  "id": 317,
+  "nome": "Swalot"
+ },
+ {
+  "id": 319,
+  "nome": "Sharpedo"
+ },
+ {
+  "id": 323,
+  "nome": "Camerupt"
+ },
+ {
+  "id": 324,
+  "nome": "Torkoal"
+ },
+ {
+  "id": 326,
+  "nome": "Grumpig"
+ },
+ {
+  "id": 330,
+  "nome": "Flygon"
+ },
+ {
+  "id": 334,
+  "nome": "Altaria"
+ },
+ {
+  "id": 335,
+  "nome": "Zangoose"
+ },
+ {
+  "id": 336,
+  "nome": "Seviper"
+ },
+ {
+  "id": 350,
+  "nome": "Milotic"
+ },
+ {
+  "id": 351,
+  "nome": "Castform"
+ },
+ {
+  "id": 352,
+  "nome": "Kecleon"
+ },
+ {
+  "id": 354,
+  "nome": "Banette"
+ },
+ {
+  "id": 358,
+  "nome": "Chimecho"
+ },
+ {
+  "id": 359,
+  "nome": "Absol"
+ },
+ {
+  "id": 362,
+  "nome": "Glalie"
+ },
+ {
+  "id": 373,
+  "nome": "Salamence"
+ },
+ {
+  "id": 376,
+  "nome": "Metagross"
+ },
+ {
+  "id": 377,
+  "nome": "Regirock"
+ },
+ {
+  "id": 378,
+  "nome": "Regice"
+ },
+ {
+  "id": 379,
+  "nome": "Registeel"
+ },
+ {
+  "id": 380,
+  "nome": "Latias"
+ },
+ {
+  "id": 381,
+  "nome": "Latios"
+ },
+ {
+  "id": 389,
+  "nome": "Torterra"
+ },
+ {
+  "id": 392,
+  "nome": "Infernape"
+ },
+ {
+  "id": 395,
+  "nome": "Empoleon"
+ },
+ {
+  "id": 398,
+  "nome": "Staraptor"
+ },
+ {
+  "id": 405,
+  "nome": "Luxray"
+ },
+ {
+  "id": 407,
+  "nome": "Roserade"
+ },
+ {
+  "id": 409,
+  "nome": "Rampardos"
+ },
+ {
+  "id": 411,
+  "nome": "Bastiodon"
+ },
+ {
+  "id": 428,
+  "nome": "Lopunny"
+ },
+ {
+  "id": 442,
+  "nome": "Spiritomb"
+ },
+ {
+  "id": 445,
+  "nome": "Garchomp"
+ },
+ {
+  "id": 448,
+  "nome": "Lucario"
+ },
+ {
+  "id": 450,
+  "nome": "Hippowdon"
+ },
+ {
+  "id": 454,
+  "nome": "Toxicroak"
+ },
+ {
+  "id": 460,
+  "nome": "Abomasnow"
+ },
+ {
+  "id": 461,
+  "nome": "Weavile"
+ },
+ {
+  "id": 464,
+  "nome": "Rhyperior"
+ },
+ {
+  "id": 470,
+  "nome": "Leafeon"
+ },
+ {
+  "id": 471,
+  "nome": "Glaceon"
+ },
+ {
+  "id": 472,
+  "nome": "Gliscor"
+ },
+ {
+  "id": 473,
+  "nome": "Mamoswine"
+ },
+ {
+  "id": 474,
+  "nome": "Porygon Z"
+ },
+ {
+  "id": 475,
+  "nome": "Gallade"
+ },
+ {
+  "id": 478,
+  "nome": "Froslass"
+ },
+ {
+  "id": 479,
+  "nome": "Rotom"
+ },
+ {
+  "id": 485,
+  "nome": "Heatran"
+ },
+ {
+  "id": 486,
+  "nome": "Regigigas"
+ },
+ {
+  "id": 497,
+  "nome": "Serperior"
+ },
+ {
+  "id": 500,
+  "nome": "Emboar"
+ },
+ {
+  "id": 503,
+  "nome": "Samurott"
+ },
+ {
+  "id": 505,
+  "nome": "Watchog"
+ },
+ {
+  "id": 510,
+  "nome": "Liepard"
+ },
+ {
+  "id": 512,
+  "nome": "Simisage"
+ },
+ {
+  "id": 514,
+  "nome": "Simisear"
+ },
+ {
+  "id": 516,
+  "nome": "Simipour"
+ },
+ {
+  "id": 518,
+  "nome": "Musharna"
+ },
+ {
+  "id": 530,
+  "nome": "Excadrill"
+ },
+ {
+  "id": 531,
+  "nome": "Audino"
+ },
+ {
+  "id": 534,
+  "nome": "Conkeldurr"
+ },
+ {
+  "id": 545,
+  "nome": "Scolipede"
+ },
+ {
+  "id": 547,
+  "nome": "Whimsicott"
+ },
+ {
+  "id": 553,
+  "nome": "Krookodile"
+ },
+ {
+  "id": 560,
+  "nome": "Scrafty"
+ },
+ {
+  "id": 563,
+  "nome": "Cofagrigus"
+ },
+ {
+  "id": 569,
+  "nome": "Garbodor"
+ },
+ {
+  "id": 571,
+  "nome": "Zoroark"
+ },
+ {
+  "id": 579,
+  "nome": "Reuniclus"
+ },
+ {
+  "id": 584,
+  "nome": "Vanilluxe"
+ },
+ {
+  "id": 587,
+  "nome": "Emolga"
+ },
+ {
+  "id": 604,
+  "nome": "Eelektross"
+ },
+ {
+  "id": 609,
+  "nome": "Chandelure"
+ },
+ {
+  "id": 614,
+  "nome": "Beartic"
+ },
+ {
+  "id": 615,
+  "nome": "Cryogonal"
+ },
+ {
+  "id": 618,
+  "nome": "Stunfisk"
+ },
+ {
+  "id": 623,
+  "nome": "Golurk"
+ },
+ {
+  "id": 635,
+  "nome": "Hydreigon"
+ },
+ {
+  "id": 637,
+  "nome": "Volcarona"
+ },
+ {
+  "id": 638,
+  "nome": "Cobalion"
+ },
+ {
+  "id": 639,
+  "nome": "Terrakion"
+ },
+ {
+  "id": 640,
+  "nome": "Virizion"
+ },
+ {
+  "id": 652,
+  "nome": "Chesnaught"
+ },
+ {
+  "id": 655,
+  "nome": "Delphox"
+ },
+ {
+  "id": 658,
+  "nome": "Greninja"
+ },
+ {
+  "id": 660,
+  "nome": "Diggersby"
+ },
+ {
+  "id": 663,
+  "nome": "Talonflame"
+ },
+ {
+  "id": 666,
+  "nome": "Vivillon"
+ },
+ {
+  "id": 668,
+  "nome": "Pyroar Male"
+ },
+ {
+  "id": 671,
+  "nome": "Florges"
+ },
+ {
+  "id": 673,
+  "nome": "Gogoat"
+ },
+ {
+  "id": 675,
+  "nome": "Pangoro"
+ },
+ {
+  "id": 676,
+  "nome": "Furfrou"
+ },
+ {
+  "id": 678,
+  "nome": "Meowstic Male"
+ },
+ {
+  "id": 681,
+  "nome": "Aegislash Shield"
+ },
+ {
+  "id": 683,
+  "nome": "Aromatisse"
+ },
+ {
+  "id": 685,
+  "nome": "Slurpuff"
+ },
+ {
+  "id": 687,
+  "nome": "Malamar"
+ },
+ {
+  "id": 689,
+  "nome": "Barbaracle"
+ },
+ {
+  "id": 691,
+  "nome": "Dragalge"
+ },
+ {
+  "id": 693,
+  "nome": "Clawitzer"
+ },
+ {
+  "id": 695,
+  "nome": "Heliolisk"
+ },
+ {
+  "id": 697,
+  "nome": "Tyrantrum"
+ },
+ {
+  "id": 699,
+  "nome": "Aurorus"
+ },
+ {
+  "id": 700,
+  "nome": "Sylveon"
+ },
+ {
+  "id": 701,
+  "nome": "Hawlucha"
+ },
+ {
+  "id": 702,
+  "nome": "Dedenne"
+ },
+ {
+  "id": 706,
+  "nome": "Goodra"
+ },
+ {
+  "id": 707,
+  "nome": "Klefki"
+ },
+ {
+  "id": 709,
+  "nome": "Trevenant"
+ },
+ {
+  "id": 711,
+  "nome": "Gourgeist Average"
+ },
+ {
+  "id": 713,
+  "nome": "Avalugg"
+ },
+ {
+  "id": 715,
+  "nome": "Noivern"
+ },
+ {
+  "id": 724,
+  "nome": "Decidueye"
+ },
+ {
+  "id": 727,
+  "nome": "Incineroar"
+ },
+ {
+  "id": 730,
+  "nome": "Primarina"
+ },
+ {
+  "id": 733,
+  "nome": "Toucannon"
+ },
+ {
+  "id": 740,
+  "nome": "Crabominable"
+ },
+ {
+  "id": 745,
+  "nome": "Lycanroc Midday"
+ },
+ {
+  "id": 748,
+  "nome": "Toxapex"
+ },
+ {
+  "id": 750,
+  "nome": "Mudsdale"
+ },
+ {
+  "id": 752,
+  "nome": "Araquanid"
+ },
+ {
+  "id": 758,
+  "nome": "Salazzle"
+ },
+ {
+  "id": 763,
+  "nome": "Tsareena"
+ },
+ {
+  "id": 765,
+  "nome": "Oranguru"
+ },
+ {
+  "id": 766,
+  "nome": "Passimian"
+ },
+ {
+  "id": 768,
+  "nome": "Golisopod"
+ },
+ {
+  "id": 778,
+  "nome": "Mimikyu Disguised"
+ },
+ {
+  "id": 780,
+  "nome": "Drampa"
+ },
+ {
+  "id": 784,
+  "nome": "Kommo O"
+ },
+ {
+  "id": 812,
+  "nome": "Rillaboom"
+ },
+ {
+  "id": 815,
+  "nome": "Cinderace"
+ },
+ {
+  "id": 818,
+  "nome": "Inteleon"
+ },
+ {
+  "id": 823,
+  "nome": "Corviknight"
+ },
+ {
+  "id": 828,
+  "nome": "Thievul"
+ },
+ {
+  "id": 841,
+  "nome": "Flapple"
+ },
+ {
+  "id": 842,
+  "nome": "Appletun"
+ },
+ {
+  "id": 844,
+  "nome": "Sandaconda"
+ },
+ {
+  "id": 849,
+  "nome": "Toxtricity Amped"
+ },
+ {
+  "id": 853,
+  "nome": "Grapploct"
+ },
+ {
+  "id": 855,
+  "nome": "Polteageist"
+ },
+ {
+  "id": 858,
+  "nome": "Hatterene"
+ },
+ {
+  "id": 861,
+  "nome": "Grimmsnarl"
+ },
+ {
+  "id": 863,
+  "nome": "Perrserker"
+ },
+ {
+  "id": 865,
+  "nome": "Sirfetchd"
+ },
+ {
+  "id": 866,
+  "nome": "Mr Rime"
+ },
+ {
+  "id": 867,
+  "nome": "Runerigus"
+ },
+ {
+  "id": 869,
+  "nome": "Alcremie"
+ },
+ {
+  "id": 870,
+  "nome": "Falinks"
+ },
+ {
+  "id": 871,
+  "nome": "Pincurchin"
+ },
+ {
+  "id": 876,
+  "nome": "Indeedee Male"
+ },
+ {
+  "id": 877,
+  "nome": "Morpeko Full Belly"
+ },
+ {
+  "id": 887,
+  "nome": "Dragapult"
+ },
+ {
+  "id": 894,
+  "nome": "Regieleki"
+ },
+ {
+  "id": 895,
+  "nome": "Regidrago"
+ },
+ {
+  "id": 899,
+  "nome": "Wyrdeer"
+ },
+ {
+  "id": 900,
+  "nome": "Kleavor"
+ },
+ {
+  "id": 902,
+  "nome": "Basculegion Male"
+ },
+ {
+  "id": 903,
+  "nome": "Sneasler"
+ },
+ {
+  "id": 904,
+  "nome": "Overqwil"
+ },
+ {
+  "id": 908,
+  "nome": "Meowscarada"
+ },
+ {
+  "id": 911,
+  "nome": "Skeledirge"
+ },
+ {
+  "id": 914,
+  "nome": "Quaquaval"
+ },
+ {
+  "id": 923,
+  "nome": "Pawmot"
+ },
+ {
+  "id": 925,
+  "nome": "Maushold Family Of Four"
+ },
+ {
+  "id": 930,
+  "nome": "Arboliva"
+ },
+ {
+  "id": 931,
+  "nome": "Squawkabilly Green Plumage"
+ },
+ {
+  "id": 934,
+  "nome": "Garganacl"
+ },
+ {
+  "id": 936,
+  "nome": "Armarouge"
+ },
+ {
+  "id": 937,
+  "nome": "Ceruledge"
+ },
+ {
+  "id": 939,
+  "nome": "Bellibolt"
+ },
+ {
+  "id": 943,
+  "nome": "Mabosstiff"
+ },
+ {
+  "id": 945,
+  "nome": "Grafaiai"
+ },
+ {
+  "id": 952,
+  "nome": "Scovillain"
+ },
+ {
+  "id": 956,
+  "nome": "Espathra"
+ },
+ {
+  "id": 959,
+  "nome": "Tinkaton"
+ },
+ {
+  "id": 964,
+  "nome": "Palafin Zero"
+ },
+ {
+  "id": 968,
+  "nome": "Orthworm"
+ },
+ {
+  "id": 970,
+  "nome": "Glimmora"
+ },
+ {
+  "id": 972,
+  "nome": "Houndstone"
+ },
+ {
+  "id": 973,
+  "nome": "Flamigo"
+ },
+ {
+  "id": 977,
+  "nome": "Dondozo"
+ },
+ {
+  "id": 978,
+  "nome": "Tatsugiri Curly"
+ },
+ {
+  "id": 979,
+  "nome": "Annihilape"
+ },
+ {
+  "id": 981,
+  "nome": "Farigiraf"
+ },
+ {
+  "id": 983,
+  "nome": "Kingambit"
+ },
+ {
+  "id": 998,
+  "nome": "Baxcalibur"
+ },
+ {
+  "id": 1000,
+  "nome": "Gholdengo"
+ },
+ {
+  "id": 1013,
+  "nome": "Sinistcha"
+ },
+ {
+  "id": 1018,
+  "nome": "Archaludon"
+ },
+ {
+  "id": 1019,
+  "nome": "Hydrapple"
+ },
+ {
+  "id": 10008,
+  "nome": "Rotom Heat"
+ },
+ {
+  "id": 10009,
+  "nome": "Rotom Wash"
+ },
+ {
+  "id": 10010,
+  "nome": "Rotom Frost"
+ },
+ {
+  "id": 10011,
+  "nome": "Rotom Fan"
+ },
+ {
+  "id": 10012,
+  "nome": "Rotom Mow"
+ },
+ {
+  "id": 10013,
+  "nome": "Castform Sunny"
+ },
+ {
+  "id": 10014,
+  "nome": "Castform Rainy"
+ },
+ {
+  "id": 10015,
+  "nome": "Castform Snowy"
+ },
+ {
+  "id": 10025,
+  "nome": "Meowstic Female"
+ },
+ {
+  "id": 10026,
+  "nome": "Aegislash Blade"
+ },
+ {
+  "id": 10030,
+  "nome": "Gourgeist Small"
+ },
+ {
+  "id": 10031,
+  "nome": "Gourgeist Large"
+ },
+ {
+  "id": 10032,
+  "nome": "Gourgeist Super"
+ },
+ {
+  "id": 10033,
+  "nome": "Venusaur Mega"
+ },
+ {
+  "id": 10034,
+  "nome": "Charizard Mega X"
+ },
+ {
+  "id": 10035,
+  "nome": "Charizard Mega Y"
+ },
+ {
+  "id": 10036,
+  "nome": "Blastoise Mega"
+ },
+ {
+  "id": 10037,
+  "nome": "Alakazam Mega"
+ },
+ {
+  "id": 10038,
+  "nome": "Gengar Mega"
+ },
+ {
+  "id": 10039,
+  "nome": "Kangaskhan Mega"
+ },
+ {
+  "id": 10040,
+  "nome": "Pinsir Mega"
+ },
+ {
+  "id": 10041,
+  "nome": "Gyarados Mega"
+ },
+ {
+  "id": 10042,
+  "nome": "Aerodactyl Mega"
+ },
+ {
+  "id": 10045,
+  "nome": "Ampharos Mega"
+ },
+ {
+  "id": 10046,
+  "nome": "Scizor Mega"
+ },
+ {
+  "id": 10047,
+  "nome": "Heracross Mega"
+ },
+ {
+  "id": 10048,
+  "nome": "Houndoom Mega"
+ },
+ {
+  "id": 10049,
+  "nome": "Tyranitar Mega"
+ },
+ {
+  "id": 10050,
+  "nome": "Blaziken Mega"
+ },
+ {
+  "id": 10051,
+  "nome": "Gardevoir Mega"
+ },
+ {
+  "id": 10052,
+  "nome": "Mawile Mega"
+ },
+ {
+  "id": 10053,
+  "nome": "Aggron Mega"
+ },
+ {
+  "id": 10054,
+  "nome": "Medicham Mega"
+ },
+ {
+  "id": 10055,
+  "nome": "Manectric Mega"
+ },
+ {
+  "id": 10056,
+  "nome": "Banette Mega"
+ },
+ {
+  "id": 10057,
+  "nome": "Absol Mega"
+ },
+ {
+  "id": 10058,
+  "nome": "Garchomp Mega"
+ },
+ {
+  "id": 10059,
+  "nome": "Lucario Mega"
+ },
+ {
+  "id": 10060,
+  "nome": "Abomasnow Mega"
+ },
+ {
+  "id": 10061,
+  "nome": "Floette Eternal"
+ },
+ {
+  "id": 10062,
+  "nome": "Latias Mega"
+ },
+ {
+  "id": 10063,
+  "nome": "Latios Mega"
+ },
+ {
+  "id": 10064,
+  "nome": "Swampert Mega"
+ },
+ {
+  "id": 10065,
+  "nome": "Sceptile Mega"
+ },
+ {
+  "id": 10066,
+  "nome": "Sableye Mega"
+ },
+ {
+  "id": 10067,
+  "nome": "Altaria Mega"
+ },
+ {
+  "id": 10068,
+  "nome": "Gallade Mega"
+ },
+ {
+  "id": 10069,
+  "nome": "Audino Mega"
+ },
+ {
+  "id": 10070,
+  "nome": "Sharpedo Mega"
+ },
+ {
+  "id": 10071,
+  "nome": "Slowbro Mega"
+ },
+ {
+  "id": 10072,
+  "nome": "Steelix Mega"
+ },
+ {
+  "id": 10073,
+  "nome": "Pidgeot Mega"
+ },
+ {
+  "id": 10074,
+  "nome": "Glalie Mega"
+ },
+ {
+  "id": 10076,
+  "nome": "Metagross Mega"
+ },
+ {
+  "id": 10087,
+  "nome": "Camerupt Mega"
+ },
+ {
+  "id": 10088,
+  "nome": "Lopunny Mega"
+ },
+ {
+  "id": 10089,
+  "nome": "Salamence Mega"
+ },
+ {
+  "id": 10090,
+  "nome": "Beedrill Mega"
+ },
+ {
+  "id": 10100,
+  "nome": "Raichu Alola"
+ },
+ {
+  "id": 10104,
+  "nome": "Ninetales Alola"
+ },
+ {
+  "id": 10108,
+  "nome": "Persian Alola"
+ },
+ {
+  "id": 10126,
+  "nome": "Lycanroc Midnight"
+ },
+ {
+  "id": 10152,
+  "nome": "Lycanroc Dusk"
+ },
+ {
+  "id": 10165,
+  "nome": "Slowbro Galar"
+ },
+ {
+  "id": 10172,
+  "nome": "Slowking Galar"
+ },
+ {
+  "id": 10180,
+  "nome": "Stunfisk Galar"
+ },
+ {
+  "id": 10184,
+  "nome": "Toxtricity Low Key"
+ },
+ {
+  "id": 10186,
+  "nome": "Indeedee Female"
+ },
+ {
+  "id": 10187,
+  "nome": "Morpeko Hangry"
+ },
+ {
+  "id": 10230,
+  "nome": "Arcanine Hisui"
+ },
+ {
+  "id": 10233,
+  "nome": "Typhlosion Hisui"
+ },
+ {
+  "id": 10236,
+  "nome": "Samurott Hisui"
+ },
+ {
+  "id": 10239,
+  "nome": "Zoroark Hisui"
+ },
+ {
+  "id": 10242,
+  "nome": "Goodra Hisui"
+ },
+ {
+  "id": 10243,
+  "nome": "Avalugg Hisui"
+ },
+ {
+  "id": 10244,
+  "nome": "Decidueye Hisui"
+ },
+ {
+  "id": 10248,
+  "nome": "Basculegion Female"
+ },
+ {
+  "id": 10250,
+  "nome": "Tauros Paldea Combat Breed"
+ },
+ {
+  "id": 10251,
+  "nome": "Tauros Paldea Blaze Breed"
+ },
+ {
+  "id": 10252,
+  "nome": "Tauros Paldea Aqua Breed"
+ },
+ {
+  "id": 10256,
+  "nome": "Palafin Hero"
+ },
+ {
+  "id": 10257,
+  "nome": "Maushold Family Of Three"
+ },
+ {
+  "id": 10258,
+  "nome": "Tatsugiri Droopy"
+ },
+ {
+  "id": 10259,
+  "nome": "Tatsugiri Stretchy"
+ },
+ {
+  "id": 10260,
+  "nome": "Squawkabilly Blue Plumage"
+ },
+ {
+  "id": 10261,
+  "nome": "Squawkabilly Yellow Plumage"
+ },
+ {
+  "id": 10262,
+  "nome": "Squawkabilly White Plumage"
+ },
+ {
+  "id": 10278,
+  "nome": "Clefable Mega"
+ },
+ {
+  "id": 10279,
+  "nome": "Victreebel Mega"
+ },
+ {
+  "id": 10280,
+  "nome": "Starmie Mega"
+ },
+ {
+  "id": 10281,
+  "nome": "Dragonite Mega"
+ },
+ {
+  "id": 10282,
+  "nome": "Meganium Mega"
+ },
+ {
+  "id": 10283,
+  "nome": "Feraligatr Mega"
+ },
+ {
+  "id": 10284,
+  "nome": "Skarmory Mega"
+ },
+ {
+  "id": 10285,
+  "nome": "Froslass Mega"
+ },
+ {
+  "id": 10286,
+  "nome": "Emboar Mega"
+ },
+ {
+  "id": 10287,
+  "nome": "Excadrill Mega"
+ },
+ {
+  "id": 10288,
+  "nome": "Scolipede Mega"
+ },
+ {
+  "id": 10289,
+  "nome": "Scrafty Mega"
+ },
+ {
+  "id": 10290,
+  "nome": "Eelektross Mega"
+ },
+ {
+  "id": 10291,
+  "nome": "Chandelure Mega"
+ },
+ {
+  "id": 10292,
+  "nome": "Chesnaught Mega"
+ },
+ {
+  "id": 10293,
+  "nome": "Delphox Mega"
+ },
+ {
+  "id": 10294,
+  "nome": "Greninja Mega"
+ },
+ {
+  "id": 10295,
+  "nome": "Pyroar Mega"
+ },
+ {
+  "id": 10296,
+  "nome": "Floette Mega"
+ },
+ {
+  "id": 10297,
+  "nome": "Malamar Mega"
+ },
+ {
+  "id": 10298,
+  "nome": "Barbaracle Mega"
+ },
+ {
+  "id": 10299,
+  "nome": "Dragalge Mega"
+ },
+ {
+  "id": 10300,
+  "nome": "Hawlucha Mega"
+ },
+ {
+  "id": 10302,
+  "nome": "Drampa Mega"
+ },
+ {
+  "id": 10303,
+  "nome": "Falinks Mega"
+ },
+ {
+  "id": 10304,
+  "nome": "Raichu Mega X"
+ },
+ {
+  "id": 10305,
+  "nome": "Raichu Mega Y"
+ },
+ {
+  "id": 10306,
+  "nome": "Chimecho Mega"
+ },
+ {
+  "id": 10307,
+  "nome": "Absol Mega Z"
+ },
+ {
+  "id": 10308,
+  "nome": "Staraptor Mega"
+ },
+ {
+  "id": 10309,
+  "nome": "Garchomp Mega Z"
+ },
+ {
+  "id": 10310,
+  "nome": "Lucario Mega Z"
+ },
+ {
+  "id": 10311,
+  "nome": "Heatran Mega"
+ },
+ {
+  "id": 10313,
+  "nome": "Golurk Mega"
+ },
+ {
+  "id": 10314,
+  "nome": "Meowstic Mega"
+ },
+ {
+  "id": 10315,
+  "nome": "Crabominable Mega"
+ },
+ {
+  "id": 10316,
+  "nome": "Golisopod Mega"
+ },
+ {
+  "id": 10320,
+  "nome": "Scovillain Mega"
+ },
+ {
+  "id": 10321,
+  "nome": "Glimmora Mega"
+ },
+ {
+  "id": 10322,
+  "nome": "Tatsugiri Mega"
+ },
+ {
+  "id": 10325,
+  "nome": "Baxcalibur Mega"
+ }
+]

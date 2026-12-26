@@ -1,0 +1,317 @@
+[
+  {
+    "id": "me06",
+    "nome": {
+      "pt-BR": "Reinado Delta",
+      "en": "Delta Reign",
+      "es": "Dominio Delta",
+      "fr": "Règne Delta",
+      "de": "Delta-Herrschaft",
+      "it": "Dominio Delta "
+    },
+    "lancamento": "2026-11-06",
+    "totalCartas": 141,
+    "logo": null,
+    "simbolo": null
+  },
+  {
+    "id": "30th",
+    "nome": {
+      "pt-BR": "Celebração de 30 Anos",
+      "en": "30th Celebration",
+      "es": "Celebración 30.º Aniversario",
+      "fr": "30ᵉ Anniversaire",
+      "de": "30 Jahre",
+      "it": "30° Anniversario"
+    },
+    "lancamento": "2026-09-16",
+    "totalCartas": 161,
+    "logo": null,
+    "simbolo": null
+  },
+  {
+    "id": "30th-c",
+    "nome": {
+      "pt-BR": "Coleção Clássica de 30 Anos",
+      "en": "30th Classic Collection",
+      "es": "Colección Clásica del 30.º Aniversario",
+      "fr": "Collection Classique 30ᵉ Anniversaire",
+      "de": "30 Jahre: Klassische Sammlung",
+      "it": "Collezione Classica del 30°"
+    },
+    "lancamento": "2026-09-16",
+    "totalCartas": 30,
+    "logo": null,
+    "simbolo": null
+  },
+  {
+    "id": "me05",
+    "nome": {
+      "pt-BR": "Escuridão Absoluta",
+      "en": "Pitch Black",
+      "es": "Oscuridad Absoluta",
+      "fr": "Nuit Noire",
+      "de": "Dunkelnacht",
+      "it": "Buio Pesto"
+    },
+    "lancamento": "2026-07-17",
+    "totalCartas": 120,
+    "logo": "https://assets.tcgdex.net/pt/me/me05/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/me/me05/symbol"
+  },
+  {
+    "id": "me04",
+    "nome": {
+      "pt-BR": "Caos Ascendente",
+      "en": "Chaos Rising",
+      "es": "Caos Creciente",
+      "fr": "Chaos Ascendant",
+      "de": "Wachsendes Chaos",
+      "it": "Caos Nascente"
+    },
+    "lancamento": "2026-05-22",
+    "totalCartas": 122,
+    "logo": "https://assets.tcgdex.net/pt/me/me04/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/me/me04/symbol"
+  },
+  {
+    "id": "me03",
+    "nome": {
+      "pt-BR": "Equilíbrio Perfeito",
+      "en": "Perfect Order",
+      "es": "Equilibrio Perfecto",
+      "fr": "Équilibre Parfait",
+      "de": "Optimale Ordnung",
+      "it": "Equilibrio Perfetto"
+    },
+    "lancamento": "2026-03-27",
+    "totalCartas": 124,
+    "logo": "https://assets.tcgdex.net/pt/me/me03/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/me/me03/symbol"
+  },
+  {
+    "id": "me02.5",
+    "nome": {
+      "pt-BR": "Heróis Excelsos",
+      "en": "Ascended Heroes",
+      "es": "Héroes Ascendentes",
+      "fr": "Héros Transcendants",
+      "de": "Erhabene Helden",
+      "it": "Ascesa Eroica"
+    },
+    "lancamento": "2026-01-30",
+    "totalCartas": 295,
+    "logo": "https://assets.tcgdex.net/pt/me/me02.5/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/me/me02.5/symbol"
+  },
+  {
+    "id": "me02",
+    "nome": {
+      "pt-BR": "Fogo Fantasmagórico",
+      "en": "Phantasmal Flames",
+      "es": "Fuegos Fantasmales",
+      "fr": "Flammes Fantasmagoriques",
+      "de": "Fatale Flammen",
+      "it": "Fiamme Spettrali"
+    },
+    "lancamento": "2025-11-14",
+    "totalCartas": 130,
+    "logo": "https://assets.tcgdex.net/pt/me/me02/logo",
+    "simbolo": null
+  },
+  {
+    "id": "me01",
+    "nome": {
+      "pt-BR": "Megaevolução",
+      "en": "Mega Evolution",
+      "es": "Megaevolución",
+      "fr": "Méga-Évolution",
+      "de": "Mega-Entwicklung",
+      "it": "Megaevoluzione"
+    },
+    "lancamento": "2025-09-26",
+    "totalCartas": 188,
+    "logo": "https://assets.tcgdex.net/pt/me/me01/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/me/me01/symbol"
+  },
+  {
+    "id": "mep",
+    "nome": {
+      "pt-BR": "MEP Black Star Promos",
+      "en": "MEP Black Star Promos",
+      "es": "MEP Black Star Promos",
+      "fr": "MEP Black Star Promos",
+      "de": "MEP Black Star Promos",
+      "it": "MEP Black Star Promos"
+    },
+    "lancamento": "2025-09-26",
+    "totalCartas": 118,
+    "logo": null,
+    "simbolo": null
+  },
+  {
+    "id": "sv10.5b",
+    "nome": {
+      "pt-BR": "Raio Preto",
+      "en": "Black Bolt",
+      "es": "Fulgor Negro",
+      "fr": "Foudre Noire",
+      "de": "Schwarze Blitze",
+      "it": "Luce Nera"
+    },
+    "lancamento": "2025-07-17",
+    "totalCartas": 172,
+    "logo": null,
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv10.5b/symbol"
+  },
+  {
+    "id": "sv10.5w",
+    "nome": {
+      "pt-BR": "Fogo Branco",
+      "en": "White Flare",
+      "es": "Llama Blanca",
+      "fr": "Flamme Blanche",
+      "de": "Weiße Flammen",
+      "it": "Fuoco Bianco"
+    },
+    "lancamento": "2025-07-17",
+    "totalCartas": 173,
+    "logo": null,
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv10.5w/symbol"
+  },
+  {
+    "id": "sv10",
+    "nome": {
+      "pt-BR": "Rivais Predestinados",
+      "en": "Destined Rivals",
+      "es": "Rivales Predestinados",
+      "fr": "Rivalités Destinées",
+      "de": "Ewige Rivalen",
+      "it": "Rivali Predestinati"
+    },
+    "lancamento": "2025-05-30",
+    "totalCartas": 244,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv10/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv10/symbol"
+  },
+  {
+    "id": "sv09",
+    "nome": {
+      "pt-BR": "Amigos de Jornada",
+      "en": "Journey Together",
+      "es": "Juntos de Aventuras",
+      "fr": "Aventures Ensemble",
+      "de": "Reisegefährten",
+      "it": "Avventure Insieme"
+    },
+    "lancamento": "2025-03-28",
+    "totalCartas": 190,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv09/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv09/symbol"
+  },
+  {
+    "id": "sv08.5",
+    "nome": {
+      "pt-BR": "Evoluções Prismáticas",
+      "en": "Prismatic Evolutions",
+      "es": "Evoluciones Prismáticas",
+      "fr": "Évolutions Prismatiques",
+      "de": "Prismatische Entwicklungen",
+      "it": "Evoluzioni Prismatiche"
+    },
+    "lancamento": "2025-01-17",
+    "totalCartas": 180,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv08.5/logo",
+    "simbolo": null
+  },
+  {
+    "id": "sv08",
+    "nome": {
+      "pt-BR": "Fagulhas Impetuosas",
+      "en": "Surging Sparks",
+      "es": "Chispas Fulgurantes",
+      "fr": "Étincelles Déferlantes",
+      "de": "Stürmische Funken",
+      "it": "Scintille Folgoranti"
+    },
+    "lancamento": "2024-11-08",
+    "totalCartas": 252,
+    "logo": null,
+    "simbolo": null
+  },
+  {
+    "id": "sv07",
+    "nome": {
+      "pt-BR": "Coroa Estelar",
+      "en": "Stellar Crown",
+      "es": "Corona Astral",
+      "fr": "Couronne Stellaire",
+      "de": "Stellarkrone",
+      "it": "Corona Astrale"
+    },
+    "lancamento": "2024-09-13",
+    "totalCartas": 175,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv07/logo",
+    "simbolo": null
+  },
+  {
+    "id": "sv06.5",
+    "nome": {
+      "pt-BR": "Fábulas Nebulosas",
+      "en": "Shrouded Fable",
+      "es": "Fabula Sombría",
+      "fr": "Fable Nébuleuse",
+      "de": "Nebel der Sagen",
+      "it": "Segreto Fiabesco"
+    },
+    "lancamento": "2024-08-02",
+    "totalCartas": 99,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv06.5/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv06.5/symbol"
+  },
+  {
+    "id": "sv06",
+    "nome": {
+      "pt-BR": "Máscaras do Crepúsculo",
+      "en": "Twilight Masquerade",
+      "es": "Mascarada Crepuscular",
+      "fr": "Mascarade Crépusculaire",
+      "de": "Maskerade im Zwielicht",
+      "it": "Crepuscolo Mascherato"
+    },
+    "lancamento": "2024-05-24",
+    "totalCartas": 226,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv06/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv06/symbol"
+  },
+  {
+    "id": "sv05",
+    "nome": {
+      "pt-BR": "Forças Temporais",
+      "en": "Temporal Forces",
+      "es": "Fuerzas Temporales",
+      "fr": "Forces Temporelles",
+      "de": "Gewalten der Zeit",
+      "it": "Cronoforze"
+    },
+    "lancamento": "2024-03-22",
+    "totalCartas": 218,
+    "logo": "https://assets.tcgdex.net/pt/sv/sv05/logo",
+    "simbolo": "https://assets.tcgdex.net/univ/sv/sv05/symbol"
+  },
+  {
+    "id": "svp",
+    "nome": {
+      "pt-BR": "SVP Black Star Promos",
+      "en": "SVP Black Star Promos",
+      "es": "SVP Black Star Promos",
+      "fr": "SVP Black Star Promos",
+      "de": "SVP Black Star Promos",
+      "it": "SVP Black Star Promos"
+    },
+    "lancamento": "2023-03-31",
+    "totalCartas": 105,
+    "logo": null,
+    "simbolo": null
+  }
+]

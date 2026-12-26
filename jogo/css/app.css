@@ -1,0 +1,2605 @@
+:root { color-scheme: dark; --fundo:#14161c; --painel:#1e222d; --texto:#e8eaf0; --suave:#9aa3b5; --destaque:#f5c542; --borda:#333a4a; }
+* { box-sizing: border-box; }
+body { margin:0; font-family: system-ui, "Segoe UI", sans-serif; background:var(--fundo); color:var(--texto); }
+header { display:flex; justify-content:space-between; align-items:center; padding:14px 20px 6px; }
+h1 { font-size:22px; margin:0; }
+.versao { font-size:12px; color:var(--suave); font-weight:normal; }
+nav { display:flex; gap:8px; padding:10px 20px; flex-wrap:wrap; }
+nav button, .botao { background:var(--painel); color:var(--texto); border:1px solid var(--borda); border-radius:8px; padding:9px 16px; cursor:pointer; font-size:15px; }
+nav button.ativo, .botao.destaque { background:var(--destaque); color:#191407; border-color:var(--destaque); font-weight:600; }
+main { padding:10px 20px 40px; max-width:1200px; margin:0 auto; }
+.painel { background:var(--painel); border:1px solid var(--borda); border-radius:12px; padding:18px; margin-bottom:16px; }
+.grade-menu { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+.cartao-modo { text-align:left; height:100%; }
+.cartao-modo h2 { margin:0 0 6px; font-size:18px; }
+.cartao-modo p { margin:0; color:var(--suave); font-size:14px; }
+label { display:block; margin:14px 0 6px; font-weight:600; }
+select, input[type="text"], input[type="search"] { background:#12141a; color:var(--texto); border:1px solid var(--borda); border-radius:8px; padding:9px 12px; font-size:15px; width:100%; max-width:420px; }
+.filtros { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:16px; }
+.filtros .campo { flex:1; min-width:200px; }
+.grade-cartas { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; }
+.carta { background:var(--painel); border:1px solid var(--borda); border-radius:10px; padding:8px; cursor:pointer; text-align:center; }
+.carta img { width:100%; border-radius:6px; aspect-ratio: 63/88; object-fit:cover; background:#0d0f13; }
+.carta .nome { font-weight:600; font-size:14px; margin-top:6px; }
+.carta .meta { font-size:12px; color:var(--suave); }
+.selo { display:inline-block; font-size:11px; padding:2px 8px; border-radius:20px; border:1px solid var(--borda); margin-top:4px; }
+.selo.padrao { background:#1d3a24; } .selo.expandido { background:#3a341d; }
+.selo.personalizado { background:#2d1d3a; } .selo.invalido { background:#3a1d1d; }
+.modal { position:fixed; inset:0; background:rgba(0,0,0,.7); display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal.oculto { display:none; }
+.modal-caixa { background:var(--painel); border-radius:14px; padding:20px; max-width:640px; width:100%; max-height:90vh; display:flex; gap:18px; flex-wrap:wrap; align-items:flex-start; }
+.modal-caixa img.carta-imagem { flex:0 0 240px; width:240px; max-width:100%; aspect-ratio:63/88; object-fit:contain; align-self:flex-start; border-radius:10px; }
+.modal-caixa .detalhes { flex:1; min-width:240px; max-height:calc(90vh - 40px); overflow-y:auto; }
+.modal-caixa h2 { margin-top:0; }
+.aviso { color:var(--suave); font-size:14px; }
+.aviso-shell { margin:8px 20px 0; color:#ffb340; font-weight:700; }
+.aviso-shell.oculto { display:none; }
+body.em-batalha .aviso-shell { display:none; }
+.escolha-tipo { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-top:14px; }
+.tipo-grama { border-top:6px solid #4caf50; } .tipo-fogo { border-top:6px solid #f44336; } .tipo-agua { border-top:6px solid #2196f3; }
+ul.resumo { line-height:1.7; }
+
+/* Ícones da interface (v0.13.2): Font Awesome Free em subset
+   offline (só os glifos usados), sem emoji do sistema e sem CDN.
+   Licença em fonts/LICENSE-fontawesome.txt. */
+@font-face { font-family:"Font Awesome 6 Free"; font-weight:900;
+  src:url("../fonts/fa-solid-900-subset.woff2") format("woff2"); font-display:swap; }
+@font-face { font-family:"Font Awesome 6 Free"; font-weight:400;
+  src:url("../fonts/fa-regular-400-subset.woff2") format("woff2"); font-display:swap; }
+.icone { font-family:"Font Awesome 6 Free"; font-weight:900; font-style:normal;
+  line-height:1; display:inline-block; }
+.icone-regular { font-weight:400; }
+
+/* Símbolos de Energia (fonte ptcg-font do Limitless, empacotada localmente) */
+@font-face { font-family:"PTCG Symbols"; src:url("../fonts/ptcg-font-19.ttf") format("truetype"); font-display:swap; }
+.custo-energia { display:inline-flex; gap:3px; margin-right:7px; vertical-align:-5px; }
+.energia { font-family:"PTCG Symbols"; display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; font-size:15px; line-height:1; color:#000; background:#888; }
+.energia-grass { background:#3d9b35; } .energia-fire { background:#e3350d; }
+.energia-water { background:#1b7fd4; } .energia-lightning { background:#e6b800; }
+.energia-psychic { background:#8e44ad; } .energia-fighting { background:#c65a1e; }
+.energia-darkness { background:#2b2b3a; } .energia-metal { background:#7a8a99; }
+.energia-colorless { background:#d9d9d9; }
+.energia-dragon { background:#b8860b; } .energia-fairy { background:#e77fb1; }
+.energia-fallback { font-size:13px; color:var(--suave); }
+/* Ícone de Energia dentro do texto da carta (v0.7): fonte de símbolos
+   na cor do texto ao redor (branco no pop-up), sem fundo colorido. */
+.energia-texto { font-family:"PTCG Symbols"; color:inherit; background:none;
+  font-size:1.08em; line-height:1; vertical-align:-2px; padding:0 1px; }
+
+/* v0.2: lista de carreiras */
+.botao.perigo { border-color:#a33; color:#f2b8b8; }
+.botao:disabled { opacity:.45; cursor:not-allowed; }
+.lista-carreiras { display:flex; flex-direction:column; gap:10px; }
+.carreira-item { display:flex; justify-content:space-between; align-items:center; gap:12px; border:1px solid var(--borda); border-radius:10px; padding:12px 14px; flex-wrap:wrap; }
+.condicao { background:#5b3a8e; color:#fff; border-radius:6px; padding:1px 7px; font-size:12px; }
+.verso-carta { aspect-ratio:63/88; object-fit:cover; border-radius:8%/6%; display:block; }
+.verso-carta.mini { width:17px; border-radius:3px; }
+
+/* v0.3: batalha no layout dos mockups aprovados (estilo TCG Live).
+   Campo em tela cheia (sem header/nav), oponente vermelho em cima,
+   jogador azul embaixo, arena central, log chat fixo à direita.
+   Tamanhos das cartas em vh: nada sobrepõe em 1366x768 nem 1920x1080
+   e a página não rola durante a partida. */
+body.em-batalha header, body.em-batalha nav { display:none; }
+body.em-batalha main { max-width:none; padding:0; }
+body.em-batalha { overflow:hidden; }
+
+.batalha-tela { display:grid; grid-template-columns:minmax(0,1fr) clamp(300px,24vw,372px);
+  height:100dvh; min-height:520px; }
+
+/* ---- Campo ---- */
+.campo { position:relative; overflow:hidden; display:grid;
+  grid-template-rows:auto minmax(0,1fr) auto; justify-items:center;
+  --hb:clamp(64px,11.2vh,150px);          /* altura carta do Banco */
+  --ha:clamp(92px,16vh,208px);          /* altura carta do Ativo */
+  --h-mao:clamp(110px,20.5vh,240px);        /* altura carta da mão */
+  --w-mao:calc(var(--h-mao) * 63 / 88);     /* largura carta da mão */
+  --n-mao:1;                                /* cartas na mão (JS) */
+  --mao-visivel:calc(var(--h-mao) * 0.66); /* parte visível (cortada) */
+  --divisa:50%; /* meio dos dois Ativos (JS mede; v0.11.2) */
+  padding-top:34px; }
+/* IA vs IA (v0.8.3): a mão de cima, visível, ganha faixa própria no
+   topo — o campo desce e encolhe um pouco p/ ela não ficar sobre o
+   Banco. Com banner (fim), o banner desce p/ baixo da faixa. */
+.campo.espectador { padding-top:104px;
+  --hb:clamp(72px,10vh,132px); --ha:clamp(104px,14.2vh,184px); }
+.campo.espectador.com-banner { padding-top:216px;
+  --hb:clamp(64px,8.8vh,112px); --ha:clamp(92px,12.4vh,160px); }
+.campo.espectador .banner-topo { top:104px; }
+.campo.espectador .pilhas-oponente { top:104px; }
+.campo.espectador .premios-oponente { top:110px; }
+.campo.espectador.com-banner .pilhas-oponente,
+.campo.espectador.com-banner .premios-oponente { top:216px; }
+.campo.com-banner { --hb:clamp(78px,10.6vh,132px); --ha:clamp(112px,15.2vh,184px);
+  padding-top:150px; }
+.metade { position:absolute; left:0; right:0; z-index:0; }
+.metade-oponente { top:0; height:var(--divisa); background:linear-gradient(180deg,#7e1d2c 0%,#5c1220 78%,#4a0f1b 100%); }
+.metade-jogador { top:var(--divisa); bottom:0; background:linear-gradient(180deg,#173a75 0%,#12305f 45%,#0d2450 100%); }
+.metade.vez { box-shadow:inset 0 0 0 3px rgba(245,197,66,.0), inset 0 0 64px rgba(245,197,66,.20); }
+.metade-oponente.vez { box-shadow:inset 0 -4px 0 var(--destaque), inset 0 0 64px rgba(245,197,66,.22); }
+.metade-jogador.vez { box-shadow:inset 0 4px 0 var(--destaque), inset 0 0 64px rgba(245,197,66,.22); }
+.metade-jogador.zona-valida { box-shadow:inset 0 0 0 3px rgba(111,220,115,.65); }
+.metade-jogador.soltar-aqui { box-shadow:inset 0 0 0 4px #6fdc73, inset 0 0 80px rgba(111,220,115,.25); }
+.linha-turno { position:absolute; left:0; right:0; top:var(--divisa); height:3px;
+  background:rgba(245,197,66,.85); z-index:1; }
+.arena-oval { position:absolute; left:50%; top:var(--divisa); width:min(62%,760px); height:56%;
+  transform:translate(-50%,-50%); border-radius:50%; z-index:0;
+  background:radial-gradient(ellipse at center, rgba(30,48,92,.55) 0%, rgba(30,48,92,.25) 55%, transparent 72%);
+  border:1px solid rgba(255,255,255,.10); }
+.selo-turno { position:absolute; left:16px; z-index:6; background:var(--destaque);
+  color:#191407; font-weight:800; font-size:15px; border-radius:20px; padding:5px 16px;
+  box-shadow:0 3px 12px rgba(0,0,0,.45); }
+.selo-turno.do-jogador { top:calc(var(--divisa) + 12px); }
+.selo-turno.do-oponente { top:calc(var(--divisa) - 44px); }
+
+/* Banner (cara/coroa, escolha obrigatória, fim) no topo do campo. */
+.banner-topo { position:absolute; top:34px; left:50%; transform:translateX(-50%);
+  z-index:8; display:flex; gap:16px; align-items:center;
+  width:min(720px,calc(100% - 380px)); min-width:480px;
+  background:rgba(13,16,26,.94); border:2px solid var(--destaque); border-radius:16px;
+  padding:12px 18px; box-shadow:0 10px 34px rgba(0,0,0,.55); }
+.banner-texto { display:flex; flex-direction:column; gap:2px; flex:1; min-width:0; }
+.banner-texto strong { font-size:19px; }
+.banner-texto span { color:var(--suave); font-size:14px; line-height:1.35; }
+.botao-comecar { font-size:17px; padding:13px 22px; flex:0 0 auto; }
+.faixa-escolha { background:#4d3a00; }
+.faixa-escolha .banner-texto span { color:#ffe9a8; }
+.faixa-escolha.sacudir, .modal-escolha-caixa.sacudir { animation:sacudir .4s; }
+@keyframes sacudir { 0%,100%{transform:translateX(-50%)} 25%{transform:translateX(calc(-50% - 7px))} 75%{transform:translateX(calc(-50% + 7px))} }
+.modal-escolha-caixa.sacudir { animation-name:sacudir-caixa; }
+@keyframes sacudir-caixa { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+.moeda { font-weight:800; background:radial-gradient(circle at 35% 30%,#ffe082,#f5c542 65%,#c9931a);
+  color:#191407; border-radius:50%; width:54px; height:54px; flex:0 0 auto;
+  display:inline-flex; align-items:center; justify-content:center;
+  font-size:12px; border:3px solid #b8912a; text-transform:uppercase; }
+
+/* Nomes junto ao marcador de turno (v0.16.0, pedido dele): o do
+   oponente logo ACIMA do lugar do marcador "Turno do oponente"
+   (topo em --divisa - 44px, altura ~32px) e o do jogador logo
+   ABAIXO do lugar do marcador "Seu turno" (topo em --divisa +
+   12px, base em +44px) — os dois ancorados na divisa dos Ativos,
+   visíveis também na preparação/fim, quando o marcador some.
+   Antes ficavam nos cantos (oponente no topo, jogador embaixo),
+   longe do marcador. Largura limitada c/ reticências p/ nome
+   longo nunca cobrir Banco/Estádio/Prêmios/deck/descarte, e sem
+   capturar clique. Prêmios continuam à esquerda como aprovados.
+   v0.16.1 (relato dele): nomes encostados no canto esquerdo
+   (desktop 18px -> 12px; celular 60px -> 46px, logo à direita da
+   coluna de Prêmios, que termina a ~42-45px — mais p/ a esquerda
+   cobriria a pilha), MANTENDO a altura da v0.16.0 dos dois. */
+.nome-lado { position:absolute; left:12px; z-index:5; display:flex;
+  flex-direction:column; gap:1px; text-shadow:0 1px 4px rgba(0,0,0,.6);
+  max-width:min(260px,30%); pointer-events:none; }
+.nome-lado strong { font-size:21px; white-space:nowrap;
+  overflow:hidden; text-overflow:ellipsis; }
+.nome-lado span { font-size:13px; color:#d7dce8; }
+.nome-oponente { top:calc(var(--divisa) - 74px); }
+.nome-jogador { top:calc(var(--divisa) + 50px); }
+.premios { position:absolute; left:18px; z-index:5; display:flex;
+  flex-direction:column; align-items:center; gap:3px; }
+.premios-oponente { top:76px; }
+.premios-jogador { bottom:calc(var(--mao-visivel) + 16px); }
+.pilha-rotulo { font-size:13px; font-weight:700; text-shadow:0 1px 4px rgba(0,0,0,.7); }
+.pilha-carta { position:relative; height:var(--hb); aspect-ratio:63/88; }
+.pilha-img { width:100%; height:100%; object-fit:cover; border-radius:7%/5%;
+  display:block; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+.contador { position:absolute; right:-9px; bottom:8px; background:#0c0e14; color:#fff;
+  border:2px solid #454e63; border-radius:8px; font-weight:800; font-size:14px;
+  padding:1px 8px; z-index:3; }
+
+/* Deck e descarte à direita de cada lado. */
+.pilhas { position:absolute; right:20px; z-index:5; display:flex; gap:18px; }
+.pilhas-oponente { top:40px; }
+.campo.com-banner .pilhas-oponente { top:156px; }
+.pilhas-jogador { bottom:calc(var(--mao-visivel) + 16px); }
+.pilha { display:flex; flex-direction:column; align-items:center; gap:3px;
+  background:none; border:none; color:var(--texto); font:inherit; padding:0; }
+button.pilha-descarte { cursor:pointer; border-radius:10px; }
+button.pilha-descarte:hover .pilha-carta { outline:3px solid var(--destaque); outline-offset:2px; }
+.pilha-vazia { border:2px dashed rgba(255,255,255,.45); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; color:#cfd6e4; font-size:13px; }
+.pilha-sem-img { display:flex; align-items:center; justify-content:center; height:100%;
+  background:var(--painel); border-radius:8px; font-size:12px; padding:4px; text-align:center; }
+
+/* Mão do oponente: versos cortados na borda superior + contador. */
+.mao-oponente { position:absolute; top:-34px; left:50%; transform:translateX(-50%);
+  z-index:4; display:flex; align-items:flex-end; justify-content:center;
+  width:calc(100% - 400px); --n-mao:1; --h-mao-opp:64px;
+  --w-mao-opp:calc(var(--h-mao-opp) * 63 / 88); }
+.mao-oponente.mao-grande { width:calc(100% - 48px); }
+.mao-oponente-carta { height:var(--h-mao-opp); aspect-ratio:63/88; object-fit:cover;
+  border-radius:6px; box-shadow:0 3px 10px rgba(0,0,0,.5);
+  /* leque: sobreposição aperta conforme a quantidade (1-59), sempre
+     cabendo na faixa e deixando uma faixa clicável por carta */
+  margin-left:min(-14px, calc((100% - 44px - var(--w-mao-opp)) /
+    (var(--n-mao) - 1) - var(--w-mao-opp)));
+  transition:transform .35s ease, height .35s ease, margin-left .35s ease,
+    opacity .3s ease; }
+.mao-oponente-carta:first-child { margin-left:0; }
+.mao-oponente-contador { position:static; margin-left:10px; margin-bottom:2px; }
+
+/* Bancos em faixa (5 lugares sempre visíveis). */
+.banco { position:relative; z-index:3; display:flex; gap:22px; justify-content:center;
+  /* padding-top reserva o espaço da barra de vida do Banco */
+  padding:42px 10px 6px; border-radius:14px; border:2px dashed transparent; }
+.banco-jogador { margin-bottom:calc(var(--mao-visivel) + 10px); }
+.banco.zona-valida { border-color:rgba(111,220,115,.8); background:rgba(111,220,115,.08); }
+.banco.soltar-aqui { border:2px solid #6fdc73; background:rgba(111,220,115,.16); }
+
+/* Arena: Ativos grandes frente a frente, Estádio à esquerda. */
+.arena-ativos { position:relative; z-index:3; display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  /* barra dos Ativos fica ao lado direito da carta: não precisa
+     reservar espaço acima nem entre os Ativos frente a frente */
+  gap:16px; padding-top:8px; min-height:0; }
+.ativo-linha { display:flex; justify-content:center; border-radius:14px;
+  border:2px dashed transparent; padding:2px; }
+.ativo-linha.zona-valida { border-color:rgba(111,220,115,.8); background:rgba(111,220,115,.08); }
+.ativo-linha.soltar-aqui { border:2px solid #6fdc73; background:rgba(111,220,115,.16); }
+.estadio { position:absolute; right:calc(100% + 30px); top:50%; transform:translateY(-50%);
+  height:calc(var(--hb) * 0.94); aspect-ratio:63/88; z-index:3;
+  border:2px dashed rgba(255,255,255,.5); border-radius:10px;
+  display:flex; align-items:center; justify-content:center; color:#e6ebf5;
+  font-size:14px; text-shadow:0 1px 4px rgba(0,0,0,.7); }
+.estadio.ocupado { border:none; cursor:pointer; }
+.estadio.zona-valida { border:2px dashed #6fdc73; background:rgba(111,220,115,.10); }
+.estadio.ocupado.zona-valida { outline:3px dashed #6fdc73; outline-offset:2px; }
+.estadio.soltar-aqui { border:2px solid #6fdc73; background:rgba(111,220,115,.20); }
+.estadio.ocupado.soltar-aqui { outline:4px solid #6fdc73; outline-offset:2px; }
+.estadio.ocupado:hover { outline:3px solid var(--destaque); outline-offset:2px; }
+.estadio img { width:100%; height:100%; object-fit:cover; border-radius:7%/5%;
+  box-shadow:0 4px 14px rgba(0,0,0,.5); }
+
+/* Pokémon em campo. */
+.poke { position:relative; height:var(--hb); aspect-ratio:63/88; cursor:pointer;
+  border-radius:7%/5%; flex:0 0 auto; touch-action:none;
+  user-select:none; -webkit-user-select:none; }
+.poke-ativo { height:var(--ha); }
+/* Troca Banco↔Ativo voando (v0.16.3): acima das cartas vizinhas
+   enquanto cruza; o destino já está reservado no layout. */
+.poke.trocando-posicao { z-index:7; will-change:transform; }
+.poke-img { width:100%; height:100%; object-fit:cover; border-radius:7%/5%;
+  display:block; box-shadow:0 5px 16px rgba(0,0,0,.55); position:relative; z-index:2; }
+.poke:hover .poke-img { outline:3px solid rgba(255,255,255,.75); outline-offset:1px; }
+.poke-sem-img { width:100%; height:100%; background:var(--painel); border-radius:8px;
+  display:flex; align-items:center; justify-content:center; text-align:center;
+  font-size:13px; padding:6px; position:relative; z-index:2; }
+.poke.slot-vazio { border:2px dashed rgba(255,255,255,.4); cursor:default;
+  display:flex; align-items:center; justify-content:center; color:#cfd6e4; font-size:13px; }
+.poke.virada { cursor:default; }
+.selo-hp { position:absolute; top:-11px; right:-13px; z-index:5; background:#fff;
+  color:#111; font-weight:800; font-size:15px; border-radius:16px; padding:2px 11px;
+  box-shadow:0 2px 8px rgba(0,0,0,.5); }
+.poke-ativo .selo-hp { font-size:17px; }
+.selo-dano { position:absolute; right:-12px; bottom:14px; z-index:5; background:#f26d21;
+  color:#fff; font-weight:800; font-size:15px; border-radius:50%; width:34px; height:34px;
+  display:flex; align-items:center; justify-content:center; border:2px solid #fff;
+  box-shadow:0 2px 8px rgba(0,0,0,.5); }
+.energias-anexadas { position:absolute; left:-7px; bottom:-9px; z-index:5;
+  display:flex; flex-direction:column; justify-content:flex-end; }
+.energias-linha { display:flex; }
+.energias-linha + .energias-linha { margin-top:-6px; }
+.energias-anexadas .energia { width:25px; height:25px; font-size:16px;
+  border:2px solid #fff; box-shadow:0 2px 6px rgba(0,0,0,.55); margin-left:-6px; }
+.energias-anexadas .energia:first-child { margin-left:0; }
+.poke-ativo .energias-anexadas .energia { width:29px; height:29px; font-size:18px; }
+/* Energia agrupada (v0.16.3, simulação aprovada): mesmo círculo,
+   glifo apagado atrás e número centralizado dentro. Banco agrupa
+   da 4ª Energia em diante (até 3 individuais), no máximo 6
+   ícones em 2 linhas × 3 colunas; Ativo só acima de 6 símbolos.
+   Com mais de 6 tipos no Banco, o "+" fecha a segunda linha. */
+.energias-anexadas .energia-mais { background:#fff; color:#111;
+  font-family:Arial,Helvetica,sans-serif; font-weight:800; }
+.energias-anexadas .energia-agrupada { position:relative; }
+.energia-agrupada .energia-glifo { position:absolute; inset:0;
+  display:flex; align-items:center; justify-content:center;
+  opacity:.38; line-height:1; }
+.energia-agrupada .energia-numero { position:relative; z-index:1;
+  font-family:Arial,Helvetica,sans-serif; font-weight:800; font-size:.72em;
+  line-height:1; color:#000; }
+.energia-agrupada-clara .energia-numero { color:#fff; }
+.condicoes { position:absolute; left:-6px; top:8px; z-index:5; display:flex;
+  flex-direction:column; gap:3px; align-items:flex-start; }
+.poke-nome-oculto { position:absolute; width:1px; height:1px; overflow:hidden;
+  clip:rect(0 0 0 0); white-space:nowrap; }
+.poke.destacado .poke-img { outline:4px solid var(--destaque); outline-offset:2px;
+  animation:pulsar 1s infinite alternate; }
+@keyframes pulsar { from{box-shadow:0 0 6px var(--destaque)} to{box-shadow:0 0 24px var(--destaque)} }
+.poke.alvo-valido .poke-img { outline:3px dashed #6fdc73; outline-offset:2px; }
+.poke.soltar-aqui .poke-img { outline:4px solid #6fdc73; outline-offset:2px; }
+.poke.destaque-acao .poke-img { outline:4px solid #6fdc73; outline-offset:2px;
+  box-shadow:0 0 22px rgba(111,220,115,.9); }
+/* Ferramenta equipada: miniatura deslocada atrás do Pokémon. */
+.ferramenta-mini { position:absolute; left:-21%; bottom:5%; width:52%; aspect-ratio:63/88;
+  z-index:1; transform:rotate(-7deg); cursor:pointer; border-radius:8%/6%; }
+.ferramenta-mini img { width:100%; height:100%; object-fit:cover; border-radius:8%/6%;
+  box-shadow:0 4px 12px rgba(0,0,0,.6); display:block; }
+.ferramenta-mini:hover { z-index:6; transform:rotate(-7deg) translateX(-6px); }
+.ferramenta-mini:hover img { outline:3px solid var(--destaque); }
+.ferramenta-mini span { display:flex; height:100%; align-items:center; justify-content:center;
+  background:var(--painel); border-radius:8px; font-size:10px; text-align:center; padding:3px; }
+
+/* Mão do jogador: cortada na borda inferior, sobe no hover/seleção. */
+.mao-jogador { position:absolute; left:50%; transform:translateX(-50%); z-index:7;
+  bottom:calc(var(--h-mao) * -0.34); display:flex; justify-content:center;
+  width:calc(100% - 400px); }
+.mao-jogador.mao-grande { width:calc(100% - 48px); }
+.carta-mao { height:var(--h-mao); aspect-ratio:63/88; flex:0 0 auto; position:relative;
+  /* leque calculado (v0.8.3): de 1 a 59 cartas sempre dentro da
+     faixa, cada uma com uma faixa clicável/arrastável exposta */
+  margin-left:min(-16px, calc((100% - var(--w-mao)) /
+    (var(--n-mao) - 1) - var(--w-mao)));
+  cursor:grab; border-radius:7%/5%; touch-action:none;
+  user-select:none; -webkit-user-select:none;
+  transition:transform .16s ease, filter .16s ease, height .35s ease,
+    margin-left .35s ease, opacity .3s ease; }
+.carta-mao:first-child { margin-left:0; }
+.carta-mao img { width:100%; height:100%; object-fit:cover; border-radius:7%/5%;
+  display:block; pointer-events:none; box-shadow:0 6px 18px rgba(0,0,0,.55); }
+.carta-mao-sem-img { width:100%; height:100%; background:var(--painel); border-radius:8px;
+  display:flex; align-items:flex-start; justify-content:center; text-align:center;
+  font-size:13px; padding:8px 4px; }
+.carta-mao.jogavel { transform:translateY(-12px); }
+.carta-mao.jogavel img { outline:3px solid var(--destaque); outline-offset:1px;
+  box-shadow:0 0 18px rgba(245,197,66,.75); }
+.carta-mao.apagada { filter:saturate(.5) brightness(.68); }
+.carta-mao:hover, .carta-mao.selecionada { transform:translateY(-52px) scale(1.05);
+  z-index:9; filter:none; }
+.carta-mao:hover img, .carta-mao.selecionada img { outline:3px solid #fff; }
+.mao-jogador.mao-grande .carta-mao:hover,
+.mao-jogador.mao-grande .carta-mao.selecionada { transform:translateY(-52px); }
+.selo-nao-suportado { position:absolute; top:6px; right:6px; background:#a33; color:#fff;
+  font-weight:800; border-radius:50%; width:22px; height:22px; display:flex;
+  align-items:center; justify-content:center; font-size:14px; }
+.fantasma-arrasto { position:fixed; z-index:90; width:92px; height:132px;
+  pointer-events:none; opacity:.92; transform:rotate(-3deg);
+  box-shadow:0 10px 28px rgba(0,0,0,.55); }
+
+/* ---- Coluna do log (chat) + Encerrar/Desistir ---- */
+.coluna-log { display:flex; flex-direction:column; gap:9px; min-height:0;
+  background:#0f1320; border-left:1px solid #262e44; padding:14px 14px 16px; }
+.coluna-log h3 { margin:0; font-size:19px; flex:0 0 auto; }
+.pill-turno { align-self:center; background:#232c47; color:#dbe4f7; border-radius:20px;
+  padding:4px 16px; font-size:13.5px; flex:0 0 auto; text-align:center; }
+.chat-mensagens { flex:1; min-height:0; overflow-y:auto; display:flex;
+  flex-direction:column; gap:7px; padding-right:3px; }
+.chat-msg { max-width:92%; padding:7px 12px; border-radius:14px; font-size:14px;
+  line-height:1.4; background:#2a2438; align-self:flex-start; }
+.chat-msg.meu { align-self:flex-end; background:#1d3a75; }
+.chat-msg.dele { background:#4d1622; }
+.chat-msg.sistema { align-self:center; background:#1c2338; color:var(--suave);
+  font-size:12.5px; text-align:center; border-radius:16px; }
+.chat-nome { display:block; font-size:11px; font-weight:700; opacity:.75;
+  margin-bottom:1px; }
+.dica-log { margin:0; color:var(--suave); font-size:12.5px; flex:0 0 auto; }
+.botao-encerrar { flex:0 0 auto; background:var(--destaque); color:#191407;
+  border-color:var(--destaque); font-weight:800; font-size:19px; padding:16px;
+  border-radius:12px; }
+.botao-encerrar:disabled { background:#6d5c22; color:#cfc39a; border-color:#6d5c22; }
+.botao-desistir { flex:0 0 auto; background:transparent; padding:11px;
+  border-radius:12px; color:#c8cfdd; }
+
+/* ---- Pop-up de carta: imagem grande + texto completo + ações ---- */
+.modal { z-index:60; }
+.modal-caixa.popup-carta { max-width:900px; width:min(900px,95vw); max-height:93vh;
+  flex-wrap:nowrap; overflow:hidden; }
+.popup-carta img.carta-imagem { flex:0 0 min(300px,36vw); width:min(300px,36vw); }
+.popup-carta .detalhes { font-size:16.5px; line-height:1.5; min-width:0;
+  max-height:calc(93vh - 40px); overflow-y:auto; padding-right:4px; }
+.popup-carta h2 { font-size:26px; margin:0 0 4px; }
+.popup-carta h3 { margin:16px 0 6px; font-size:17px; }
+.popup-carta .meta { color:var(--suave); font-size:13.5px; margin:0 0 8px; }
+.popup-linha { margin:6px 0; }
+.popup-lista { margin:0; padding-left:20px; }
+.popup-lista li { margin-bottom:9px; }
+.popup-efeito { margin:0; }
+.popup-estado { display:flex; flex-wrap:wrap; gap:8px 16px; background:rgba(255,255,255,.05);
+  border:1px solid var(--borda); border-radius:10px; padding:8px 12px; margin:10px 0; }
+.popup-frr { display:flex; flex-wrap:wrap; gap:6px 22px; margin-top:14px; }
+.habilidade-tipo { background:#5b3a8e; color:#fff; border-radius:6px;
+  padding:1px 8px; font-size:12.5px; font-weight:700; }
+.popup-nao-suportado { color:#f2b8b8; font-weight:600; }
+.acoes-popup { display:flex; flex-direction:column; gap:8px; margin-top:18px;
+  border-top:1px solid var(--borda); padding-top:14px; }
+.acoes-rotulo { margin:4px 0 0; font-weight:700; }
+.botao.acao-popup { text-align:left; font-size:16px; padding:11px 16px; }
+.botao.ataque-popup { display:flex; flex-direction:column; gap:3px; }
+.ataque-cabecalho { display:flex; align-items:center; gap:8px; }
+.ataque-dano { margin-left:auto; font-weight:800; font-size:18px; }
+.ataque-efeito { font-size:14px; color:var(--suave); font-weight:normal; line-height:1.4; }
+/* v0.11.6: habilidade é botão na descrição, como o ataque. */
+.popup-lista li:has(.habilidade-popup) { list-style:none; margin-left:-20px; }
+.botao.habilidade-popup { display:block; width:100%; line-height:1.45; }
+/* v0.11.6: prévia de dano abaixo da descrição do ataque usável. */
+.ataque-previa { font-size:14.5px; font-weight:700; color:var(--destaque); }
+.ataque-previa.banco { font-weight:600; color:var(--suave); }
+.popup-rodape { display:flex; gap:10px; margin-top:18px; }
+
+/* ---- Grade do descarte ---- */
+.modal-caixa.popup-descarte { display:block; max-width:880px; width:min(880px,95vw);
+  max-height:90vh; overflow-y:auto; }
+.descarte-cabecalho { display:flex; justify-content:space-between; align-items:center;
+  gap:14px; margin-bottom:14px; }
+.descarte-cabecalho h2 { margin:0; font-size:22px; }
+.descarte-grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(112px,1fr));
+  gap:14px; }
+.descarte-carta { background:var(--painel); border:1px solid var(--borda);
+  border-radius:10px; padding:7px; cursor:pointer; color:var(--texto); font:inherit;
+  display:flex; flex-direction:column; align-items:center; gap:5px; }
+.descarte-carta:hover { border-color:var(--destaque); }
+.descarte-carta img { width:100%; aspect-ratio:63/88; object-fit:cover; border-radius:6px; }
+.descarte-nome { font-size:12.5px; font-weight:600; text-align:center; }
+
+/* Escolha de busca no deck (modal próprio, acima do pop-up). */
+.modal-escolha { position:fixed; inset:0; background:rgba(0,0,0,.72); z-index:70;
+  display:flex; align-items:center; justify-content:center; padding:20px; }
+.modal-escolha-caixa { background:var(--painel); border:2px solid var(--destaque);
+  border-radius:14px; padding:18px; max-width:760px; width:100%;
+  max-height:88vh; overflow-y:auto; }
+.busca-opcoes { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0; }
+.busca-opcao { display:flex; flex-direction:column; align-items:center; gap:4px;
+  width:104px; margin:0; font-weight:normal; cursor:pointer; text-align:center; }
+.busca-opcao img { width:100%; aspect-ratio:63/88; object-fit:contain; border-radius:6px; }
+
+@media (max-width:1150px) {
+  .batalha-tela { grid-template-columns:minmax(0,1fr) 272px; }
+  .banner-topo { min-width:0; width:calc(100% - 40px); }
+  .mao-jogador, .mao-oponente { width:calc(100% - 300px); }
+  .mao-jogador.mao-grande, .mao-oponente.mao-grande { width:calc(100% - 48px); }
+}
+
+/* v0.3: pacotes, coleção, venda e construtor de decks */
+.carta-img-wrap { position:relative; overflow:hidden; border-radius:6px; }
+.carta-img-wrap img { width:100%; display:block; }
+/* v0.4.2/v0.4.3: brilho foil animado (referência aprovada). Glitter
+   esparso em posições aleatórias (principal) + feixe diagonal lento
+   ocasional, cobrindo a CARTA INTEIRA nos dois tipos (sem máscara de
+   janela de arte — em full art o brilho é na carta toda).
+   Foil/Holo: feixe arco-íris, glitter colorido, ciclo do glitter 10%
+   mais frequente. Reverse: feixe branco de luz indireta, glitter
+   branco. */
+.brilho { position:absolute; inset:0; overflow:hidden; pointer-events:none;
+  border-radius:inherit; z-index:3; }
+.brilho-feixe { position:absolute; top:-25%; bottom:-25%; left:0; width:75%;
+  transform:translateX(-190%) skewX(-18deg);
+  animation:brilho-feixe-passa 9s ease-in-out infinite; }
+.brilho-foil .brilho-feixe {
+  background:linear-gradient(90deg, transparent,
+    rgba(255,90,78,.20), rgba(255,179,64,.22), rgba(255,228,92,.24),
+    rgba(74,222,128,.22), rgba(56,189,248,.22), rgba(192,132,252,.20),
+    transparent);
+  mix-blend-mode:screen; }
+.brilho-reverse .brilho-feixe {
+  background:linear-gradient(90deg, transparent,
+    rgba(255,255,255,.16) 35%, rgba(255,255,255,.34) 50%,
+    rgba(255,255,255,.16) 65%, transparent);
+  mix-blend-mode:screen; }
+@keyframes brilho-feixe-passa {
+  0%, 12% { transform:translateX(-190%) skewX(-18deg); }
+  54%, 100% { transform:translateX(250%) skewX(-18deg); } }
+.glitter { position:absolute; width:11px; height:11px; opacity:0;
+  clip-path:polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%,
+    38% 62%, 0 50%, 38% 38%);
+  filter:drop-shadow(0 0 3px rgba(255,255,255,.85));
+  animation:glitter-brilha 2.64s ease-in-out infinite; }
+.brilho-foil .glitter { animation-duration:2.4s; }
+@keyframes glitter-brilha {
+  0% { opacity:0; transform:scale(.35) rotate(0deg); }
+  12% { opacity:.95; transform:scale(1) rotate(45deg); }
+  30%, 100% { opacity:0; transform:scale(1.25) rotate(90deg); } }
+.brilho-pausado .brilho-feixe, .brilho-pausado .glitter {
+  animation-play-state:paused; }
+@media (prefers-reduced-motion: reduce) {
+  .brilho-feixe, .glitter { animation:none; opacity:0; }
+}
+.editor-tile-img-wrap, .editor-preview-img-wrap, .carta-imagem-wrap {
+  position:relative; display:block; overflow:hidden; border-radius:8px; }
+.editor-tile-img-wrap img { width:100%; display:block; }
+.editor-preview-img-wrap { flex:0 0 min(235px,34vw); width:min(235px,34vw);
+  align-self:flex-start; }
+.editor-preview-img-wrap .editor-preview-img { width:100%; }
+.carta-imagem-wrap { flex:0 0 min(300px,36vw); width:min(300px,36vw);
+  align-self:flex-start; border-radius:10px; }
+.carta-imagem-wrap img.carta-imagem { width:100%; display:block; }
+.aviso-parcial { color:#ffb340; font-weight:700; }
+.carta-nova { border-color:var(--destaque); box-shadow:0 0 0 2px rgba(245,197,66,.45); }
+.variante-foil { color:#ffd76a; font-weight:700; }
+.variante-reverse { color:#9fd8ff; font-weight:700; }
+.botao.mini { padding:4px 9px; font-size:13px; border-radius:7px; }
+.acoes-carta { display:flex; gap:5px; flex-wrap:wrap; justify-content:center; margin-top:7px; }
+.qtd-editor { display:flex; gap:7px; align-items:center; }
+.qtd-editor strong { min-width:24px; text-align:center; }
+
+/* v0.3.1: escolha de busca com limite, leitura sobre o pop-up e ver a mesa */
+.modal.sobre-escolha { z-index:80; }
+.busca-cabecalho { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.busca-cabecalho h3 { margin:0 0 4px; }
+.busca-cabecalho p { margin:0; }
+.busca-contador { flex:0 0 auto; font-weight:800; font-size:17px; padding:6px 14px;
+  border:2px solid var(--borda); border-radius:999px; }
+.busca-contador.no-limite { border-color:var(--destaque); color:var(--destaque); }
+.busca-limite-aviso { margin:10px 0 0; color:var(--destaque); font-weight:600; }
+.busca-opcao { position:relative; border:2px solid transparent; border-radius:10px;
+  padding:6px; transition:opacity .15s, border-color .15s; }
+.busca-opcao:hover { border-color:var(--borda); }
+.busca-opcao.selecionada { border-color:var(--destaque);
+  box-shadow:0 0 0 2px rgba(245,197,66,.4); }
+.busca-opcao.bloqueada { opacity:.38; filter:grayscale(.7); cursor:not-allowed; }
+.busca-check { position:absolute; top:2px; left:6px; z-index:2; width:24px; height:24px;
+  border-radius:6px; border:2px solid var(--borda); background:rgba(10,14,24,.85);
+  color:#191407; font-weight:900; line-height:21px; text-align:center; }
+.busca-opcao.selecionada .busca-check { background:var(--destaque); border-color:var(--destaque); }
+.busca-nome { font-size:13px; font-weight:600; }
+.busca-ler { margin-top:2px; }
+.busca-rodape { display:flex; justify-content:space-between; gap:10px; margin-top:14px; }
+.faixa-escolha-minimizada { position:fixed; left:50%; transform:translateX(-50%);
+  bottom:18px; z-index:65; display:flex; align-items:center; gap:14px;
+  background:var(--painel); border:2px solid var(--destaque); border-radius:999px;
+  padding:10px 12px 10px 22px; box-shadow:0 10px 30px rgba(0,0,0,.55); }
+
+/* v0.4: pop-up com margens internas uniformes (diagramação corrigida) */
+.modal-caixa { padding:28px; }
+.modal-caixa.popup-carta { gap:28px; }
+.popup-carta .detalhes { max-height:calc(93vh - 56px); padding-right:0; }
+
+/* v0.4: barra de vida, marcadores, rotação e animações da batalha */
+.poke-carta { position:relative; width:100%; height:100%; z-index:2;
+  transition:transform .45s ease; }
+.poke-carta .poke-img, .poke-carta .poke-sem-img { width:100%; height:100%; }
+/* Barra idêntica à referência aprovada: nome à esquerda e
+   "HP atual / HP máximo" à direita, barra larga da largura da carta
+   logo abaixo, borda preta, marcas a cada 10 de HP. O espaço acima
+   de cada carta é reservado no layout (bancos/arena), sem sobrepor
+   nenhuma carta vizinha. */
+.barra-vida { position:absolute; left:0; right:0; top:-37px; z-index:6;
+  pointer-events:none; font-weight:800; font-size:9.5px; letter-spacing:-.3px; color:#fff;
+  text-shadow:0 1px 4px rgba(0,0,0,.85); }
+/* Ativos: HP/barra no lado direito da carta (pedido do Guilherme),
+   sem sobrepor o Ativo da frente; o Banco mantém a barra acima. */
+.poke-ativo .barra-vida { font-size:13px; left:calc(100% + 14px);
+  right:auto; top:50%; transform:translateY(-50%);
+  width:clamp(132px,19vh,186px); }
+.barra-vida-sufixo { display:none; }
+.poke-ativo .barra-vida-sufixo { display:inline; }
+.barra-vida-topo { display:flex; justify-content:space-between;
+  align-items:baseline; gap:6px; margin-bottom:3px; line-height:1.1; }
+/* Banco: sem o nome do Pokémon, só a quantidade de HP e a barrinha. */
+.barra-banco { font-size:10.5px; }
+.barra-banco .barra-vida-topo { justify-content:flex-end; }
+.barra-vida-nome { white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; }
+.barra-vida-numero { white-space:nowrap; }
+.barra-vida-trilho { position:relative; display:block; height:12px;
+  border-radius:7px; background:#101216; border:2px solid #000;
+  box-shadow:0 1px 5px rgba(0,0,0,.55); overflow:hidden; }
+.poke-ativo .barra-vida-trilho { height:15px; border-radius:8px; }
+.barra-vida-preenchimento { display:block; height:100%;
+  transition:width .6s ease; }
+.barra-vida-preenchimento.verde { background:#2fd35c; }
+.barra-vida-preenchimento.amarela { background:#ffd21f; }
+.barra-vida-preenchimento.vermelha { background:#f03a2c;
+  animation:barra-pulsa .55s infinite alternate; }
+@keyframes barra-pulsa { from{filter:brightness(.8)} to{filter:brightness(1.35)} }
+.barra-vida-marcas { position:absolute; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(90deg, transparent 0,
+    transparent calc(var(--marca,10%) - 2px), rgba(0,0,0,.55) calc(var(--marca,10%) - 2px),
+    rgba(0,0,0,.55) var(--marca,10%)); }
+.marcadores { position:absolute; left:5px; top:5px; z-index:5; display:flex;
+  flex-direction:column; gap:4px; }
+.marcador { width:31px; height:31px; border-radius:50%; display:flex;
+  align-items:center; justify-content:center; font-size:17px; color:#fff;
+  border:2px solid rgba(255,255,255,.9); box-shadow:0 2px 7px rgba(0,0,0,.55); }
+.marcador-veneno { background:radial-gradient(circle at 35% 30%,#b07fe8,#6d28a8); }
+.marcador-queimadura { background:radial-gradient(circle at 35% 30%,#ffb35c,#e8590c); }
+.selo-condicao { width:27px; height:27px; border-radius:50%; display:flex;
+  align-items:center; justify-content:center; font-size:15px; font-weight:800;
+  border:2px solid rgba(255,255,255,.9); box-shadow:0 2px 7px rgba(0,0,0,.55); }
+.cond-adormecido { background:#2b4c9b; color:#dbeafe; }
+.cond-paralisado { background:#f5c542; color:#5c4300; }
+.cond-confuso { background:#f7b731; color:#6b4e00; }
+.poke.tomando-dano .poke-carta { animation:dano-treme .38s ease; }
+.poke.tomando-dano .poke-img { animation:dano-pisca .38s ease; }
+@keyframes dano-treme {
+  0%,100%{margin-left:0} 20%{margin-left:-6px} 40%{margin-left:6px}
+  60%{margin-left:-4px} 80%{margin-left:4px} }
+@keyframes dano-pisca {
+  0%,100%{filter:none} 35%{filter:brightness(1.7) sepia(1) hue-rotate(-45deg) saturate(4)} }
+.numero-dano { position:absolute; left:50%; top:-82px; transform:translateX(-50%);
+  z-index:9; font-size:30px; font-weight:900; color:#ff5a4e;
+  text-shadow:0 2px 0 #5c0d08, 0 4px 12px rgba(0,0,0,.6); pointer-events:none;
+  animation:numero-sobe .92s ease-out forwards; }
+@keyframes numero-sobe {
+  0%{opacity:0; transform:translate(-50%,10px) scale(.7)}
+  22%{opacity:1; transform:translate(-50%,0) scale(1.12)}
+  100%{opacity:0; transform:translate(-50%,-34px) scale(1)} }
+.efeito-status { position:absolute; left:50%; top:38%; z-index:9;
+  transform:translate(-50%,-50%); font-size:42px; font-weight:900;
+  pointer-events:none; text-shadow:0 3px 12px rgba(0,0,0,.65);
+  animation:efeito-breves 1.42s ease-out forwards; }
+.efeito-envenenado { filter:hue-rotate(35deg); }
+.efeito-adormecido { color:#bfd7ff; font-size:30px; }
+.efeito-confuso { color:#ffd76a; }
+.efeito-paralisado { color:#ffe45c; }
+@keyframes efeito-breves {
+  0%{opacity:0; transform:translate(-50%,-30%) scale(.6) rotate(-8deg)}
+  22%{opacity:1; transform:translate(-50%,-55%) scale(1.15) rotate(5deg)}
+  55%{opacity:1; transform:translate(-50%,-75%) scale(1) rotate(-3deg)}
+  100%{opacity:0; transform:translate(-50%,-105%) scale(.95)} }
+.fantasma-nocaute { position:fixed; z-index:85; pointer-events:none;
+  animation:nocaute-cai 1.18s ease-in forwards; }
+.fantasma-nocaute img { width:100%; height:100%; object-fit:cover;
+  border-radius:7%/5%; display:block; }
+@keyframes nocaute-cai {
+  0%{opacity:1; filter:none; transform:none}
+  30%{opacity:1; filter:grayscale(.85) brightness(.62); transform:rotate(-5deg)}
+  65%{opacity:.92; filter:grayscale(1) brightness(.5);
+    transform:rotate(-13deg) translateY(16px)}
+  100%{opacity:0; filter:grayscale(1) brightness(.42);
+    transform:rotate(-17deg) translateY(46px)} }
+.carimbo-nocaute { position:absolute; left:50%; top:44%;
+  transform:translate(-50%,-50%) rotate(-11deg); z-index:2;
+  font-size:clamp(17px,2.4vw,29px); font-weight:900; letter-spacing:1px;
+  color:#fff; background:rgba(185,28,28,.92); border:3px solid #fff;
+  border-radius:8px; padding:2px 12px; white-space:nowrap;
+  animation:carimbo-entra .32s ease-out; }
+@keyframes carimbo-entra {
+  from{transform:translate(-50%,-50%) rotate(-11deg) scale(2.1); opacity:0}
+  to{transform:translate(-50%,-50%) rotate(-11deg) scale(1); opacity:1} }
+.premio-nocaute { position:absolute; left:50%; top:66%;
+  transform:translateX(-50%); z-index:2; white-space:nowrap;
+  font-weight:800; color:#ffe082; text-shadow:0 2px 8px rgba(0,0,0,.8);
+  animation:carimbo-entra .4s ease-out; }
+
+/* v0.4: moeda — giro vertical, cara com sprite real, coroa aprovada */
+.moeda-overlay { position:fixed; inset:0; z-index:95; pointer-events:none;
+  display:flex; flex-direction:column; align-items:center;
+  justify-content:center; gap:18px; perspective:900px; }
+.moeda-giro { position:relative; width:190px; height:190px;
+  transform-style:preserve-3d; }
+.moeda-giro.para-cara { animation:moeda-giro-cara 1.28s cubic-bezier(.25,.7,.35,1) forwards; }
+.moeda-giro.para-coroa { animation:moeda-giro-coroa 1.28s cubic-bezier(.25,.7,.35,1) forwards; }
+@keyframes moeda-giro-cara {
+  0%{transform:translateY(90px) rotateX(0deg)}
+  45%{transform:translateY(-105px) rotateX(900deg)}
+  78%{transform:translateY(6px) rotateX(1710deg)}
+  88%{transform:translateY(-16px) rotateX(1782deg)}
+  100%{transform:translateY(0) rotateX(1800deg)} }
+@keyframes moeda-giro-coroa {
+  0%{transform:translateY(90px) rotateX(0deg)}
+  45%{transform:translateY(-105px) rotateX(900deg)}
+  78%{transform:translateY(6px) rotateX(1890deg)}
+  88%{transform:translateY(-16px) rotateX(1962deg)}
+  100%{transform:translateY(0) rotateX(1980deg)} }
+.moeda-lado { position:absolute; inset:0; border-radius:50%; overflow:hidden;
+  backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  box-shadow:0 14px 36px rgba(0,0,0,.55); }
+.moeda-lado-coroa { transform:rotateX(180deg); }
+.moeda-face-img { width:100%; height:100%; display:block; object-fit:cover; }
+.moeda-cara-fundo { width:100%; height:100%; display:flex; align-items:center;
+  justify-content:center; border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,#ffe082,#f5c542 58%,#c9931a 88%);
+  box-shadow:inset 0 0 0 5px #b8912a, inset 0 0 0 9px rgba(255,224,130,.65); }
+.moeda-sprite { width:70%; height:70%; object-fit:contain;
+  filter:drop-shadow(0 4px 5px rgba(90,55,0,.45)); }
+.moeda-resultado { font-size:27px; font-weight:900; color:#ffe082;
+  text-shadow:0 3px 14px rgba(0,0,0,.8); opacity:0;
+  animation:moeda-resultado-entra .4s ease-out 1.30s forwards; }
+@keyframes moeda-resultado-entra {
+  from{opacity:0; transform:translateY(12px) scale(.85)}
+  to{opacity:1; transform:none} }
+/* Pausar do IA vs IA congela o giro no quadro atual (v0.16.2):
+   giro e texto do resultado param juntos; o desenho da coroa
+   aprovada não muda, só o relógio da animação. */
+.moeda-overlay.moeda-pausada .moeda-giro,
+.moeda-overlay.moeda-pausada .moeda-resultado {
+  animation-play-state:paused; }
+.moeda-banner-face { width:62px; height:62px; flex:0 0 auto; border-radius:50%;
+  overflow:hidden; display:inline-flex; box-shadow:0 5px 16px rgba(0,0,0,.5); }
+.moeda-banner-face .moeda-face-img, .moeda-banner-face .moeda-cara-fundo {
+  width:100%; height:100%; }
+
+/* v0.4: configurações — Pokémon da moeda */
+.moeda-config { margin-top:22px; border-top:1px solid var(--borda); padding-top:6px; }
+.moeda-config-cabecalho { display:flex; justify-content:space-between;
+  align-items:flex-start; gap:18px; flex-wrap:wrap; }
+.moeda-previa { display:flex; gap:22px; align-items:flex-end; }
+.moeda-previa figure { margin:0; text-align:center; }
+.moeda-previa figcaption { color:var(--suave); font-size:13px; margin-top:5px; }
+.moeda-previa-face { width:128px; height:128px; border-radius:50%; overflow:hidden;
+  display:inline-flex; box-shadow:0 8px 24px rgba(0,0,0,.5); }
+.moeda-previa-face .moeda-face-img, .moeda-previa-face .moeda-cara-fundo {
+  width:100%; height:100%; }
+.moeda-config-opcoes { display:flex; gap:12px; align-items:center;
+  flex-wrap:wrap; margin-top:12px; }
+.moeda-config-opcoes input[type="search"] { flex:1; min-width:220px; max-width:520px; }
+.moeda-grade { display:grid; grid-template-columns:repeat(auto-fill,minmax(96px,1fr));
+  gap:9px; max-height:330px; overflow-y:auto; padding:3px; }
+.moeda-opcao { background:#12141a; color:var(--texto); border:1px solid var(--borda);
+  border-radius:10px; padding:8px 4px 6px; cursor:pointer; font:inherit;
+  display:flex; flex-direction:column; align-items:center; gap:3px;
+  position:relative; }
+.moeda-opcao input[type="checkbox"] { position:absolute; top:6px; left:6px;
+  width:20px; height:20px; margin:0; cursor:pointer; }
+.moeda-remover { position:absolute; top:2px; right:2px; width:28px; height:28px;
+  border:0; border-radius:50%; background:transparent; color:inherit;
+  font-size:20px; line-height:1; cursor:pointer; }
+.moeda-opcao img { height:56px; max-width:82px; object-fit:contain; }
+.moeda-opcao span { font-size:12px; font-weight:600; text-align:center;
+  line-height:1.15; }
+.moeda-opcao:hover { border-color:var(--destaque); }
+.moeda-opcao.selecionada { border-color:var(--destaque);
+  box-shadow:0 0 0 2px rgba(245,197,66,.45); background:#2b230d; }
+
+/* v0.4: construtor de decks (layout aprovado) */
+body.em-editor main { max-width:none; padding:4px 16px 14px; }
+.construtor { display:grid; grid-template-columns:minmax(0,1fr) 368px; gap:16px;
+  height:calc(100dvh - 148px); min-height:540px; }
+.construtor-principal { display:flex; flex-direction:column; min-height:0;
+  background:#10141f; border:1px solid var(--borda); border-radius:14px;
+  padding:14px 16px; }
+.construtor-cabecalho { display:flex; align-items:center; gap:14px;
+  flex-wrap:wrap; margin-bottom:12px; }
+.construtor-cabecalho h2 { margin:0; font-size:25px; }
+.construtor-cabecalho-acoes { margin-left:auto; display:flex; gap:9px; }
+.construtor-filtros { display:flex; gap:9px 12px; flex-wrap:wrap;
+  align-items:center; border:1px solid var(--borda); border-radius:12px;
+  padding:11px 13px; margin-bottom:12px; background:rgba(255,255,255,.025); }
+.construtor-filtros input[type="search"] { flex:1 1 250px; max-width:none; }
+.editor-formato { display:inline-flex; gap:0; }
+.editor-formato .botao { border-radius:0; }
+.editor-formato .botao:first-child { border-radius:8px 0 0 8px; }
+.editor-formato .botao:last-child { border-radius:0 8px 8px 0; }
+.editor-check { display:inline-flex; align-items:center; gap:6px; margin:0;
+  font-weight:600; }
+.editor-select { display:inline-flex; align-items:center; gap:6px; margin:0;
+  font-size:13.5px; color:var(--suave); }
+.editor-select select { width:auto; max-width:170px; padding:6px 8px;
+  font-size:13.5px; }
+.editor-grade { flex:1; min-height:0; overflow-y:auto; display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(158px,1fr)); gap:15px;
+  align-content:start; padding:14px 10px 12px; overflow-x:hidden; }
+.editor-tile { position:relative; cursor:pointer; border-radius:11px; }
+.editor-tile img, .editor-tile-sem-img { width:100%; aspect-ratio:63/88;
+  object-fit:cover; border-radius:9px; display:block; background:#0d0f13;
+  box-shadow:0 5px 16px rgba(0,0,0,.45); }
+.editor-tile:hover img { outline:3px solid var(--destaque); outline-offset:1px; }
+.editor-tile-sem-img { display:flex; align-items:center; justify-content:center;
+  text-align:center; padding:8px; font-weight:700; }
+.editor-tile.esgotada img, .editor-tile.nao-possui img {
+  filter:grayscale(.82) brightness(.62); }
+.editor-selo-qtd { position:absolute; top:-9px; right:-5px; z-index:3;
+  background:#0c0e14; color:#fff; border:2px solid var(--destaque);
+  border-radius:999px; font-weight:800; font-size:13px; padding:1px 10px;
+  line-height:1.2; white-space:nowrap; }
+.editor-selo-qtd.esgotada { border-color:#e5534b; color:#ffb4ae; }
+.editor-tile-rodape { display:flex; align-items:center; justify-content:space-between;
+  gap:6px; margin-top:6px; font-size:13px; color:var(--suave); }
+.editor-tile-rodape .botao.mini { min-width:34px; font-size:16px; font-weight:800; }
+.editor-painel { min-height:0; overflow-y:auto; background:#10141f;
+  border:1px solid var(--borda); border-radius:14px; padding:16px; }
+.editor-nome-deck { width:100%; max-width:none; font-size:23px; font-weight:800;
+  background:transparent; border:none; border-bottom:1px dashed var(--borda);
+  border-radius:0; padding:2px 2px 7px; }
+.editor-contador { display:flex; align-items:center; gap:12px; margin-top:10px; }
+.editor-contador strong { font-size:38px; line-height:1; }
+.editor-contador strong span { font-size:21px; color:var(--suave); }
+.editor-barra-total { height:9px; border-radius:6px; background:#232838;
+  overflow:hidden; margin-top:9px; }
+.editor-barra-total span { display:block; height:100%;
+  background:linear-gradient(90deg,#e6a817,var(--destaque));
+  transition:width .3s ease; }
+.editor-erro { color:#f2b8b8; }
+.editor-secao { margin-top:15px; }
+.editor-secao-cabecalho { display:flex; justify-content:space-between;
+  color:var(--destaque); font-weight:800; letter-spacing:.6px; font-size:14px;
+  border-bottom:1px solid var(--borda); padding-bottom:5px; margin-bottom:6px; }
+.editor-secao-cabecalho span:last-child { color:var(--suave); letter-spacing:0; }
+.editor-painel-linha { display:flex; align-items:center; gap:8px; padding:4px 3px;
+  border-radius:8px; cursor:pointer; }
+.editor-painel-linha:hover { background:rgba(255,255,255,.055); }
+.editor-painel-linha img, .editor-thumb-vazia { width:27px; height:38px;
+  object-fit:cover; border-radius:3px; flex:0 0 auto; background:#0d0f13; }
+.editor-painel-nome { flex:1; min-width:0; display:flex; flex-direction:column; }
+.editor-painel-nome strong { white-space:nowrap; overflow:hidden;
+  text-overflow:ellipsis; font-size:14.5px; }
+.editor-painel-nome small { color:var(--suave); font-size:11.5px; }
+.editor-painel-qtd { min-width:20px; text-align:center; }
+.editor-salvar, .editor-testar { width:100%; margin-top:14px; padding:13px;
+  font-size:17px; }
+/* v0.11.6: tooltip "Deck salvo" acima do botão Salvar, some sozinho. */
+.salvar-wrap { position:relative; display:inline-flex; }
+.salvar-wrap.rodape { display:block; }
+.tooltip-deck-salvo { position:absolute; bottom:calc(100% + 9px); left:50%;
+  transform:translateX(-50%); background:var(--destaque); color:#191407;
+  font-weight:700; font-size:14px; padding:6px 14px; border-radius:8px;
+  white-space:nowrap; z-index:30; pointer-events:none;
+  box-shadow:0 4px 14px rgba(0,0,0,.45); animation:tooltip-salvo 2.6s ease forwards; }
+.tooltip-deck-salvo::after { content:''; position:absolute; top:100%; left:50%;
+  transform:translateX(-50%); border:6px solid transparent;
+  border-top-color:var(--destaque); }
+@keyframes tooltip-salvo {
+  0% { opacity:0; transform:translateX(-50%) translateY(4px); }
+  12% { opacity:1; transform:translateX(-50%) translateY(0); }
+  82% { opacity:1; }
+  100% { opacity:0; }
+}
+.editor-acoes-rodape { display:flex; gap:7px; flex-wrap:wrap; margin-top:12px; }
+/* Fileira Exportar/Importar/Duplicar/Auto-deck/Limpar: Importar é
+   um <label> (input de arquivo) e herdava fonte/peso do label —
+   todos os itens com a mesma caixa, fonte e altura de botão. */
+.editor-acoes-rodape > .botao { display:inline-flex; align-items:center;
+  justify-content:center; box-sizing:border-box; margin:0;
+  font-family:inherit; font-weight:600; line-height:1.25;
+  min-height:31px; text-align:center; }
+.editor-importar { margin:0; display:inline-flex; align-items:center; }
+.editor-preview { position:fixed; z-index:88; width:min(650px,94vw);
+  max-height:92vh; display:flex; gap:28px; padding:28px; align-items:flex-start;
+  background:#141b2e; border:2px solid var(--destaque); border-radius:16px;
+  box-shadow:0 18px 54px rgba(0,0,0,.68); }
+.editor-preview-img { flex:0 0 min(235px,34vw); width:min(235px,34vw);
+  aspect-ratio:63/88; object-fit:contain; border-radius:10px; }
+.editor-preview-detalhes { flex:1; min-width:0; max-height:calc(92vh - 56px);
+  overflow-y:auto; line-height:1.45; }
+.editor-preview-detalhes h3 { margin:0 0 4px; font-size:24px; }
+.editor-preview-detalhes .meta { color:var(--suave); font-size:13px; margin:0 0 10px; }
+.editor-preview-posse { font-weight:700; margin:13px 0 0; }
+.editor-preview-acoes { display:flex; gap:10px; margin-top:13px; flex-wrap:wrap; }
+.editor-preview-fechar { position:absolute; top:10px; right:10px; z-index:2;
+  width:38px; height:38px; border-radius:50%; border:2px solid var(--borda);
+  background:#0c0e14; color:#fff; font-size:23px; font-weight:800;
+  line-height:1; cursor:pointer; display:flex; align-items:center;
+  justify-content:center; }
+.editor-preview-fechar:hover { border-color:var(--destaque); color:var(--destaque); }
+@media (max-width:1080px) {
+  .construtor { grid-template-columns:minmax(0,1fr) 320px; }
+  .editor-grade { grid-template-columns:repeat(auto-fill,minmax(132px,1fr)); }
+}
+
+/* Aviso "sem suporte" antes da batalha (v0.4.1) */
+.selo-sem-suporte { display:inline-block; background:#a33; color:#fff;
+  font-size:10.5px; font-weight:700; border-radius:999px;
+  padding:1px 7px; vertical-align:middle; white-space:nowrap; }
+.editor-tile .selo-sem-suporte { position:absolute; left:6px; bottom:34px;
+  z-index:3; box-shadow:0 1px 4px rgba(0,0,0,.5); }
+.editor-tile { position:relative; }
+.editor-painel-nome .selo-sem-suporte { align-self:flex-start; }
+.editor-sem-suporte, .aviso-sem-suporte { color:#ffb3ab; }
+
+/* v0.5: segurar o clique para arrastar carta não seleciona o texto do
+   HTML (bug relatado no teste da v0.4.3). Campos de texto continuam
+   selecionáveis/editáveis normalmente. */
+body.em-batalha .batalha-tela, body.em-batalha .batalha-tela *,
+.modal-escolha, .modal-escolha *, .fantasma-arrasto {
+  user-select:none; -webkit-user-select:none;
+}
+body.em-batalha input, body.em-batalha textarea, body.em-batalha select {
+  user-select:text; -webkit-user-select:text;
+}
+
+/* ---- v0.6: pop-up do construtor centralizado, loja, IA vs IA ---- */
+.editor-preview { left:50%; top:50%; transform:translate(-50%,-50%); }
+.loja-pacotes { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+  gap:16px; margin:14px 0 18px; }
+.loja-pacote { display:flex; flex-direction:column; align-items:center; gap:6px;
+  background:var(--painel); border:2px solid var(--borda); border-radius:14px;
+  padding:14px 10px 12px; color:var(--texto); font:inherit; cursor:pointer;
+  transition:border-color .15s ease, transform .15s ease; }
+.loja-pacote.selecionado { border-color:var(--destaque);
+  box-shadow:0 0 0 2px var(--destaque), 0 10px 26px rgba(0,0,0,.45); }
+/* v0.8.1: caixa fixa p/ todas as fotos de pacote (já recortadas,
+   sem fundo branco) ficarem do mesmo tamanho, sem deformar. */
+.loja-pacote img { width:104px; height:190px; max-width:100%;
+  object-fit:contain;
+  filter:drop-shadow(0 8px 16px rgba(0,0,0,.55)); }
+.loja-pacote strong { text-align:center; }
+.loja-preco { font-weight:800; color:var(--destaque); }
+.ia-vs-ia-escolha { display:flex; gap:16px; align-items:end; flex-wrap:wrap;
+  margin:16px 0; }
+.ia-vs-ia-escolha label { display:flex; flex-direction:column; gap:6px; font-weight:700; }
+.ia-vs-ia-x { font-size:26px; font-weight:800; padding-bottom:4px; }
+/* IA vs IA: mão de cima visível (cartas de frente, clicáveis p/ ler) */
+.mao-oponente.mao-visivel { top:8px; --h-mao-opp:86px; }
+.mao-visivel-carta { height:var(--h-mao-opp); aspect-ratio:63/88; flex:0 0 auto;
+  margin-left:min(-18px, calc((100% - 44px - var(--w-mao-opp)) /
+    (var(--n-mao) - 1) - var(--w-mao-opp)));
+  cursor:pointer; border-radius:6px; position:relative;
+  transition:transform .35s ease, height .35s ease, margin-left .35s ease,
+    opacity .3s ease; }
+.mao-visivel-carta:first-child { margin-left:0; }
+.mao-visivel-carta img { width:100%; height:100%; object-fit:cover;
+  border-radius:6px; box-shadow:0 3px 10px rgba(0,0,0,.5); display:block; }
+.mao-visivel-carta:hover { z-index:9; transform:translateY(8px) scale(1.06); }
+.mao-oponente.mao-grande .mao-visivel-carta:hover { transform:translateY(14px); }
+.mao-visivel-carta:hover img { outline:3px solid #fff; }
+
+/* Modal sair sem salvar do editor de decks (v0.7) */
+.modal-sair-editor { z-index:90; }
+.caixa-sair-editor { max-width:520px; display:block; }
+.caixa-sair-editor h2 { margin:0 0 8px; }
+.caixa-sair-editor p { margin:0 0 18px; }
+.acoes-sair-editor { display:flex; gap:10px; flex-wrap:wrap; }
+
+/* ---- v0.8: animações de cartas, arrastar e tela de pacotes ---- */
+.carta-viajante { position:fixed; z-index:96; pointer-events:none;
+  filter:drop-shadow(10px 14px 14px rgba(0,0,0,.55)); }
+.carta-viajante img, img.carta-viajante { width:100%; height:100%;
+  object-fit:cover; border-radius:7%/5%; display:block; }
+img.monte-embaralhar { border-radius:7%/5%; }
+/* Arrastando: a carta original some da mão/banco (opacidade 0);
+   só a cópia seguindo o mouse fica visível. */
+.arrastando-origem { opacity:0 !important; }
+/* Carta entrando na mão (v0.9): já ocupa o lugar final com
+   opacidade 0 enquanto a cópia viajante anima até ela; ao pousar,
+   a classe sai no redesenho e a carta aparece no lugar. */
+.entrando-mao { opacity:0 !important; pointer-events:none; }
+/* Loja de pacotes: borda amarela = há pacote guardado p/ abrir. */
+.loja-pacote { cursor:default; }
+.loja-pacote.tem-pacote { border-color:var(--destaque);
+  box-shadow:0 0 0 2px var(--destaque), 0 10px 26px rgba(0,0,0,.45); }
+/* Abrir/Comprar sem bold (v0.9): seletor com especificidade maior
+   que .botao.destaque (font-weight:600), senão o bold voltava e o
+   "Comprar (1000)" quebrava de linha. Fonte no tamanho original. */
+.botao.loja-acao { width:100%; font-weight:400; white-space:nowrap; }
+/* Botões sempre alinhados no rodapé do card, independente da quebra
+   do título: o bloco de ações é empurrado para baixo pelo flex. */
+.loja-pacote { height:100%; }
+.loja-acoes { margin-top:auto; width:100%; display:flex;
+  flex-direction:column; gap:6px; }
+.loja-acao:disabled { opacity:.45; cursor:not-allowed; }
+@media (prefers-reduced-motion: reduce) {
+  .carta-viajante { display:none; }
+  .carta-mao, .mao-oponente-carta, .mao-visivel-carta { transition:none; }
+}
+
+.carta-selecionada { border-color:var(--destaque); box-shadow:0 0 0 3px rgba(245,197,66,.65); }
+
+/* v0.11: seleção de dificuldade/tipo, histórico, deck não jogável */
+.selecao-ia { display:grid; gap:16px; }
+.selecao-ia-grupo { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.selecao-ia-grupo h3 { width:100%; margin:0; }
+.botao.selecionado { border-color:var(--destaque); box-shadow:0 0 0 2px rgba(245,197,66,.55); }
+.recompensa-ia { border:1px solid var(--borda); border-radius:10px; padding:12px 14px; }
+.historico-lista { display:grid; gap:10px; }
+.selo.nao-jogavel { background:#3a1d1d; }
+.selo.desejada { background:#3a341d; border-color:var(--destaque); }
+.carta-desejada { border-color:var(--destaque); box-shadow:0 0 0 2px rgba(245,197,66,.55); }
+.faltantes-lista { margin:6px 0; padding-left:18px; }
+.banner-acoes { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+
+/* v0.11.2: zona de Treinador em uso — área fixa sem demarcação
+   visível, acima do Estádio (oponente) e abaixo dele (jogador),
+   onde o Apoiador/Item fica enquanto o efeito resolve. */
+.zona-treinador { position:absolute; right:calc(100% + 30px); z-index:3;
+  height:calc(var(--hb) * 0.94); aspect-ratio:63/88; pointer-events:none; }
+.zona-treinador-oponente { bottom:calc(50% + var(--hb) * 0.47 + 14px); }
+.zona-treinador-jogador { top:calc(50% + var(--hb) * 0.47 + 14px); }
+.zona-treinador-carta { width:100%; height:100%; }
+.zona-treinador-carta img { width:100%; height:100%; object-fit:cover;
+  border-radius:7%/5%; display:block; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+.zona-treinador-carta span { display:flex; height:100%; align-items:center;
+  justify-content:center; text-align:center; font-size:13px; padding:6px;
+  background:var(--painel); border-radius:8px; }
+
+/* v0.11.3: switch Energia auto (grade, painel e leitura do
+   construtor) e selo de deck inválido. */
+.energia-auto-switch { display:inline-flex; align-items:center; gap:5px;
+  font-size:12px; font-weight:700; color:var(--suave); cursor:pointer;
+  margin:0; user-select:none; }
+.energia-auto-switch input { appearance:none; width:34px; height:19px;
+  border-radius:999px; background:#2a3042; border:1px solid var(--borda);
+  position:relative; cursor:pointer; margin:0; flex:0 0 auto;
+  transition:background .15s ease; }
+.energia-auto-switch input::after { content:''; position:absolute;
+  top:2px; left:2px; width:13px; height:13px; border-radius:50%;
+  background:#aeb6c9; transition:left .15s ease, background .15s ease; }
+.energia-auto-switch input:checked { background:var(--destaque); }
+.energia-auto-switch input:checked::after { left:17px; background:#14100a; }
+.editor-tile-auto { display:flex; justify-content:center; margin-top:5px; }
+.editor-painel-auto { flex:0 0 auto; }
+.selo.deck-invalido { background:#3a1d1d; color:#ffb4ae;
+  border-color:#e5534b; }
+
+/* v0.11.4: menu de topo com os menus da Carreira, catálogo no
+   layout do construtor sem coluna da direita, título com botão */
+nav button:disabled { opacity:.45; cursor:not-allowed; }
+body.em-catalogo main { max-width:none; padding:4px 16px 14px; }
+.catalogo { height:calc(100dvh - 148px); min-height:540px; display:flex; }
+.catalogo .construtor-principal { flex:1; min-width:0; }
+.catalogo-tile-rodape { display:flex; flex-direction:column; gap:2px;
+  margin-top:6px; font-size:13px; color:var(--suave); align-items:flex-start; }
+.catalogo-tile-nome { color:var(--texto); font-weight:600; }
+.titulo-com-botao { display:flex; align-items:center; gap:12px;
+  flex-wrap:wrap; }
+.titulo-com-botao h3 { margin:18px 0 10px; }
+
+/* v0.11.5: moedas no topo, Outras Batalhas e modal de venda */
+.moedas-topo { font-weight:700; color:var(--destaque); font-size:16px;
+  white-space:nowrap; }
+.moedas-topo:empty { display:none; }
+.modal-venda { z-index:90; }
+.caixa-venda { max-width:520px; display:block; }
+.caixa-venda h2 { margin:0 0 8px; }
+.caixa-venda p { margin:0 0 18px; }
+.acoes-venda { display:flex; gap:10px; flex-wrap:wrap; }
+
+/* v0.11.7: select do deck das batalhas logo abaixo do título da
+   tela Batalhar (sem borda acima de "Outras Batalhas": a regra
+   .outras-batalhas com border-top saiu). */
+.deck-batalhas-linha { display:flex; align-items:center; gap:10px;
+  flex-wrap:wrap; }
+.deck-batalhas-linha select { width:auto; min-width:220px;
+  max-width:420px; }
+
+/* v0.12: biblioteca competitiva (menu próprio), modais de
+   importar/exportar decklist em texto e selo de aguardando */
+.competitivos-acoes { display:flex; gap:10px; flex-wrap:wrap;
+  align-items:center; margin:12px 0; }
+.arquetipo-grupo h3 { margin:20px 0 10px; }
+.arquetipo-grupo h3 .meta { color:var(--suave); font-size:13px;
+  font-weight:normal; }
+.selo.aguardando { background:#3a341d; border-color:var(--destaque); }
+.modal-caixa.competitivo-modal { display:block; max-width:640px; }
+.competitivo-modal-corpo label { margin-top:10px; }
+.competitivo-modal-corpo input[type="text"],
+.competitivo-modal-corpo textarea { width:100%; max-width:none;
+  background:#12141a; color:var(--texto); border:1px solid var(--borda);
+  border-radius:8px; padding:9px 12px; font-size:14px; margin-top:6px; }
+.competitivo-modal-corpo textarea { font-family:ui-monospace, monospace;
+  resize:vertical; }
+
+/* v0.13: barra de posse, principais do arquétipo, vitrine de
+   avulsas, desejada (coração) e protegida (cadeado) */
+.posse-linha { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.barra-posse { display:inline-block; width:150px; max-width:40vw; height:10px;
+  border-radius:999px; background:#232838; border:1px solid var(--borda);
+  overflow:hidden; vertical-align:middle; }
+.barra-posse-preenchimento { display:block; height:100%; border-radius:999px;
+  transition:width .3s ease, background .3s ease; }
+.principais-arquetipo h4 { margin:14px 0 8px; }
+.vitrine-avulsas .espaco-vazio { aspect-ratio:63/88; border:2px dashed var(--borda);
+  border-radius:11px; opacity:.45; }
+.carta-img-wrap, .editor-tile-img-wrap { position:relative; display:block; }
+/* Coluna de ícones sobre a carta (v0.13.2; lado direito desde a
+   v0.14.2, pedido do Guilherme com print): coração de desejada em
+   cima, cadeado de protegida logo abaixo, encostados no lado
+   DIREITO da carta — assim não cobrem a miniatura "evolui de" do
+   canto superior esquerdo. Vale p/ toda tela que usa
+   .icones-carta (construtor, catálogo, coleção e venda, loja de
+   avulsas, competitivas, rival, troca, pacote aberto, histórico).
+   Nas grades com selo de quantidade (ex.: 0/1 no canto superior
+   direito, .editor-selo-qtd), a coluna desce p/ começar abaixo
+   do selo (selo: top:-9px + ~22px de altura = termina ~13px
+   dentro da carta; ícones a partir de 20px), sem sobrepor e com
+   o selo legível. Sem selo (cartaTileHtml), começa a 6px do topo. */
+.icones-carta { position:absolute; top:6px; right:6px; z-index:4;
+  display:flex; flex-direction:column; gap:6px; }
+.editor-tile .icones-carta { top:20px; }
+.botao-coracao, .botao-cadeado { position:static;
+  width:34px; height:34px; border-radius:999px; border:2px solid var(--borda);
+  background:rgba(10,12,18,.82); color:#cfd6e4; font-size:16px; line-height:1;
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  padding:0; }
+.botao-coracao:hover { border-color:#e5534b; color:#ff8a80; }
+.botao-coracao.manual { color:#ff4d6d; border-color:#ff4d6d; }
+.botao-coracao.automatica { color:#f5c542; border-color:var(--destaque); }
+.botao-cadeado:hover { border-color:var(--destaque); color:var(--destaque); }
+.botao-cadeado.protegida { color:var(--destaque); border-color:var(--destaque); }
+.editor-painel-linha .icones-carta { position:static; flex:0 0 auto;
+  flex-direction:row; }
+.editor-painel-linha .botao-coracao,
+.editor-painel-linha .botao-cadeado { width:30px; height:30px; font-size:14px; }
+.popup-acoes-colecao { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.selo.desejada { color:#ffb3c1; }
+.colecao-tile .acoes-carta { display:flex; gap:6px; flex-wrap:wrap; margin-top:4px; }
+
+/* v0.14.1: indicador de carregamento do deck do rival enquanto os
+   três decks reavaliam ao entrar na aba dele. */
+.rival-carregando-deck { display:flex; align-items:center; gap:10px;
+  padding:18px 4px; font-size:15px; }
+.rival-spinner { width:20px; height:20px; flex:0 0 auto;
+  border-radius:50%; border:3px solid var(--borda);
+  border-top-color:var(--destaque);
+  animation:rival-girar .8s linear infinite; }
+@keyframes rival-girar { to { transform:rotate(360deg); } }
+
+/* ================= v0.15.0 — PokéTCGuin =================
+   Visual aprovado nos mockups (rodadas 1-4): branco, azul e
+   vermelho, cara de aplicativo de jogo, tela cheia sem rolagem
+   de página (só grades/painéis internos rolam), fundo zebrado
+   bem lento. O layout aprovado de cada tela não muda — só as
+   cores, a barra do jogo e os ajustes pedidos tela a tela. */
+:root { color-scheme:light;
+  --fundo:#eef3fb; --painel:#ffffff; --texto:#0b2a6b;
+  --suave:#5a6b8c; --destaque:#1557d6; --borda:#c7d6f2;
+  --azul:#1557d6; --azul-escuro:#0b2a6b; --vermelho:#e3352b;
+  --azul-claro:#e3edfd; --dourado:#f5b921; }
+html, body { height:100%; }
+body { display:flex; flex-direction:column; height:100dvh;
+  overflow:hidden; color:var(--texto);
+  /* v0.15.1: zebrado ESTÁTICO. Antes ele animava com
+     tamanho de fundo dobrado e a emenda do tile aparecia como
+     uma falha vertical no meio da tela (print dele). Sem
+     tamanho de tile, o gradiente repetido fecha sozinho em
+     qualquer largura, sem emenda e sem movimento. */
+  background:repeating-linear-gradient(45deg,
+    #f4f8ff 0 46px, #e2ecfd 46px 92px); }
+@media (prefers-reduced-motion: reduce) {
+  .home-carta-flutuante { animation:none !important; }
+}
+
+/* Barra do jogo: logo, abas com ícone, moedas, engrenagem. */
+header.barra-jogo { flex:0 0 auto; display:flex; align-items:center;
+  gap:14px; padding:8px calc(16px + env(safe-area-inset-right)) 8px
+  calc(16px + env(safe-area-inset-left));
+  padding-top:calc(8px + env(safe-area-inset-top));
+  background:#fff; border-bottom:4px solid var(--vermelho);
+  box-shadow:0 2px 10px rgba(11,42,107,.12); z-index:20; }
+.logo-jogo { display:flex; align-items:center; gap:8px; margin:0;
+  flex:0 0 auto; position:relative; }
+.logo-img { height:44px; width:auto; display:block; }
+/* v0.15.6 (simulação dele): a versão sai do lado do logo e vai
+   p/ baixo da parte escrita ("Guin"), menor (10px), liberando a
+   largura que ela + o gap ocupavam p/ o menu deslizar. Absoluta
+   dentro da caixa do logo: não aumenta a altura da barra (fica
+   no respiro de baixo do logo, acima da borda vermelha), não
+   diminui o logo (44px/34px como aprovados) e não sobrepõe o
+   menu. right:13% alinha o fim da versão com o fim do texto do
+   SVG (que termina a ~87% da largura da imagem) em qualquer
+   tamanho do logo. */
+.logo-jogo .versao { position:absolute; right:13%; bottom:-2px;
+  font-size:10px; line-height:1; color:var(--suave);
+  white-space:nowrap; pointer-events:none; }
+/* Barra restaurada à v0.15.0 (v0.15.5): tudo numa linha, menu
+   deslizando na horizontal (segurar e deslizar como era, no
+   toque e com o mouse; e a rodinha sobre o menu também rola de
+   lado, sem clique acidental ao soltar o arrasto —
+   ligarDeslizamentoMenu no main.js). Ele nunca pediu compactar
+   nem tirar a rolagem. */
+header.barra-jogo nav { flex:1; display:flex; gap:4px; padding:0;
+  flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; }
+header.barra-jogo nav::-webkit-scrollbar { display:none; }
+header.barra-jogo nav button { background:transparent; border:none;
+  color:var(--azul-escuro); font-weight:700; font-size:15px;
+  padding:9px 13px; border-radius:999px; white-space:nowrap;
+  display:inline-flex; align-items:center; gap:7px; cursor:pointer; }
+header.barra-jogo nav button:hover { background:var(--azul-claro); }
+header.barra-jogo nav button.ativo { background:var(--azul);
+  color:#fff; }
+header.barra-jogo nav button:disabled { opacity:.4; cursor:not-allowed; }
+.moedas-topo { flex:0 0 auto; display:inline-flex; align-items:center;
+  gap:9px; background:var(--azul-claro); color:var(--azul-escuro);
+  border-radius:999px; padding:7px 20px 7px 9px; font-size:17px; }
+.moedas-topo:empty { display:none; }
+.moeda-pilula { width:26px; height:26px; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center;
+  background:radial-gradient(circle at 35% 30%,#ffe082,var(--dourado) 65%,#c9931a);
+  border:2px solid #b8912a; color:#7a5a00; font-weight:900;
+  font-size:14px; }
+.botao-engrenagem { flex:0 0 auto; background:transparent; border:none;
+  color:var(--azul-escuro); font-size:30px; cursor:pointer;
+  padding:4px; line-height:1; border-radius:50%; }
+.botao-engrenagem:hover, .botao-engrenagem.ativo { color:var(--azul);
+  background:var(--azul-claro); }
+body.em-batalha header.barra-jogo { display:none; }
+
+/* Área do jogo: tela cheia, só o painel interno rola. */
+main { flex:1; min-height:0; width:100%; max-width:1440px;
+  margin:0 auto; padding:16px calc(20px + env(safe-area-inset-right))
+  calc(16px + env(safe-area-inset-bottom))
+  calc(20px + env(safe-area-inset-left)); overflow:hidden;
+  display:flex; flex-direction:column; }
+main > .painel { flex:1; min-height:0; overflow-y:auto;
+  margin-bottom:0; }
+main > .painel + .painel { flex:0 1 auto; margin-top:14px; }
+.painel { background:#fff; border:1px solid var(--borda);
+  border-radius:18px; padding:20px 22px;
+  box-shadow:0 6px 22px rgba(11,42,107,.10); }
+.painel h2 { color:var(--azul-escuro); margin-top:0; }
+.aviso-shell { margin:8px 20px 0; color:#b3261e; }
+body.em-editor main, body.em-catalogo main { max-width:none; }
+.construtor, .catalogo { flex:1; min-height:0; height:auto; }
+
+/* Botões e campos no tema novo. */
+.botao { background:#fff; color:var(--azul-escuro);
+  border:2px solid var(--borda); border-radius:12px;
+  padding:9px 16px; font-weight:600; cursor:pointer; font-size:15px; }
+.botao:hover { border-color:var(--azul); }
+.botao.destaque { background:var(--azul); color:#fff;
+  border-color:var(--azul); font-weight:700; }
+.botao.selecionado { background:var(--azul); color:#fff;
+  border-color:var(--azul); }
+.botao.perigo { border-color:#f0b3ae; color:#b3261e; background:#fff; }
+.botao:disabled { opacity:.45; cursor:not-allowed; }
+.botao.mini { padding:4px 10px; font-size:13.5px; border-radius:9px; }
+select, input[type="text"], input[type="search"], textarea {
+  background:#fff; color:var(--texto); border:2px solid var(--borda);
+  border-radius:10px; }
+select:focus, input:focus, textarea:focus {
+  outline:3px solid rgba(21,87,214,.35); border-color:var(--azul); }
+.selo { border-color:var(--borda); background:var(--azul-claro);
+  color:var(--azul-escuro); font-weight:700; }
+.selo.padrao { background:#dff5e3; }
+.selo.expandido { background:var(--azul-claro); }
+.selo.personalizado { background:#efe3fb; }
+.selo.invalido, .selo.deck-invalido, .selo.nao-jogavel {
+  background:#fde3e1; color:#b3261e; }
+.selo.aguardando { background:#fff3d6; border-color:var(--dourado); }
+.selo-expandido { display:inline-flex; align-items:center;
+  justify-content:center; width:26px; height:26px; border-radius:50%;
+  background:var(--azul); color:#fff; font-weight:900; font-size:15px;
+  vertical-align:middle; flex:0 0 auto; }
+.meta { color:var(--suave); }
+.carreira-item { border:1px solid var(--borda); border-radius:14px;
+  background:#fff; }
+.tipo-grama { border-top:6px solid #3d9b35; }
+.tipo-fogo { border-top:6px solid var(--vermelho); }
+.tipo-agua { border-top:6px solid var(--azul); }
+
+/* Home/Abertura: ponte para os menus + cartas flutuando. */
+.home { flex:1; min-height:0; display:grid;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+  gap:26px; align-items:stretch; overflow:hidden; }
+.home-cartao { background:#fff; border:1px solid var(--borda);
+  border-radius:24px; overflow:hidden; display:flex;
+  flex-direction:column; box-shadow:0 8px 28px rgba(11,42,107,.14);
+  min-height:0; overflow-y:auto; }
+.home-cabecalho { background:var(--azul-escuro); color:#fff;
+  padding:30px 34px 24px; position:relative; overflow:hidden; }
+.home-cabecalho::after { content:''; position:absolute;
+  right:-46px; top:50%; transform:translateY(-50%);
+  width:190px; height:190px; border-radius:50%;
+  background:radial-gradient(circle,#3d7bf0 0 34%,#1557d6 35% 100%);
+  opacity:.85; }
+.home-cabecalho h2 { margin:0 0 18px; font-size:52px; color:#fff;
+  position:relative; z-index:1; }
+.home-colecao { margin:6px 0 0; font-size:17px; color:#bcd2f7;
+  position:relative; z-index:1; }
+.home-acoes { padding:22px 34px 6px; }
+.home-batalhar { background:var(--vermelho); border-color:var(--vermelho);
+  color:#fff; font-size:24px; font-weight:900; padding:16px 64px;
+  border-radius:16px; }
+.home-batalhar:hover { background:#c62820; border-color:#c62820; }
+.home-atalhos { display:grid; grid-template-columns:repeat(3,1fr);
+  gap:14px; padding:18px 34px; }
+.home-atalho { text-align:left; background:#fff;
+  border:2px solid var(--borda); border-radius:14px;
+  padding:14px 16px; cursor:pointer; display:flex;
+  flex-direction:column; gap:2px; font:inherit; }
+.home-atalho:nth-child(odd) { background:var(--azul-claro); }
+.home-atalho:hover { border-color:var(--azul); }
+.home-atalho strong { color:var(--azul-escuro); font-size:19px; }
+.home-atalho span { color:var(--suave); font-size:14.5px; }
+.home-trocar { margin:0 34px 24px; align-self:flex-start; }
+.home-cartas { position:relative; min-height:0; }
+.home-carta-flutuante { position:absolute; width:min(46%,250px);
+  border-radius:12px; box-shadow:0 16px 36px rgba(11,42,107,.30);
+  animation:flutuar 7s ease-in-out infinite alternate; }
+.home-carta-flutuante.f0 { left:2%; top:8%; transform:rotate(-6deg); }
+.home-carta-flutuante.f1 { right:4%; top:2%; transform:rotate(5deg);
+  animation-delay:-2.4s; }
+.home-carta-flutuante.f2 { left:26%; bottom:2%; transform:rotate(-2deg);
+  animation-delay:-4.8s; }
+@keyframes flutuar {
+  from { translate:0 -7px; } to { translate:0 9px; } }
+
+/* Batalhar: cards brancos, sem barra da direita. */
+.selecao-ia { display:flex; flex-direction:column; gap:16px; }
+.selecao-ia-grupo { background:#fff; border:1px solid var(--borda);
+  border-radius:16px; padding:16px 18px; display:flex; flex-wrap:wrap;
+  gap:10px; align-items:center; }
+.selecao-ia-grupo h3 { width:100%; margin:0 0 4px;
+  color:var(--azul-escuro); }
+.selecao-ia-grupo .botao { background:var(--azul-claro);
+  border-color:transparent; padding:12px 20px; font-size:16.5px;
+  border-radius:12px; }
+.selecao-ia-grupo .botao.selecionado,
+.selecao-ia-grupo .botao.destaque { background:var(--azul); color:#fff; }
+.selecao-ia-grupo [data-tipo-oponente="aleatorio"].selecionado {
+  background:var(--vermelho); border-color:var(--vermelho); }
+.deck-batalhas-linha { display:flex; align-items:center; gap:14px;
+  background:#fff; border:1px solid var(--borda); border-radius:16px;
+  padding:14px 18px; margin:0 0 16px; }
+.deck-batalhas-linha label { margin:0; color:var(--suave);
+  font-weight:700; }
+.deck-batalhas-linha select { font-size:19px; font-weight:800;
+  color:var(--azul-escuro); border:none; width:auto; min-width:200px; }
+.deck-capa-mini { height:92px; aspect-ratio:63/88; object-fit:cover;
+  border-radius:7px; box-shadow:0 4px 12px rgba(11,42,107,.25); }
+.batalhar-acoes { display:flex; gap:12px; align-items:center;
+  justify-content:flex-end; }
+#comecar-batalha-ia { background:var(--vermelho);
+  border-color:var(--vermelho); color:#fff; font-size:21px;
+  font-weight:900; padding:16px 34px; border-radius:16px; }
+#comecar-batalha-ia:disabled { background:#d8a49f;
+  border-color:#d8a49f; }
+
+/* Loja: avulsas no topo, pacotes inteiros e mais altos. */
+.vitrine-avulsas { grid-template-columns:repeat(auto-fill,minmax(min(170px,100%),1fr)); }
+.carta { background:#fff; border:1px solid var(--borda);
+  border-radius:14px; }
+.carta img { background:var(--azul-claro); }
+.loja-avulsa-comprar { background:var(--dourado);
+  border-color:var(--dourado); color:#4d3600; font-weight:800;
+  width:100%; padding:11px; border-radius:12px; font-size:16px; }
+.loja-pacotes { display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(min(180px,100%),1fr));
+  gap:20px; }
+.loja-pacote { background:transparent; border:none; padding:0;
+  display:flex; flex-direction:column; align-items:center; gap:8px;
+  height:auto; }
+.loja-pacote.tem-pacote { border:none; box-shadow:none; }
+.loja-pacote img { width:auto; height:300px; max-width:100%;
+  object-fit:contain; filter:drop-shadow(0 10px 16px rgba(11,42,107,.28)); }
+.loja-pacote strong { color:var(--azul-escuro); font-size:16.5px;
+  text-align:center; }
+.loja-acoes { margin-top:auto; width:100%; display:flex; }
+.loja-acao { flex:1; padding:12px; border-radius:12px;
+  font-size:16.5px; font-weight:800; }
+.loja-abrir { background:var(--vermelho); border-color:var(--vermelho);
+  color:#fff; }
+.loja-abrir:hover { background:#c62820; border-color:#c62820; }
+
+/* Decks: capa na seleção. */
+.deck-item { align-items:center; }
+.deck-capa { height:104px; aspect-ratio:63/88; object-fit:cover;
+  border-radius:8px; box-shadow:0 5px 14px rgba(11,42,107,.25);
+  flex:0 0 auto; }
+.deck-item-texto { flex:1; min-width:0; }
+
+/* Construtor: painel enxuto, divisa e dois scrolls (já existiam). */
+.construtor-principal { background:rgba(255,255,255,.72);
+  border:1px solid var(--borda); }
+.construtor-filtros { background:#fff; }
+.editor-painel { background:#fff; border:1px solid var(--borda);
+  border-radius:16px; padding:16px; }
+.editor-nome-deck { font-size:23px; font-weight:800;
+  color:var(--azul-escuro); }
+.editor-contador strong { color:var(--azul-escuro); }
+.editor-barra-total { background:var(--azul-claro); }
+.editor-barra-total span { background:var(--azul); }
+.editor-secao-cabecalho { color:var(--azul); border-bottom:2px solid
+  var(--azul-claro); padding-bottom:4px; }
+.editor-painel-linha:hover { background:var(--azul-claro); }
+.editor-painel-linha img, .editor-thumb-vazia { background:var(--azul-claro); }
+.editor-selo-qtd { background:var(--azul-escuro); border-color:#fff; }
+.editor-tile:hover img { outline-color:var(--azul); }
+.editor-erro, .editor-sem-suporte, .aviso-sem-suporte { color:#b3261e; }
+.botao-lapis { width:42px; height:42px; border-radius:50%;
+  background:var(--azul); color:#fff; border:none; font-size:18px;
+  cursor:pointer; flex:0 0 auto; }
+.botao-lapis:hover { background:var(--azul-escuro); }
+.editor-salvar { background:var(--vermelho); border-color:var(--vermelho);
+  color:#fff; font-weight:800; }
+.editor-testar { border-color:var(--azul); color:var(--azul);
+  font-weight:700; }
+.tooltip-deck-salvo { background:var(--azul-escuro); color:#fff; }
+.tooltip-deck-salvo::after { border-top-color:var(--azul-escuro); }
+.energia-auto-switch { display:inline-flex; align-items:center;
+  gap:8px; margin:0; font-weight:700; color:var(--azul-escuro);
+  cursor:pointer; }
+.energia-auto-switch input { position:absolute; opacity:0;
+  width:0; height:0; }
+.energia-auto-trilho { width:48px; height:27px; border-radius:999px;
+  background:#c9d4e8; position:relative; transition:background .18s;
+  flex:0 0 auto; }
+.energia-auto-trilho::after { content:''; position:absolute;
+  width:21px; height:21px; border-radius:50%; background:#fff;
+  top:3px; left:3px; transition:left .18s;
+  box-shadow:0 1px 4px rgba(11,42,107,.35); }
+.energia-auto-switch input:checked + .energia-auto-trilho {
+  background:var(--azul); }
+.energia-auto-switch input:checked + .energia-auto-trilho::after {
+  left:24px; }
+.energia-auto-switch input:focus-visible + .energia-auto-trilho {
+  outline:3px solid rgba(21,87,214,.4); }
+.editor-energia-controles { display:flex; flex-direction:column;
+  align-items:flex-end; gap:5px; margin-left:auto; }
+.editor-energia-qtd-linha { display:inline-flex; align-items:center;
+  gap:8px; }
+.editor-tile-auto { display:flex; justify-content:center; margin-top:6px; }
+
+/* Pop-up nome + capa do deck. */
+.modal { background:rgba(11,42,107,.45); z-index:60; }
+.modal-caixa { background:#fff; color:var(--texto);
+  border-radius:18px; box-shadow:0 18px 50px rgba(11,42,107,.35); }
+.caixa-nome-capa { display:block; max-width:680px; position:relative;
+  max-height:92dvh; overflow-y:auto; }
+.caixa-nome-capa h2 { margin:0 0 8px; }
+.caixa-nome-capa h3 { margin:20px 0 10px; }
+.caixa-nome-capa input[type="text"] { width:100%; max-width:none;
+  font-size:19px; padding:12px 14px; }
+.modal-fechar-x { position:absolute; top:14px; right:14px;
+  background:transparent; border:none; font-size:22px;
+  color:var(--azul-escuro); cursor:pointer; }
+.capa-grade { display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(112px,1fr)); gap:14px; }
+.capa-opcao { background:#fff; border:3px solid transparent;
+  border-radius:12px; padding:4px; cursor:pointer; position:relative;
+  font:inherit; display:flex; flex-direction:column; gap:5px;
+  align-items:center; }
+.capa-opcao img { width:100%; aspect-ratio:63/88; object-fit:cover;
+  border-radius:8px; }
+.capa-opcao.selecionada { border-color:var(--vermelho); }
+.capa-check { position:absolute; top:-8px; right:-8px; width:30px;
+  height:30px; border-radius:50%; background:var(--vermelho);
+  color:#fff; display:flex; align-items:center; justify-content:center;
+  font-size:15px; }
+.capa-nome { font-size:13.5px; font-weight:600;
+  color:var(--azul-escuro); }
+.nome-capa-acoes { display:flex; justify-content:flex-end; gap:12px;
+  margin-top:22px; }
+.nome-capa-acoes .botao { padding:12px 34px; font-size:17px; }
+
+/* Pop-ups de leitura/escolha no tema claro. */
+.editor-preview { background:#fff; border-color:var(--azul);
+  color:var(--texto); }
+.editor-preview-fechar { background:var(--azul-escuro); }
+.modal-escolha { background:rgba(11,42,107,.45); }
+.modal-escolha-caixa { background:#fff; border-color:var(--azul); }
+.busca-opcao.selecionada { border-color:var(--azul); }
+.busca-check { background:#fff; border-color:var(--borda); }
+.busca-opcao.selecionada .busca-check { background:var(--azul);
+  color:#fff; }
+.busca-limite-aviso { color:var(--azul); }
+.faixa-escolha-minimizada { background:#fff;
+  border-color:var(--azul); }
+.popup-estado { background:var(--azul-claro); }
+.ataque-previa { color:var(--azul); }
+.aviso-parcial { color:#b3261e; }
+.carta-nova { border-color:var(--azul);
+  box-shadow:0 0 0 2px rgba(21,87,214,.4); }
+.variante-foil { color:#9a6b00; } .variante-reverse { color:var(--azul); }
+.descarte-carta { background:#fff; }
+.moeda-opcao { background:#fff; }
+.moeda-opcao:hover { border-color:var(--azul); }
+.moeda-opcao.selecionada { border-color:var(--azul);
+  box-shadow:0 0 0 2px rgba(21,87,214,.4); background:var(--azul-claro); }
+.barra-posse { background:var(--azul-claro); }
+.botao-coracao, .botao-cadeado { background:rgba(255,255,255,.92);
+  border-color:var(--borda); color:var(--suave); }
+.botao-coracao.manual { color:#e0245e; border-color:#e0245e; }
+.botao-coracao.automatica { color:#d9930d; border-color:#d9930d; }
+.botao-cadeado.protegida { color:var(--azul); border-color:var(--azul); }
+.config-aplicativo { margin-top:26px; border-top:1px solid var(--borda);
+  padding-top:8px; }
+.config-aplicativo h3 { margin:14px 0 12px; }
+#instalar-app { padding:13px 34px; font-size:17px; }
+
+/* Batalha: layout aprovado, cores novas (vermelho x azul). */
+body.em-batalha main { max-width:none; padding:0; }
+.batalha-tela { display:grid; height:100dvh; min-height:0;
+  grid-template-columns:minmax(0,1fr) clamp(300px,24vw,372px);
+  grid-template-rows:minmax(0,1fr) auto;
+  grid-template-areas:"campo log" "campo acoes"; }
+.campo { grid-area:campo; min-height:0;
+  padding-left:env(safe-area-inset-left); }
+.coluna-log { grid-area:log; background:#fff;
+  border-left:1px solid var(--borda); min-height:0; }
+.coluna-log h3 { color:var(--azul-escuro); }
+.pill-turno { background:var(--azul-claro); color:var(--azul-escuro); }
+.chat-msg { background:#f1f5fd; color:var(--texto); }
+.chat-msg.meu { background:var(--azul); color:#fff; }
+.chat-msg.dele { background:#fde3e1; color:#7a1710; }
+.chat-msg.sistema { background:var(--azul-claro); color:var(--suave); }
+.batalha-acoes { grid-area:acoes; background:#fff;
+  border-left:1px solid var(--borda); display:flex;
+  flex-direction:column; gap:9px; padding:0 14px 16px; }
+.botao-registro { display:none; }
+.botao-encerrar { background:var(--azul); color:#fff;
+  border-color:var(--azul); }
+.botao-encerrar:disabled { background:#a9c2ec; border-color:#a9c2ec;
+  color:#eef3fb; }
+.botao-desistir { background:#fff; color:#b3261e;
+  border:2px solid #f0b3ae; }
+.metade-oponente { background:linear-gradient(180deg,#e3352b 0%,#c62820 78%,#a51f18 100%); }
+.metade-jogador { background:linear-gradient(180deg,#1c63e8 0%,#1557d6 45%,#0b3f9e 100%); }
+.metade.vez { box-shadow:inset 0 0 64px rgba(255,255,255,.28); }
+.metade-oponente.vez { box-shadow:inset 0 -4px 0 #fff,
+  inset 0 0 64px rgba(255,255,255,.30); }
+.metade-jogador.vez { box-shadow:inset 0 4px 0 #fff,
+  inset 0 0 64px rgba(255,255,255,.30); }
+.linha-turno { background:#fff; }
+.arena-oval { background:radial-gradient(ellipse at center,
+  rgba(255,255,255,.20) 0%, rgba(255,255,255,.08) 55%, transparent 72%);
+  border-color:rgba(255,255,255,.35); }
+.selo-turno { background:#fff; color:var(--azul-escuro); }
+.banner-topo { background:#fff; border-color:var(--azul);
+  color:var(--texto); }
+.banner-texto span { color:var(--suave); }
+.faixa-escolha { background:#fff7e0; border-color:var(--dourado); }
+.faixa-escolha .banner-texto span { color:#6b4e00; }
+.nome-lado { color:#fff; }
+.nome-lado strong { font-size:19px; }
+.pilha-rotulo { color:#fff; }
+.contador { background:var(--azul-escuro); border-color:#fff; }
+.poke-sem-img, .carta-mao-sem-img, .pilha-sem-img { background:#fff;
+  color:var(--azul-escuro); }
+.carta-mao.jogavel img { outline-color:#fff;
+  box-shadow:0 0 18px rgba(255,255,255,.8); }
+.poke.destacado .poke-img { outline-color:#fff; }
+@keyframes pulsar { from{box-shadow:0 0 6px #fff}
+  to{box-shadow:0 0 24px #fff} }
+
+/* Vire seu celular: só título e botão, sem parágrafo. */
+.vire-celular { position:fixed; inset:0; z-index:200;
+  background:repeating-linear-gradient(45deg,#f4f8ff 0 46px,#e2ecfd 46px 92px);
+  display:flex; align-items:center; justify-content:center;
+  padding:24px; }
+.vire-celular.oculto { display:none; }
+.vire-celular-caixa { text-align:center; display:flex;
+  flex-direction:column; align-items:center; gap:20px; }
+.vire-celular-icone { width:110px; height:110px; border-radius:28px;
+  background:var(--azul); color:#fff; display:flex;
+  align-items:center; justify-content:center; font-size:54px; }
+.vire-celular h2 { margin:0; font-size:34px; color:var(--azul-escuro); }
+#vire-celular-botao { background:var(--vermelho);
+  border-color:var(--vermelho); font-size:20px; font-weight:900;
+  padding:16px 44px; border-radius:16px; }
+
+/* Celular deitado / telas baixas: registro vira coluna retrátil
+   aberta por botão (mesmo tamanho/fonte, cores por jogador);
+   Encerrar/Desistir ficam sempre à mão embaixo. */
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .logo-img { height:34px; }
+  header.barra-jogo { gap:8px; padding-top:calc(5px + env(safe-area-inset-top));
+    padding-bottom:5px; }
+  header.barra-jogo nav button { font-size:13.5px; padding:7px 10px; }
+  .moedas-topo { font-size:14.5px; padding:5px 14px 5px 6px; }
+  .moeda-pilula { width:21px; height:21px; font-size:12px; }
+  .botao-engrenagem { font-size:24px; }
+  main { padding:10px calc(12px + env(safe-area-inset-right))
+    calc(10px + env(safe-area-inset-bottom))
+    calc(12px + env(safe-area-inset-left)); }
+  .home { grid-template-columns:minmax(0,1.5fr) minmax(0,.8fr); gap:14px; }
+  .home-cabecalho { padding:18px 22px 14px; }
+  .home-cabecalho h2 { font-size:36px; margin-bottom:10px; }
+  .home-acoes { padding:14px 22px 2px; }
+  .home-batalhar { font-size:20px; padding:12px 44px; }
+  .home-atalhos { padding:12px 22px; gap:10px; }
+  .home-atalho strong { font-size:16px; }
+  .home-trocar { margin:0 22px 16px; }
+  .batalha-tela { grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr) auto;
+    grid-template-areas:"campo" "acoes"; }
+  .coluna-log { position:fixed; top:0; right:0; bottom:0;
+    width:min(340px,82dvw); z-index:40;
+    padding-top:calc(14px + env(safe-area-inset-top));
+    padding-right:calc(14px + env(safe-area-inset-right));
+    box-shadow:-12px 0 34px rgba(11,42,107,.30);
+    transform:translateX(105%); transition:transform .28s ease; }
+  .batalha-tela.registro-aberto .coluna-log { transform:none; }
+  .batalha-acoes { flex-direction:row; border-left:none;
+    border-top:1px solid var(--borda);
+    padding:8px calc(12px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      calc(12px + env(safe-area-inset-left)); align-items:stretch; }
+  .botao-registro { display:inline-flex; align-items:center; gap:8px;
+    font-weight:700; }
+  .botao-encerrar { flex:1; padding:12px; font-size:17px; }
+  .botao-desistir { padding:12px 18px; }
+  .campo { --hb:clamp(62px,17dvh,120px);
+    --ha:clamp(88px,24dvh,168px); --h-mao:clamp(104px,30dvh,190px);
+    padding-top:26px; }
+  .mao-jogador, .mao-oponente { width:calc(100% - 250px); }
+  .mao-jogador.mao-grande, .mao-oponente.mao-grande {
+    width:calc(100% - 36px); }
+  .nome-lado strong { font-size:15px; }
+  .banner-topo { width:calc(100% - 24px); min-width:0; }
+  .construtor { grid-template-columns:minmax(0,1fr) 300px; }
+  .editor-grade { grid-template-columns:repeat(auto-fill,minmax(118px,1fr)); }
+  .loja-pacote img { height:230px; }
+}
+.construtor, .catalogo { min-height:0; }
+
+/* ================= v0.15.1 — correções dos prints =================
+   1) Fundo zebrado estático (acima, sem animação nem emenda).
+   2) (Desfeito na v0.15.5: a barra do topo voltou à v0.15.0, uma
+      linha com deslizamento horizontal — ele nunca pediu
+      compactar, quebrar em linhas nem tirar a rolagem.)
+   3) Batalha no celular a partir do layout aprovado, SEM a
+      faixa branca inferior não aprovada: campo ocupa a tela
+      inteira (dvh/dvw + safe-area), registro retrátil por botão
+      discreto e Encerrar/Desistir flutuando à direita, no lugar
+      da coluna do registro do desktop. */
+
+/* Janela estreita / celular (loja e painel; a barra do topo é a
+   da v0.15.0, sem compactação por largura). */
+@media (max-width:900px) {
+  .loja-pacote img { height:210px; }
+  .painel { padding:16px 14px; }
+}
+@media (max-width:700px) {
+  .home { grid-template-columns:minmax(0,1fr); overflow-y:auto; }
+  .home-cartas { min-height:190px; }
+  .home-carta-flutuante { width:min(34%,190px); }
+}
+
+/* Batalha no celular deitado / tela baixa de toque. */
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  /* Campo na tela inteira: sem linha de ações embaixo. */
+  .batalha-tela { grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,1fr);
+    grid-template-areas:"campo"; height:100dvh; width:100dvw;
+    min-height:0; }
+  .campo { padding-top:clamp(20px,8.3dvh,30px);
+    padding-left:env(safe-area-inset-left);
+    padding-right:env(safe-area-inset-right);
+    padding-bottom:env(safe-area-inset-bottom);
+    /* Cartas dimensionadas pela altura real (dvh) p/ banco +
+       arena + banco + mão caberem sem sobrepor (print dele,
+       760x360: o banco do jogador ficava cortado embaixo da
+       mão e as Energias ligadas sumiam). Conta em 360px:
+       topo ~30 + banco 55 + arena ~138 + banco 55 + reserva
+       da mão ~73 = ~352. A reserva embaixo do banco do jogador
+       é a parte visível da mão + 14px: carta inteira e as
+       Energias (6px abaixo do pé dela) ficam acima da mão. */
+    --hb:clamp(36px,12.5dvh,84px);
+    --ha:clamp(50px,17dvh,128px);
+    --h-mao:clamp(76px,25dvh,170px); }
+  .campo.com-banner { padding-top:16px;
+    --hb:clamp(36px,12.5dvh,84px);
+    --ha:clamp(50px,17dvh,128px); }
+  .campo.espectador { padding-top:58px;
+    --hb:clamp(34px,11dvh,72px); --ha:clamp(48px,15dvh,120px); }
+  .campo.espectador.com-banner { padding-top:58px;
+    --hb:clamp(34px,11dvh,72px); --ha:clamp(48px,15dvh,120px); }
+  /* Sem a barra de HP do banco no celular (autorizado por ele
+     p/ caber): sobe as cartas do banco e libera o respiro que
+     ela reservava. No desktop ela continua como aprovada (sem
+     nome, só quantidade e barrinha). */
+  .banco { gap:18px; padding:4px 6px 2px; }
+  .banco .barra-vida { display:none; }
+  .banco-jogador { margin-bottom:calc(var(--mao-visivel) + 14px); }
+  /* Energias ligadas proporcionais à carta menor do celular,
+     sempre dentro do respiro reservado (banco e Ativo). */
+  .energias-anexadas { left:-5px; bottom:-6px; }
+  .energias-linha + .energias-linha { margin-top:-5px; }
+  .energias-anexadas .energia { width:20px; height:20px;
+    font-size:13px; margin-left:-5px; }
+  .energias-anexadas .energia:first-child { margin-left:0; }
+  .poke-ativo .energias-anexadas .energia { width:23px;
+    height:23px; font-size:15px; }
+  .arena-ativos { gap:6px; padding-top:2px; }
+  .estadio { right:calc(100% + 14px); font-size:11px; }
+
+  /* Banner compacto no topo, sem empurrar o campo nem cobrir
+     Prêmios/pilhas dos lados. */
+  .banner-topo { top:calc(6px + env(safe-area-inset-top));
+    width:min(620px,calc(100% - 250px)); min-width:0;
+    padding:8px 12px; gap:10px; }
+  .banner-texto strong { font-size:16px; }
+  .banner-texto span { font-size:12.5px; }
+  .botao-comecar { font-size:15px; padding:10px 16px; }
+  .moeda { width:42px; height:42px; font-size:10px; }
+  .campo.espectador .banner-topo { top:58px; }
+
+  /* Lados: nome/Prêmios à esquerda, deck/descarte à direita,
+     cada um no seu canto (sem duplicar por sobreposição). */
+  /* Nomes junto ao marcador também no celular (v0.16.0): acima
+     do marcador do oponente e abaixo do do jogador. v0.16.1:
+     encostados no canto esquerdo tanto quanto dá sem cobrir a
+     coluna de Prêmios (46px; a pilha termina a ~42-45px e os
+     Prêmios do jogador ficam na altura da divisa). Altura igual
+     à da v0.16.0. Largura limitada p/ não encostar no Banco. */
+  .nome-lado { left:calc(46px + env(safe-area-inset-left));
+    max-width:min(200px,34%); }
+  .nome-oponente { top:calc(var(--divisa) - 66px); }
+  .nome-jogador { top:calc(var(--divisa) + 37px); }
+  .nome-lado strong { font-size:15px; }
+  .premios { left:calc(10px + env(safe-area-inset-left)); }
+  .premios-oponente { top:36px; }
+  .campo.espectador .premios-oponente { top:64px; }
+  .campo.espectador.com-banner .premios-oponente { top:64px; }
+  .premios-jogador { bottom:calc(var(--mao-visivel) + 8px); }
+  .pilhas { right:calc(12px + env(safe-area-inset-right)); gap:10px; }
+  .pilhas-oponente { top:26px; }
+  .campo.com-banner .pilhas-oponente { top:26px; }
+  .campo.espectador .pilhas-oponente { top:58px; }
+  .campo.espectador.com-banner .pilhas-oponente { top:58px; }
+  .pilhas-jogador { bottom:calc(var(--mao-visivel) + 8px); }
+  .pilha-rotulo { font-size:11px; }
+  .contador { font-size:12px; padding:0 6px; right:-6px; bottom:5px; }
+  .selo-turno { left:calc(10px + env(safe-area-inset-left));
+    font-size:12.5px; padding:3px 11px; }
+
+  /* Mãos: largura reservando os cantos, sem espremer sobre o
+     banco; toque levanta a carta como no desktop. */
+  .mao-oponente { top:-30px; width:calc(100% - 330px); }
+  .mao-oponente.mao-grande { width:calc(100% - 200px); }
+  .mao-jogador { width:calc(100% - 310px);
+    bottom:calc(var(--h-mao) * -0.34
+      + env(safe-area-inset-bottom)); }
+  .mao-jogador.mao-grande { width:calc(100% - 190px); }
+  .carta-mao:hover, .carta-mao.selecionada {
+    transform:translateY(-38px) scale(1.04); }
+  .mao-jogador.mao-grande .carta-mao:hover,
+  .mao-jogador.mao-grande .carta-mao.selecionada {
+    transform:translateY(-38px); }
+
+  /* Ações flutuando à direita (lugar da coluna do registro no
+     layout aprovado), SEM faixa inferior: registro é botão
+     discreto só com ícone; Encerrar/Desistir em pílulas com
+     alvo de dedo (>=44px), sobre o campo, sem cobrir pilhas
+     (ficam no meio da altura, pilhas nos cantos). */
+  .batalha-acoes { position:fixed; z-index:45;
+    right:calc(10px + env(safe-area-inset-right));
+    top:50%; transform:translateY(-50%);
+    flex-direction:column; align-items:stretch; gap:8px;
+    width:128px; padding:0; background:transparent; border:none;
+    transition:right .28s ease; }
+  .batalha-tela.registro-aberto .batalha-acoes {
+    right:calc(min(340px,82dvw) + 10px
+      + env(safe-area-inset-right)); }
+  .botao-registro { display:inline-flex; align-items:center;
+    justify-content:center; align-self:flex-end;
+    width:44px; height:44px; padding:0; border-radius:50%;
+    font-size:0; background:rgba(255,255,255,.92);
+    box-shadow:0 4px 14px rgba(11,42,107,.35); }
+  .botao-registro .icone { font-size:19px; }
+  .botao-encerrar { flex:0 0 auto; min-height:46px; padding:10px 8px;
+    font-size:15px; border-radius:12px;
+    box-shadow:0 4px 14px rgba(11,42,107,.35); }
+  .botao-desistir { min-height:44px; padding:9px 8px; font-size:14px;
+    border-radius:12px; background:rgba(255,255,255,.92);
+    box-shadow:0 4px 14px rgba(11,42,107,.30); }
+  .coluna-log { width:min(340px,82dvw); }
+
+  /* Pop-ups cabendo na tela do celular. */
+  .modal-caixa { max-width:calc(100dvw - 20px); max-height:94dvh; }
+  .modal-caixa.popup-carta { width:calc(100dvw - 20px);
+    max-height:94dvh; }
+}
+
+/* v0.15.1 (print dele): pacote aberto em modal próprio, com
+   fechar, sem ficar em cima do resto da loja. Desktop e celular:
+   grade rolável dentro do modal, cartas/nova/repetida/variante e
+   coração/cadeado como já eram. */
+.modal-caixa.caixa-pacote-aberto { display:block;
+  width:min(1180px,calc(100dvw - 32px)); max-width:none;
+  max-height:92dvh; overflow-y:auto; position:relative;
+  padding:22px 24px calc(20px + env(safe-area-inset-bottom)); }
+.pacote-aberto-cabecalho { display:flex; align-items:flex-start;
+  gap:14px; padding-right:44px; }
+.pacote-aberto-cabecalho h2 { margin:0 0 14px;
+  color:var(--azul-escuro); }
+.grade-pacote-aberto {
+  grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr)); }
+.pacote-aberto-acoes { display:flex; justify-content:flex-end;
+  margin-top:18px; }
+.pacote-aberto-acoes .botao { padding:12px 38px; font-size:16.5px;
+  min-height:46px; }
+@media (max-width:900px) {
+  .modal-caixa.caixa-pacote-aberto {
+    width:calc(100dvw - 20px); max-height:94dvh; padding:16px 14px
+    calc(14px + env(safe-area-inset-bottom)); }
+  .grade-pacote-aberto {
+    grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr));
+    gap:10px; }
+  .pacote-aberto-cabecalho h2 { font-size:20px; }
+}
+
+/* v0.15.1 (print dele): sombra das cartas flutuantes da home
+   cortada/deslocada nas bordas. Causa: box-shadow grande
+   (0 16px 36px) com as cartas coladas nas bordas da área e o
+   overflow:hidden da home/main cortando a sombra no limite do
+   contêiner. Correção: sombra menor acompanhando a carta
+   girada (drop-shadow segue o desenho) e cartas afastadas das
+   bordas o bastante p/ sombra + flutuação caberem sem corte. */
+.home-carta-flutuante {
+  filter:drop-shadow(0 12px 18px rgba(11,42,107,.30));
+  box-shadow:none; }
+.home-carta-flutuante.f0 { left:6%; top:11%; }
+.home-carta-flutuante.f1 { right:11%; top:7%; }
+.home-carta-flutuante.f2 { left:29%; bottom:10%; }
+
+/* ================= v0.15.2 — pop-ups da batalha enxutos =================
+   Prints dele: (1) pop-up sobre a batalha só com título curto, sem
+   parágrafo, e o botão de ação no lugar do Encerrar turno (a
+   alternativa no lugar do Desistir); (2) Encerrar/Desistir menores,
+   nunca sobre deck/descarte; (3) carta do pop-up de leitura 100%
+   visível, menor, com a coluna de informações mais larga;
+   (4) carta segurada sem crescer; (5) fim só com o resultado,
+   Voltar/Revanche nos lugares de Encerrar/Desistir. */
+
+/* Banner só com título: largura do título, campo encolhe menos. */
+.banner-topo { width:fit-content; max-width:min(620px,calc(100% - 380px));
+  min-width:0; padding:10px 18px; gap:12px; }
+.banner-texto strong { font-size:18px; line-height:1.25; }
+.campo.com-banner { padding-top:104px; }
+.campo.com-banner .pilhas-oponente { top:112px; }
+.campo.espectador.com-banner { padding-top:172px; }
+.campo.espectador.com-banner .pilhas-oponente,
+.campo.espectador.com-banner .premios-oponente { top:176px; }
+.faixa-escolha-minimizada { padding:9px 18px; font-size:15px; }
+
+/* Encerrar/Desistir (e quem ocupar os lugares deles) menores.
+   No desktop ficam na coluna do registro, fora do campo — nunca
+   sobre deck/descarte. Altura mínima de 44px p/ toque. */
+.batalha-acoes { gap:8px; }
+.botao-encerrar { font-size:15.5px; line-height:1.2; padding:10px 12px;
+  min-height:44px; border-radius:10px; }
+.botao-desistir { font-size:15px; line-height:1.2; padding:9px 12px;
+  min-height:44px; border-radius:10px; }
+/* Alternativa positiva no lugar do Desistir (Revanche, Ver a mesa,
+   Não/Pular/Manter): azul, não vermelho de desistência. */
+.botao-desistir.positivo { color:var(--azul); border-color:var(--azul); }
+/* Escolha de busca aberta: Confirmar/Ver a mesa ficam acima do
+   fundo do modal, nos lugares de Encerrar/Desistir; o modal
+   reserva a coluna da direita p/ não ficar embaixo dos botões. */
+.batalha-acoes.sobre-escolha { position:relative; z-index:75;
+  padding-top:12px; }
+.batalha-acoes.sobre-escolha .botao-registro { visibility:hidden; }
+.modal-escolha-caixa { max-height:92dvh; }
+.busca-cabecalho h3 { margin:0; font-size:18px; line-height:1.3; }
+@media (min-width:901px) {
+  .modal-escolha { padding-right:calc(clamp(300px,24vw,372px) + 24px); }
+}
+
+/* Carta segurada sem crescer: cópia do arrasto sem escala nem
+   giro (tamanho exato medido no JS) e mão sem scale no hover. */
+.fantasma-arrasto { width:auto; height:auto;
+  transform:none !important; margin:0 !important; opacity:.95; }
+.carta-mao:hover, .carta-mao.selecionada { transform:translateY(-52px); }
+
+/* Pop-up de leitura: carta menor e SEMPRE 100% visível — a largura
+   é limitada pela altura da tela (carta 63/88: altura da carta =
+   largura x 88/63 <= 100dvh - 76px de margens), então o pé da
+   carta nunca corta, em nenhuma altura. A coluna de informações
+   ganha o espaço que a carta liberou e rola por dentro se precisar.
+   Vale p/ batalha e demais telas (mesmo pop-up) e p/ a prévia do
+   construtor. */
+.modal { padding:16px; }
+.modal-caixa.popup-carta { width:min(920px,96dvw);
+  max-height:calc(100dvh - 32px); padding:22px; gap:24px; }
+.carta-imagem-wrap {
+  --w-carta-popup:min(238px,30dvw,calc((100dvh - 76px) * 63 / 88));
+  flex:0 0 var(--w-carta-popup); width:var(--w-carta-popup); }
+.popup-carta img.carta-imagem { width:100%; height:auto;
+  aspect-ratio:63/88; object-fit:contain; }
+.popup-carta .detalhes { flex:1 1 auto; min-width:0;
+  max-height:calc(100dvh - 76px); overflow-y:auto; }
+.editor-preview { width:min(680px,96dvw);
+  max-height:calc(100dvh - 32px); padding:22px; gap:24px; }
+.editor-preview-img-wrap {
+  --w-carta-preview:min(210px,28dvw,calc((100dvh - 76px) * 63 / 88));
+  flex:0 0 var(--w-carta-preview); width:var(--w-carta-preview); }
+.editor-preview-img { width:100%; height:auto; aspect-ratio:63/88;
+  object-fit:contain; }
+.editor-preview-detalhes { max-height:calc(100dvh - 76px);
+  overflow-y:auto; }
+
+/* Celular deitado / tela baixa de toque. */
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .banner-topo { width:fit-content;
+    max-width:calc(100% - 250px); padding:7px 12px; }
+  .banner-texto strong { font-size:15.5px; }
+  .campo.com-banner { padding-top:16px; }
+  .campo.com-banner .pilhas-oponente { top:26px; }
+  .campo.espectador.com-banner { padding-top:58px; }
+  .campo.espectador.com-banner .pilhas-oponente,
+  .campo.espectador.com-banner .premios-oponente { top:58px; }
+  .carta-mao:hover, .carta-mao.selecionada {
+    transform:translateY(-38px); }
+  /* Barra de HP do Ativo mais curta no celular p/ os botões da
+     direita não caírem em cima dela. */
+  .poke-ativo .barra-vida { width:clamp(104px,17dvh,150px);
+    font-size:12px; }
+
+  /* Ações à direita SEM cobrir deck/descarte: registro à esquerda
+     dos botões (não empilhado em cima deles) e os dois botões em
+     coluna no meio da altura, entre as pilhas do oponente (topo)
+     e as do jogador (embaixo) — 2 x 44px + respiro cabem nesse
+     vão em 360px de altura. Botões menores que os da v0.15.1
+     (112px de largura, fonte 14), alvo de dedo de 44px mantido. */
+  .batalha-acoes { display:grid;
+    grid-template-columns:44px 112px; column-gap:8px; row-gap:8px;
+    width:auto; align-items:stretch;
+    /* Meio do vão entre as pilhas, não meio da tela: a pilha do
+       jogador fica mais alta (mão embaixo) que a do oponente. */
+    top:calc(50% - 6dvh); }
+  .botao-registro { grid-area:1/1; align-self:start;
+    justify-self:end; }
+  .botao-encerrar { grid-area:1/2; min-height:44px;
+    padding:7px 8px; font-size:14px; }
+  .botao-desistir { grid-area:2/2; min-height:44px;
+    padding:7px 8px; font-size:14px; }
+  .batalha-acoes.sobre-escolha { position:fixed; z-index:75;
+    padding-top:0; }
+  .modal-escolha { padding:12px
+    calc(176px + env(safe-area-inset-right)) 12px 12px; }
+  .modal-escolha-caixa { padding:14px; }
+
+  /* Leitura no celular deitado: carta pela altura da tela (nunca
+     corta), informações com o resto da largura. */
+  .modal { padding:10px; }
+  .modal-caixa.popup-carta { width:calc(100dvw - 20px);
+    max-height:calc(100dvh - 20px); padding:16px; gap:16px; }
+  .carta-imagem-wrap {
+    --w-carta-popup:min(220px,30dvw,calc((100dvh - 52px) * 63 / 88)); }
+  .popup-carta .detalhes { max-height:calc(100dvh - 52px);
+    font-size:15.5px; }
+  .popup-carta h2 { font-size:22px; }
+  .editor-preview { padding:16px; gap:16px;
+    max-height:calc(100dvh - 20px); }
+  .editor-preview-img-wrap {
+    --w-carta-preview:min(200px,28dvw,calc((100dvh - 52px) * 63 / 88)); }
+  .editor-preview-detalhes { max-height:calc(100dvh - 52px); }
+}
+
+/* ================= v0.15.3 — botões dos pop-ups centrais =================
+   Correção dele: nos pop-ups CENTRAIS (escolha de cartas) os
+   botões ficam dentro do próprio pop-up, como antes — Confirmar
+   e Ver a mesa no rodapé do modal, Voltar à escolha na faixa
+   minimizada e Cancelar no banner do alvo. A troca pelo
+   Encerrar turno/Desistir da v0.15.2 vale só p/ os pop-ups do
+   topo (preparação, fim de partida, faixa sim/não e
+   equivalentes). Sem parágrafo continua valendo p/ todos. */
+
+/* Modal de escolha volta a ocupar a tela toda (sem reservar a
+   coluna da direita p/ botões fora dele) e o rodapé com
+   Confirmar/Ver a mesa volta p/ dentro da caixa. */
+.modal-escolha { padding:20px; }
+.busca-rodape { display:flex; justify-content:space-between;
+  gap:10px; margin-top:14px; }
+.busca-rodape .botao { min-height:44px; }
+/* Faixa minimizada com o botão dentro: respiro da direita menor. */
+.faixa-escolha-minimizada { padding:9px 12px 9px 18px; }
+.faixa-escolha-minimizada .botao { min-height:40px; }
+/* Cancelar dentro do banner do alvo, sem crescer o banner. */
+.banner-topo .botao { min-height:40px; flex:0 0 auto; }
+
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .modal-escolha { padding:12px; }
+  .busca-rodape .botao { min-height:44px; }
+}
+
+
+/* ================= v0.15.6 — home no celular + versão no logo ====
+   Print dele (760x360): a faixa azul superior do painel da home
+   vinha cortada em cima, escondendo o nome da carreira, e os
+   cards de baixo também cortados. Causa: o cartão da home é uma
+   coluna flex com rolagem própria (overflow-y:auto), mas os
+   filhos podiam ENCOLHER (flex-shrink padrão) p/ caber na altura
+   em vez de rolar — e a faixa azul, com overflow:hidden, tem
+   altura mínima automática zero, então era ela que esmagava até
+   virar uma tirinha, com nome/deck/coleção cortados dentro.
+   Correção em duas partes, sem mexer no visual aprovado
+   (branco/azul/vermelho, cartas flutuantes, sem barra inferior):
+   1) filho do cartão nunca encolhe: se não couber, o cartão rola
+      por dentro, limpo, sem cortar nada (vale p/ qualquer tela);
+   2) em tela baixa (celular deitado), a home compacta por altura
+      p/ caber inteira sem rolar: faixa, Batalhar, atalhos e
+      Trocar de carreira menores, alvos de dedo de 42-44px. */
+.home-cartao > * { flex:0 0 auto; }
+.home-atalhos { grid-template-columns:repeat(3,minmax(0,1fr)); }
+
+/* Tela baixa: compactação moderada (cabe inteira de ~430px de
+   altura p/ cima; abaixo disso a faixa seguinte aperta mais). */
+@media (max-height:520px) {
+  main:has(> .home) { padding-top:10px;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom)); }
+  .home-cabecalho { padding:14px 22px 10px; }
+  .home-cabecalho h2 { font-size:32px; line-height:1.05;
+    margin-bottom:6px; }
+  .home-colecao { font-size:15px; line-height:1.15; margin-top:2px; }
+  .home-acoes { padding:10px 22px 0; }
+  .home-batalhar { font-size:19px; line-height:1.15;
+    padding:9px 44px; min-height:44px; }
+  .home-atalhos { padding:10px 22px; gap:9px; }
+  .home-atalho { padding:9px 12px; min-height:52px; gap:1px;
+    justify-content:center; }
+  .home-atalho strong { font-size:15.5px; line-height:1.15; }
+  .home-atalho span { font-size:13px; line-height:1.15; }
+  .home-trocar { margin:0 22px 12px; min-height:44px;
+    padding:8px 16px; }
+}
+
+/* Celular deitado baixo (print 760x360): aperta o bastante p/ a
+   home inteira caber nos 360px — barra do topo (~48) + respiro
+   do main (20) deixam ~292px p/ o cartão; a conta abaixo soma
+   ~278px no pior caso, com a faixa
+   azul e o nome da carreira inteiros e os 6 atalhos visíveis.
+   Se algo ainda passar (nome/deck longo, língua com rótulo que
+   quebra em 2 linhas, altura menor que 360), o cartão rola por
+   dentro sem cortar — filho não encolhe (regra acima). */
+@media (max-height:400px) {
+  .home-cabecalho { padding:7px 22px 5px; }
+  .home-cabecalho h2 { font-size:24px; margin-bottom:2px; }
+  .home-colecao { font-size:13px; margin-top:1px; }
+  .home-acoes { padding:6px 22px 0; }
+  .home-batalhar { font-size:17px; padding:7px 40px;
+    min-height:42px; }
+  .home-atalhos { padding:6px 22px; gap:6px; }
+  .home-atalho { padding:5px 11px; min-height:44px; gap:0; }
+  .home-atalho strong { font-size:14px; line-height:1.15; }
+  .home-atalho span { font-size:11.5px; line-height:1.15; }
+  .home-trocar { margin:0 22px 7px; min-height:42px;
+    padding:6px 14px; font-size:13.5px; }
+}
+
+/* ================= v0.15.7 — construtor no celular + Ativo primeiro
+   Print dele (celular deitado): construtor espremido, filtros
+   gigantes ocupando a tela e painel do deck cortado/espremendo a
+   grade. Correção SÓ na faixa de celular (mesma media query do
+   resto do mobile); o desktop aprovado não muda:
+   1) grade em largura inteira, cartas legíveis p/ dedo e alvos
+      de toque de 44px (+/-, botões, Auto, coração/cadeado);
+   2) filtros recolhidos por padrão: botão Filtros abre uma folha
+      compacta SOBRE a grade (não empurra nem espreme nada);
+   3) painel do deck em gaveta lateral (botão com o contador /60
+      no cabeçalho; fecha no × ou tocando fora), com nome/contador
+      fixos no topo da gaveta e Salvar/Testar fixos embaixo — os
+      dois scrolls (grade e lista) continuam independentes.
+   As telas irmãs do mesmo layout (catálogo, coleção e venda,
+   coleção do rival) usam as mesmas classes e ganham o mesmo
+   tratamento. E na preparação da batalha (qualquer tela), sem
+   Ativo escolhido o Banco fica bloqueado com cadeado nos lugares
+   e o lugar do Ativo pulsando: a primeira carta é o Ativo. */
+
+/* Botões/fundo da gaveta e da folha de filtros: só no celular. */
+.botao-filtros-mobile, .botao-abrir-deck, .fechar-painel-deck,
+.gaveta-fundo { display:none; }
+/* Topo/rodapé do painel: no desktop não mudam nada (contents);
+   na gaveta do celular viram as faixas fixas. */
+.editor-painel-topo, .editor-painel-rodape { display:contents; }
+
+/* Preparação sem Ativo: Banco bloqueado (cadeado + listras) e
+   lugar do Ativo em destaque pulsante. Sem parágrafo: o título
+   curto do banner diz "Escolha seu Pokémon Ativo". */
+.banco-bloqueado .slot-vazio { border-color:rgba(255,255,255,.22);
+  color:rgba(255,255,255,.55); flex-direction:column; gap:3px;
+  background:repeating-linear-gradient(45deg,
+    rgba(11,42,107,.20) 0 8px, rgba(11,42,107,.05) 8px 16px); }
+.banco-bloqueado .slot-vazio::before { content:'\f023';
+  font-family:"Font Awesome 6 Free"; font-weight:900;
+  font-size:16px; line-height:1; }
+.ativo-aguardando .slot-vazio { border:3px solid #fff; color:#fff;
+  background:rgba(255,255,255,.14);
+  animation:pulsar-ativo 1s ease-in-out infinite alternate; }
+@keyframes pulsar-ativo {
+  from { box-shadow:0 0 4px rgba(255,255,255,.35); }
+  to { box-shadow:0 0 18px rgba(255,255,255,.85); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ativo-aguardando .slot-vazio { animation:none; }
+}
+
+/* Celular deitado / tela baixa de toque (mesma faixa do resto). */
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  /* Safe-area nas telas de grade (o padding do desktop não tinha). */
+  body.em-editor main, body.em-catalogo main {
+    padding:6px calc(10px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      calc(10px + env(safe-area-inset-left)); }
+  /* Grade em largura inteira: o painel sai da grade e vira gaveta. */
+  .construtor { grid-template-columns:minmax(0,1fr); gap:0; }
+  .construtor-principal { position:relative; padding:8px 10px;
+    border-radius:14px; }
+
+  /* Cabeçalho numa linha só, compacto, alvos de 44px: Voltar,
+     lápis, título cortando com reticências, Filtros, Deck /60 e
+     Salvar. "Meus decks" some só aqui (o Voltar vai p/ o mesmo
+     lugar) p/ caber sem espremer. */
+  .construtor-cabecalho { flex-wrap:nowrap; gap:8px;
+    margin-bottom:8px; }
+  .construtor-cabecalho h2 { flex:1 1 auto; min-width:0;
+    font-size:17px; white-space:nowrap; overflow:hidden;
+    text-overflow:ellipsis; }
+  .construtor-cabecalho .botao { min-height:44px;
+    padding:8px 12px; font-size:14.5px; white-space:nowrap;
+    flex:0 0 auto; }
+  .construtor-cabecalho .aviso { font-size:13px;
+    white-space:nowrap; }
+  .construtor-cabecalho:has(#vender-repetidas) .aviso {
+    display:none; }
+  #proteger-nao-excedentes, #vender-repetidas { flex:0 1 auto;
+    min-width:0; white-space:normal; line-height:1.15;
+    text-align:center; padding:8px 10px; font-size:13.5px; }
+  .botao-lapis { width:44px; height:44px; }
+  .construtor-cabecalho-acoes { gap:8px; align-items:center; }
+  .botao-filtros-mobile, .botao-abrir-deck { display:inline-flex;
+    align-items:center; gap:7px; font-weight:700; }
+  .botao-abrir-deck { font-size:15px; font-weight:800; }
+  #meus-decks { display:none; }
+
+  /* Filtros recolhidos: folha compacta sobre a grade, com
+     rolagem própria se precisar; a grade atrás não encolhe. */
+  .construtor-filtros { display:none; }
+  .construtor-filtros.filtros-abertos { display:grid;
+    position:absolute; top:58px; left:8px; right:8px; z-index:35;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px; align-items:end; padding:12px; margin:0;
+    max-height:calc(100% - 66px); overflow-y:auto;
+    overscroll-behavior:contain; border-radius:14px;
+    box-shadow:0 16px 40px rgba(11,42,107,.35); }
+  .construtor-filtros input[type="search"] {
+    grid-column:1 / -1; width:100%; max-width:none;
+    min-height:46px; font-size:16px; padding:10px 12px; }
+  .editor-formato { display:flex; }
+  .editor-formato .botao { flex:1; min-height:44px;
+    font-size:14.5px; padding:8px 10px; }
+  .editor-check { min-height:44px; font-size:14.5px; gap:8px; }
+  .editor-check input[type="checkbox"] { width:22px; height:22px;
+    flex:0 0 auto; }
+  .editor-select { flex-direction:column; align-items:stretch;
+    gap:4px; font-size:13px; }
+  .editor-select select { width:100%; max-width:none;
+    min-height:44px; font-size:16px; padding:8px 10px; }
+  .construtor-filtros .aviso { grid-column:1 / -1;
+    font-size:13px; }
+
+  /* Grade legível p/ dedo: carta de ~100-118px de largura na
+     faixa do celular deitado (760x360: 6 colunas de ~109px,
+     linha inteira visível + espiada da próxima), scroll próprio. */
+  .editor-grade { grid-template-columns:repeat(auto-fill,
+      minmax(100px,1fr)); gap:10px; padding:12px 8px 12px;
+    overscroll-behavior:contain; }
+  .editor-grade > .aviso { grid-column:1 / -1; }
+  .editor-selo-qtd { top:-8px; right:-4px; font-size:12.5px;
+    padding:1px 8px; }
+  .editor-tile-rodape { margin-top:6px; gap:6px; }
+  .editor-tile-rodape .botao.mini { min-width:44px;
+    min-height:44px; padding:0; font-size:18px; }
+  /* Sem o texto entre − e +: não cabe com alvos de 44px e o selo
+     no topo da carta já mostra usadas/possuídas. */
+  .editor-tile-rodape span { display:none; }
+  .editor-tile .icones-carta { top:20px; right:5px; gap:8px; }
+  /* Coração/cadeado à direita da carta, como aprovado: 40px
+     visuais com área de toque de 44px. */
+  .botao-coracao, .botao-cadeado { width:40px; height:40px;
+    position:relative; font-size:17px; }
+  .botao-coracao::after, .botao-cadeado::after { content:'';
+    position:absolute; inset:-2px; border-radius:50%; }
+  .editor-painel-linha .botao-coracao,
+  .editor-painel-linha .botao-cadeado { width:40px; height:40px;
+    font-size:16px; }
+  /* Auto embaixo da quantidade, alvo de 44px (ativo some +/−,
+     como aprovado). */
+  .energia-auto-switch { min-height:44px; font-size:14px;
+    padding:0 2px; }
+  .energia-auto-trilho { width:52px; height:30px; }
+  .energia-auto-trilho::after { width:24px; height:24px; }
+  .energia-auto-switch input:checked + .energia-auto-trilho::after {
+    left:25px; }
+  .editor-tile-auto { margin-top:2px; }
+  /* Coleção e venda / catálogo: botões da carta com alvo de dedo. */
+  .colecao-tile .acoes-carta { gap:8px; }
+  .colecao-tile .acoes-carta .botao.mini { min-height:44px;
+    padding:8px 12px; font-size:13.5px; }
+  .catalogo-tile-nome { font-size:13.5px; }
+  #colecao-aviso { margin:2px 2px 6px; font-size:13px; }
+  #colecao-aviso:empty { display:none; }
+  .editor-preview-fechar { width:44px; height:44px; }
+
+  /* Gaveta do deck: desliza da direita sobre a grade, largura
+     confortável sem cobrir a tela toda, lista com scroll
+     próprio (o segundo scroll), nome/contador fixos no topo e
+     Salvar/Testar fixos embaixo, sempre alcançáveis. */
+  .gaveta-fundo { display:block; position:fixed; inset:0;
+    z-index:65; background:rgba(11,42,107,.45); opacity:0;
+    visibility:hidden; pointer-events:none;
+    transition:opacity .28s ease, visibility 0s .28s; }
+  .gaveta-fundo.visivel { opacity:1; visibility:visible;
+    pointer-events:auto; transition:opacity .28s ease; }
+  .editor-painel { position:fixed; top:0; right:0; bottom:0;
+    z-index:70; width:min(400px,92dvw); border-radius:18px 0 0 18px;
+    box-shadow:-16px 0 44px rgba(11,42,107,.35);
+    padding:0 calc(12px + env(safe-area-inset-right)) 0 14px;
+    overscroll-behavior:contain; visibility:hidden;
+    transform:translateX(105%);
+    transition:transform .28s ease, visibility 0s .28s; }
+  .editor-painel.aberto { visibility:visible; transform:none;
+    transition:transform .28s ease; }
+  .editor-painel-topo { display:block; position:sticky; top:0;
+    z-index:3; background:#fff;
+    margin:0 calc(-12px - env(safe-area-inset-right)) 0 -14px;
+    padding:calc(12px + env(safe-area-inset-top))
+      calc(12px + env(safe-area-inset-right)) 8px 14px;
+    border-bottom:1px solid var(--borda); }
+  .fechar-painel-deck { display:flex; align-items:center;
+    justify-content:center; position:absolute;
+    top:calc(8px + env(safe-area-inset-top));
+    right:calc(10px + env(safe-area-inset-right));
+    width:44px; height:44px; border-radius:50%;
+    border:2px solid var(--borda); background:#fff;
+    color:var(--azul-escuro); font-size:19px; cursor:pointer; }
+  .editor-nome-deck { font-size:19px; padding-right:52px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .editor-contador { margin-top:6px; gap:9px; flex-wrap:wrap; }
+  .editor-contador strong { font-size:30px; }
+  .editor-contador strong span { font-size:18px; }
+  .editor-barra-total { margin-top:7px; }
+  .editor-secao { margin-top:12px; }
+  .editor-secao-cabecalho { font-size:13px; }
+  .editor-painel-linha { gap:6px; padding:5px 2px; }
+  .editor-painel-linha img, .editor-thumb-vazia { width:30px;
+    height:42px; }
+  .editor-painel-linha .icones-carta { gap:6px; }
+  .editor-painel-linha .botao.mini { min-width:44px;
+    min-height:44px; padding:0; font-size:18px; flex:0 0 auto; }
+  .editor-painel-qtd { min-width:22px; font-size:16px; }
+  .editor-energia-controles { gap:0; }
+  .editor-energia-qtd-linha { gap:6px; }
+  .editor-painel-rodape { display:flex; gap:10px;
+    position:sticky; bottom:0; z-index:3; background:#fff;
+    margin:12px calc(-12px - env(safe-area-inset-right)) 0 -14px;
+    padding:10px calc(12px + env(safe-area-inset-right))
+      calc(10px + env(safe-area-inset-bottom)) 14px;
+    border-top:1px solid var(--borda); }
+  /* Salvar/Testar dividem a gaveta meio a meio (v0.16.1, print
+     dele): o Testar era item flex direto com width:100% e
+     espremia o Salvar p/ duas linhas. Os dois com a mesma base
+     flex, texto numa linha e alvo de dedo de 48px. */
+  .editor-painel-rodape .salvar-wrap.rodape { display:block;
+    flex:1 1 0; min-width:0; }
+  .editor-painel-rodape .editor-testar { flex:1 1 0; min-width:0; }
+  .editor-painel-rodape .editor-salvar,
+  .editor-painel-rodape .editor-testar { width:100%; margin:0;
+    min-height:48px; padding:10px 6px; font-size:15px;
+    white-space:nowrap; }
+  .editor-acoes-rodape { margin-top:12px;
+    margin-bottom:calc(12px + env(safe-area-inset-bottom)); }
+  .editor-acoes-rodape .botao.mini { flex:1; min-height:44px;
+    padding:8px 6px; font-size:13px; text-align:center;
+    justify-content:center; }
+
+  /* Pop-up do lápis (nome + capa) cabendo no celular. */
+  .caixa-nome-capa input[type="text"] { font-size:16px; }
+  .capa-grade { grid-template-columns:repeat(auto-fill,
+      minmax(92px,1fr)); gap:10px; }
+  .nome-capa-acoes .botao { flex:1; min-height:48px;
+    padding:10px 12px; font-size:15.5px; }
+  .modal-fechar-x { width:44px; height:44px; }
+}
+
+/* Tela estreita em pé (fora do deitado): cabeçalho quebra em
+   duas linhas em vez de espremer, folha de filtros abaixo dele. */
+@media (max-width:560px) {
+  .construtor-cabecalho { flex-wrap:wrap; }
+  .construtor-filtros.filtros-abertos { top:108px;
+    max-height:calc(100% - 116px); }
+  .editor-painel { width:min(400px,94dvw); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-painel, .gaveta-fundo { transition:none; }
+}
+
+/* ================= v0.15.8 — mão em tamanho cheio por muito
+   mais cartas (print dele, celular deitado) =================
+   Pedido dele: as cartas ficavam pequenas muito rápido (~10 na
+   mão já miúdas no centro, sobrando largura dos dois lados);
+   deixar no tamanho de quando há poucas por uma quantidade bem
+   maior antes de diminuir, usando toda a parte de baixo, com
+   deck/descarte subindo poucos pixels p/ liberar a faixa.
+   Causa: a partir de 7 cartas o JS derrubava a altura por
+   118/n vh sem olhar a largura (10 cartas em 360px de altura =
+   carta de 42px) e a faixa da mão reservava os cantos
+   (100% - 310px no celular, 100% - 400px no desktop).
+   Agora, em três estágios, tudo no CSS a partir de --n-mao:
+   1) tamanho cheio (--h-mao-cheia, o mesmo de poucas cartas) e
+      leque natural (sobreposição de 16px, como aprovado),
+      enquanto couber na largura inteira;
+   2) o leque aperta (a margem negativa do .carta-mao já fazia
+      isso) mantendo o tamanho cheio, até a faixa exposta de
+      cada carta chegar a 36% da largura dela — faixa de dedo
+      de ~23px no celular 760x360 e ~38px no desktop 1280x720;
+   3) só então a carta encolhe, na proporção exata de manter a
+      faixa exposta em 36% da largura (fórmula do --h-mao), sem
+      salto de tamanho: de 1 a 59 cartas sempre cabe, cada uma
+      selecionável (59 cartas: faixa de ~12px no 760x360, ~16px
+      no 1280x720, ~20px no 1600x900 — antes eram ~5/15/20px
+      com cartas bem menores no celular).
+   Números (largura x altura típicas): tamanho cheio até 30
+   cartas em 760x360, 31 em 844x390, 32 em 915x412, 23 em
+   1280x720 e 23 em 1600x900 (antes: 6 em todas); o leque só
+   começa a apertar com 16/16/16/11/11 cartas. A reserva do
+   Banco continua sendo a parte visível da mão + respiro
+   (--mao-visivel segue o --h-mao), então banco e Energias
+   ligadas ficam acima da mão como na v0.15.5, e Encerrar/
+   Desistir/registro continuam fora da faixa da mão. */
+.campo {
+  --h-mao-cheia:clamp(110px,20.5vh,240px);
+  /* Largura útil da mão: campo inteiro (viewport menos a coluna
+     do registro) menos 8px de cada lado e a safe-area. */
+  --largura-mao:calc(100dvw - clamp(300px,24vw,372px) - 16px
+    - env(safe-area-inset-left) - env(safe-area-inset-right));
+  /* Estágio 3: encolhe só o necessário p/ a faixa exposta ficar
+     em 36% da largura da carta; nos estágios 1-2 o min() segura
+     o tamanho cheio. */
+  --h-mao:min(var(--h-mao-cheia),
+    calc(var(--largura-mao) / (1 + 0.36 * (var(--n-mao) - 1))
+      * 88 / 63)); }
+@media (max-width:1150px) {
+  /* Coluna do registro estreita (272px) nesta faixa. */
+  .campo { --largura-mao:calc(100dvw - 272px - 16px
+    - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+}
+/* Mão ocupando toda a parte de baixo, de ponta a ponta
+   (respeitando a safe-area); com poucas cartas ela continua
+   centrada como aprovada, só espalha conforme a quantidade. */
+.mao-jogador { left:calc(8px + env(safe-area-inset-left));
+  right:calc(8px + env(safe-area-inset-right));
+  width:auto; transform:none; }
+.mao-jogador.mao-grande { width:auto; }
+/* Deck/descarte do jogador 8px mais altos (pedido dele), p/ a
+   faixa de baixo ficar inteira da mão e a carta jogável/levantada
+   não encostar no rótulo; os Prêmios sobem junto p/ não sobrepor.
+   (O nome do jogador morou aqui na v0.15.8; na v0.16.0 ele foi
+   p/ junto do marcador de turno, na divisa — ver .nome-lado.) */
+.pilhas-jogador { bottom:calc(var(--mao-visivel) + 24px); }
+.premios-jogador { bottom:calc(var(--mao-visivel) + 50px); }
+
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  /* Celular deitado: campo na tela inteira, mão de ponta a
+     ponta; tamanho cheio é o mesmo de poucas cartas na v0.15.5
+     (25dvh), agora mantido até ~30 cartas em vez de 6. */
+  .campo { --h-mao-cheia:clamp(76px,25dvh,170px);
+    --largura-mao:calc(100dvw - 16px
+      - env(safe-area-inset-left) - env(safe-area-inset-right)); }
+  .pilhas-jogador { bottom:calc(var(--mao-visivel) + 16px); }
+  .premios-jogador { bottom:calc(var(--mao-visivel) + 40px); }
+}
+
+/* v0.15.9 — seleção com limites independentes por grupo (Rede
+   Grande de Arrasto: Pokémon 2/3 • Energia Básica 1/3). O
+   contador por grupo pode quebrar em duas linhas no celular sem
+   empurrar o título nem cortar; pop-up central continua com
+   Confirmar/Ver a mesa dentro dele, sem parágrafo. */
+.busca-cabecalho { flex-wrap:wrap; }
+.busca-contador { flex:0 1 auto; text-align:center;
+  white-space:normal; overflow-wrap:anywhere; }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .busca-contador { font-size:14px; padding:5px 10px; }
+}
+
+/* ================= v0.16.0 — construtor e lista de decks
+   (prints do Guilherme) =================
+   Barra de progresso ao lado do contador, na mesma linha (não
+   embaixo); faltantes embaixo no painel, acima do Salvar;
+   Meus decks com Importar/Duplicar fora dos cards, deck ativo
+   em cinza claro e respiro entre os decks; gaveta mobile sem
+   coração/cadeado vazando sobre título/contador/rodapé. */
+.editor-contador { flex-wrap:wrap; }
+.editor-contador .editor-barra-total { flex:1 1 48px; min-width:40px;
+  margin:0; }
+.editor-faltantes { margin-top:14px; }
+.editor-faltantes .aviso { margin:0 0 4px; }
+.decks-cabecalho { display:flex; align-items:center;
+  justify-content:space-between; gap:12px; flex-wrap:wrap;
+  margin-bottom:14px; }
+.decks-cabecalho h2 { margin:0; }
+.decks-acoes { display:flex; gap:10px; flex-wrap:wrap;
+  align-items:center; }
+.deck-item { margin-bottom:14px; }
+.deck-item.em-uso { background:#f1f3f6; border-color:#d7dce6; }
+.duplicar-deck-lista { display:flex; flex-direction:column;
+  gap:10px; margin:12px 0; max-height:50dvh; overflow-y:auto; }
+.duplicar-deck-opcao { display:flex; justify-content:space-between;
+  align-items:center; gap:12px; text-align:left; width:100%; }
+.duplicar-deck-opcao span { color:var(--suave); font-weight:700; }
+/* Coração/cadeado da linha do painel ficam na linha: sem o
+   z-index da coluna sobre a carta, p/ não passarem por cima das
+   faixas fixas (topo/rodapé) da gaveta ao rolar. */
+.editor-painel-linha .icones-carta { z-index:0; }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .editor-painel-topo, .editor-painel-rodape { z-index:6; }
+  .editor-contador { flex-wrap:wrap; }
+  .editor-contador .editor-barra-total { margin:0; }
+  .decks-acoes .botao { min-height:44px; }
+  .duplicar-deck-opcao { min-height:48px; }
+}
+
+/* v0.16.0: logo clicável (abre a Carreira/home) sem mudar o
+   desenho aprovado — botão transparente do tamanho do logo,
+   versão continua absoluta embaixo da parte escrita. */
+.logo-botao { position:relative; display:block; padding:0;
+  margin:0; border:none; background:transparent; cursor:pointer;
+  line-height:0; border-radius:10px; }
+.logo-botao:focus-visible { outline:3px solid rgba(21,87,214,.55);
+  outline-offset:2px; }
+
+/* ================= v0.16.2 — auditoria =================
+   Modal Importar/Exportar decklist rolável no celular deitado
+   (antes a caixa tinha max-height sem overflow: textarea de
+   12/14 linhas empurrava Importar/Fechar p/ fora da tela).
+   A caixa rola, os botões ficam grudados embaixo dela sempre
+   alcançáveis e com alvo de dedo. Modais irmãos da mesma
+   classe (venda, sair do editor, duplicar deck) ganham a
+   mesma rolagem própria; pacote/descarte/nome-capa/leitura
+   já rolavam. */
+.modal-caixa.competitivo-modal, .modal-caixa.caixa-venda,
+.modal-caixa.caixa-sair-editor, .modal-caixa.caixa-duplicar-deck {
+  max-height:calc(100dvh - 20px); overflow-y:auto;
+  overscroll-behavior:contain; }
+.competitivo-modal .competitivos-acoes { position:sticky;
+  bottom:0; z-index:2; background:#fff;
+  margin:12px -28px -28px; padding:12px 28px
+  calc(14px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--borda); }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .modal-caixa.competitivo-modal { padding:16px 14px; }
+  .competitivo-modal .competitivos-acoes { bottom:0;
+    margin:10px -14px -16px; padding:10px 14px
+    calc(12px + env(safe-area-inset-bottom)); }
+  .competitivo-modal .competitivos-acoes .botao,
+  .caixa-duplicar-deck .botao, .caixa-venda .botao,
+  .caixa-sair-editor .botao { min-height:44px; }
+  .competitivo-modal-corpo textarea { font-size:16px;
+    max-height:38dvh; }
+  .competitivo-modal-corpo input[type="text"] { font-size:16px;
+    min-height:44px; }
+}
+
+/* Tooltip "Deck salvo" do botão da coluna esquerda (topo do
+   construtor): acima do botão ele nascia embaixo da barra do
+   topo (main com overflow escondido + barra por cima). Nesse
+   botão ele aparece EMBAIXO, inteiro, sem cobrir a barra nem
+   o botão; o do rodapé do painel continua acima, como era. */
+.construtor-cabecalho .tooltip-deck-salvo {
+  bottom:auto; top:calc(100% + 9px); left:auto; right:0;
+  transform:none; z-index:40; }
+.construtor-cabecalho .tooltip-deck-salvo::after {
+  top:auto; bottom:100%; left:auto; right:28px;
+  transform:none; border-top-color:transparent;
+  border-bottom-color:var(--azul-escuro); }
+@keyframes tooltip-salvo-abaixo {
+  0% { opacity:0; transform:translateY(-4px); }
+  12% { opacity:1; transform:translateY(0); }
+  82% { opacity:1; }
+  100% { opacity:0; } }
+.construtor-cabecalho .tooltip-deck-salvo {
+  animation:tooltip-salvo-abaixo 2.6s ease forwards; }
+
+/* Feedback enxuto de ação sem retorno visível (copiar deck
+   competitivo/rival/histórico, importar, duplicar, exportar,
+   salvar configurações): toast fixo ABAIXO da barra do topo,
+   inteiro, sem cobrir a barra; some sozinho. */
+.feedback-toast { position:fixed; left:50%;
+  top:calc(72px + env(safe-area-inset-top));
+  transform:translateX(-50%); z-index:130;
+  max-width:min(92dvw,560px); text-align:center;
+  background:var(--azul-escuro); color:#fff; font-weight:700;
+  font-size:15px; line-height:1.3; padding:10px 18px;
+  border-radius:12px; box-shadow:0 10px 30px rgba(11,42,107,.4);
+  pointer-events:none; animation:feedback-toast 2.8s ease forwards; }
+@keyframes feedback-toast {
+  0% { opacity:0; transform:translateX(-50%) translateY(-6px); }
+  10% { opacity:1; transform:translateX(-50%) translateY(0); }
+  85% { opacity:1; }
+  100% { opacity:0; } }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .feedback-toast { top:calc(60px + env(safe-area-inset-top));
+    font-size:14.5px; padding:9px 14px; }
+}
+
+/* ================= v0.16.3 — faixa da escolha no topo ======
+   Print dele (celular deitado): a faixa minimizada "Escolha
+   pendente / Voltar à escolha" ficava embaixo, tampando a mão
+   e a mesa na hora de decidir. Agora ela ancora no TOPO da
+   batalha, como os banners do topo: no desktop o campo ganha
+   com-banner (desce/encolhe) p/ o Banco do oponente não ficar
+   embaixo dela; largura limitada p/ não cobrir Prêmios (esq.)
+   nem deck/descarte (dir.). É a única faixa minimizada do jogo
+   (auditoria: os outros pop-ups do topo já nascem em cima e os
+   centrais mantêm os botões dentro, como aprovado). */
+.faixa-escolha-minimizada { top:34px; bottom:auto;
+  max-width:min(620px,calc(100dvw - 380px));
+  white-space:nowrap; }
+.faixa-escolha-minimizada strong,
+.faixa-escolha-minimizada span { white-space:nowrap; }
+.faixa-escolha-minimizada .botao { min-height:44px; flex:0 0 auto; }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  /* Celular deitado: faixa compacta no topo, entre Prêmios e
+     deck/descarte, sem tampar a mão do jogador nem a mesa. */
+  .faixa-escolha-minimizada { top:calc(6px + env(safe-area-inset-top));
+    max-width:calc(100dvw - 250px); gap:9px;
+    padding:6px 8px 6px 15px; font-size:14px; }
+  .faixa-escolha-minimizada .botao { min-height:44px;
+    padding:8px 14px; font-size:14.5px; }
+}
+
+/* v0.16.3: Prêmios/deck acabados — carta virada invisível
+   (opacidade 0) mantendo o lugar exato da pilha, dos dois lados,
+   desktop e celular. Contador 0 e rótulo continuam visíveis. */
+.pilha-acabada .pilha-img { opacity:0; }
+
+/* v0.16.3: Auto-deck — selo Auto enxuto na lista/leitura e modal
+   de escolha dos elementos (botões com símbolo, vários ao mesmo
+   tempo; selecionado em azul). Alvo de dedo no celular. */
+.selo.auto { background:#e3ecfd; color:var(--azul-escuro);
+  border-color:var(--azul); }
+.modal-caixa.caixa-auto-deck { max-width:560px; }
+.modal-caixa .auto-deck-formato { display:flex; margin-top:14px; }
+.auto-deck-formato .botao { flex:1; min-height:48px; font-size:16px; }
+.auto-deck-tipos { display:flex; flex-wrap:wrap; gap:10px;
+  margin:14px 0 18px; }
+.auto-deck-tipo { display:inline-flex; align-items:center; gap:8px;
+  min-height:48px; padding:10px 16px; font-size:16px; }
+.auto-deck-tipo.selecionado { background:var(--azul);
+  border-color:var(--azul); color:#fff; }
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .auto-deck-tipo { min-height:48px; flex:1 1 30%; }
+  .caixa-auto-deck .nome-capa-acoes .botao { min-height:48px; }
+}
+
+/* v0.16.3 — fim de partida em pop-up central (simulação
+   aprovada dele, mockups/fim-partida-popup-registro.png): só
+   Vitória/Derrota/Desistência, Revanche/Sair dentro do pop-up,
+   sem parágrafo. O overlay fica DENTRO do .campo, então o
+   escurecimento cobre só o campo: o Registro (coluna da direita
+   no desktop, retrátil aberto no celular) fica fora dele,
+   aberto, clicável e rolável ao mesmo tempo. Encerrar/Desistir
+   somem no fim. */
+.fim-overlay { position:absolute; inset:0; z-index:30;
+  background:rgba(11,42,107,.45); display:flex;
+  align-items:center; justify-content:center; padding:20px; }
+.fim-popup { position:relative; overflow:hidden;
+  width:min(420px,100%); background:#fff; color:var(--texto);
+  border-radius:18px; padding:30px 24px 24px; text-align:center;
+  box-shadow:0 18px 50px rgba(11,42,107,.45); }
+.fim-popup::before { content:''; position:absolute; top:0;
+  left:0; right:0; height:10px; background:var(--dourado); }
+.fim-popup h2 { margin:4px 0 22px; font-size:40px; line-height:1.1;
+  color:var(--azul-escuro); }
+.fim-popup.fim-vitoria::before { background:#2fa84f; }
+.fim-popup.fim-vitoria h2 { color:#1e7d32; }
+.fim-popup.fim-derrota::before { background:#e3352b; }
+.fim-popup.fim-derrota h2 { color:#c62820; }
+.fim-popup.fim-desistencia::before { background:#94a3b8; }
+.fim-popup.fim-desistencia h2 { color:#64748b; }
+.fim-popup-acoes { display:flex; gap:12px; }
+.fim-popup-acoes .botao { flex:1; min-height:50px;
+  font-size:17px; font-weight:800; border-radius:12px;
+  padding:12px 16px; }
+.fim-popup-acoes .fim-revanche { background:var(--azul);
+  border-color:var(--azul); color:#fff; }
+.fim-popup-acoes .fim-sair { background:#fff;
+  border:2px solid var(--borda); color:var(--azul-escuro); }
+/* Cabeçalho do Registro: Fechar só no celular (retrátil). */
+.log-cabecalho { display:flex; align-items:center;
+  justify-content:space-between; gap:10px; flex:0 0 auto; }
+.fechar-registro-log { display:none; }
+/* Desktop no fim: Registro ocupa a coluna inteira (sem a faixa
+   de ações embaixo) e Encerrar/Desistir não existem. */
+@media (min-width:901px) and (min-height:521px),
+  (min-width:901px) and (pointer:fine) {
+  .batalha-tela.fim-partida {
+    grid-template-areas:"campo log" "campo log"; }
+  .batalha-tela.fim-partida .batalha-acoes { display:none; }
+}
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .fim-overlay { padding:12px; }
+  /* Registro retrátil aberto por cima da direita: o pop-up
+     centraliza no espaço que sobra à esquerda dele, sem ficar
+     atrás do Registro. */
+  .batalha-tela.registro-aberto .fim-overlay {
+    padding-right:calc(min(340px,82dvw) + 12px
+      + env(safe-area-inset-right)); }
+  .fim-popup { padding:24px 18px 18px; }
+  .fim-popup h2 { font-size:34px; margin-bottom:18px; }
+  .fim-popup-acoes .botao { min-height:50px; font-size:16px; }
+  .fechar-registro-log { display:inline-flex; align-items:center;
+    min-height:44px; padding:8px 18px; font-weight:700;
+    border-radius:12px; }
+  /* No fim, sem Encerrar/Desistir flutuando: com o Registro
+     aberto nem o botão redondo aparece (o Fechar fica no topo
+     do Registro); fechado, sobra só o botão de reabrir. */
+  .batalha-tela.fim-partida.registro-aberto .batalha-acoes {
+    display:none; }
+  .batalha-tela.fim-partida .batalha-acoes {
+    grid-template-columns:44px; }
+}
+
+/* v0.16.3 — Configurações por plataforma: bloco de janela só no
+   executável, box PWA só na web instalável. Mesmo desenho do
+   bloco "Jogar como aplicativo" de sempre. */
+.config-janela { margin-top:26px; border-top:1px solid var(--borda);
+  padding-top:8px; }
+.config-janela h3 { margin:14px 0 12px; }
+.config-janela select { max-width:280px; }
+.config-janela .config-opcao { display:flex; align-items:center;
+  gap:10px; margin-top:14px; min-height:44px; cursor:pointer; }
+.config-janela .config-opcao input[type="checkbox"] {
+  width:22px; height:22px; flex:0 0 auto; }
+.config-aplicativo .aviso { margin:0; }
