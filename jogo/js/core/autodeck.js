@@ -1,4 +1,4 @@
-// Auto-deck (v0.16.3, pedido do Guilherme): ele escolhe os
+// Auto-deck (v0.16.3, pedido do Guinsilva): ele escolhe os
 // elementos (tipos) e o jogo monta o melhor deck possível só com
 // as cartas que ele tem na Carreira + Energias Básicas grátis,
 // com o mesmo sistema do Rival (montarDeckRival: linhas evolutivas

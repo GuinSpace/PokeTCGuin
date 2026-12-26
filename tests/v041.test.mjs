@@ -1,4 +1,4 @@
-// v0.4.1: correções do teste real do Guilherme, após auditoria contra
+// v0.4.1: correções do teste real do Guinsilva, após auditoria contra
 // as referências aprovadas: fechar o pop-up do construtor, barra de
 // vida idêntica à referência sem sobreposição, Apoiador apagado após
 // uso, animação de dano nos dois sentidos e promoção só depois do

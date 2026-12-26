@@ -554,7 +554,7 @@ button.pilha-descarte:hover .pilha-carta { outline:3px solid var(--destaque); ou
 .barra-vida { position:absolute; left:0; right:0; top:-37px; z-index:6;
   pointer-events:none; font-weight:800; font-size:9.5px; letter-spacing:-.3px; color:#fff;
   text-shadow:0 1px 4px rgba(0,0,0,.85); }
-/* Ativos: HP/barra no lado direito da carta (pedido do Guilherme),
+/* Ativos: HP/barra no lado direito da carta (pedido do Guinsilva),
    sem sobrepor o Ativo da frente; o Banco mantém a barra acima. */
 .poke-ativo .barra-vida { font-size:13px; left:calc(100% + 14px);
   right:auto; top:50%; transform:translateY(-50%);
@@ -1060,7 +1060,7 @@ body.em-catalogo main { max-width:none; padding:4px 16px 14px; }
   border-radius:11px; opacity:.45; }
 .carta-img-wrap, .editor-tile-img-wrap { position:relative; display:block; }
 /* Coluna de ícones sobre a carta (v0.13.2; lado direito desde a
-   v0.14.2, pedido do Guilherme com print): coração de desejada em
+   v0.14.2, pedido do Guinsilva com print): coração de desejada em
    cima, cadeado de protegida logo abaixo, encostados no lado
    DIREITO da carta — assim não cobrem a miniatura "evolui de" do
    canto superior esquerdo. Vale p/ toda tela que usa
@@ -2354,7 +2354,7 @@ body.em-batalha main { max-width:none; padding:0; }
 }
 
 /* ================= v0.16.0 — construtor e lista de decks
-   (prints do Guilherme) =================
+   (prints do Guinsilva) =================
    Barra de progresso ao lado do contador, na mesma linha (não
    embaixo); faltantes embaixo no painel, acima do Salvar;
    Meus decks com Importar/Duplicar fora dos cards, deck ativo

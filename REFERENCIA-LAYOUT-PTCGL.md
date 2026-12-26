@@ -1,6 +1,6 @@
 # Referência de layout — Pokémon TCG Live (computador)
 
-Pesquisa feita em 2026-12-18 a pedido do Guilherme, a partir de screenshots reais da versão de computador e de guias da interface. Serve de referência para montar a tela de batalha do nosso jogo; não é para copiar arte, só a organização das zonas.
+Pesquisa feita em 2026-12-18 a pedido do Guinsilva, a partir de screenshots reais da versão de computador e de guias da interface. Serve de referência para montar a tela de batalha do nosso jogo; não é para copiar arte, só a organização das zonas.
 
 ## Como a tela do TCG Live é organizada
 
@@ -18,7 +18,7 @@ Pesquisa feita em 2026-12-18 a pedido do Guilherme, a partir de screenshots reai
 
 ## Adaptação proposta para o nosso jogo
 
-Manter o que o Guilherme já pediu e que o TCG Live não tem (log estilo chat ao lado), combinando:
+Manter o que o Guinsilva já pediu e que o TCG Live não tem (log estilo chat ao lado), combinando:
 
 1. Arena central com os dois Ativos grandes, um de frente para o outro; Estádio à esquerda quando existir.
 2. Banco do oponente em faixa no topo; banco do jogador em faixa abaixo da arena; 5 lugares sempre visíveis.

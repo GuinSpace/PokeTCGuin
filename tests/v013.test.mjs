@@ -472,7 +472,7 @@ test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
 });
 
 // ---------- Bug Onix me01-070: moeda → condição especial ----------
-// Guilherme: Ligação, moeda cara, oponente não ficou paralisado.
+// Guinsilva: Ligação, moeda cara, oponente não ficou paralisado.
 // Auditoria: 63 ataques moeda→condição (51 moedaCondicao + variantes)
 // conferidos contra o texto; motor aplica cara/não aplica coroa em
 // todos. Causa do silêncio: imunidade/prevenção bloqueava sem log —

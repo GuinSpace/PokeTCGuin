@@ -103,7 +103,7 @@ test('fila: descarte p/ deck e Prêmio p/ mão geram eventos', () => {
 });
 
 test('parâmetros aprovados e fila na interface', () => {
-  // Tempos pela metade desde a v0.8.2 (pedido do Guilherme).
+  // Tempos pela metade desde a v0.8.2 (pedido do Guinsilva).
   for (const trecho of ['comprar: 450', 'comprarIA: 400', 'embaralhar: 550',
     'descarte: 375', 'voltarDeck: 425', 'premio: 500',
     'RESPIRO_ANIM_CARTA = 125', 'prefers-reduced-motion',

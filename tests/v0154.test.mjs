@@ -1,6 +1,6 @@
 // v0.15.4 tinha compactado a barra do topo por faixa de largura
 // (fonte/ícones encolhendo, sem rolagem horizontal) a partir do
-// print da barra em 3 linhas. Guilherme esclareceu em 2026-12-24
+// print da barra em 3 linhas. Guinsilva esclareceu em 2026-12-24
 // que nunca pediu compactar nem tirar a rolagem: ele elogiou a
 // barra da v0.15.0 (tudo numa linha, deslizando na horizontal) e
 // o único pedido era a rodinha do mouse sobre o menu rolar de

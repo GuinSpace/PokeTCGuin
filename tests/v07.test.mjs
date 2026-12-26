@@ -1,4 +1,4 @@
-// v0.7 — pedidos do Guilherme (2026-12-22):
+// v0.7 — pedidos do Guinsilva (2026-12-22):
 // 1) pacote da Coleção Clássica de 30 Anos (30th-c) fora da loja e dos
 //    ganháveis, sem quebrar saves com cartas dela;
 // 2) foto real do pacote na língua do jogo quando existe (só 30th

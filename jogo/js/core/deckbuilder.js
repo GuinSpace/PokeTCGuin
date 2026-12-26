@@ -123,7 +123,7 @@ export function aplicarMudancaCategoriaFiltro(filtros, categoria) {
   return filtros;
 }
 
-// Espelho da regra acima (v0.14.2, pedido do Guilherme): escolher
+// Espelho da regra acima (v0.14.2, pedido do Guinsilva): escolher
 // um tipo de Pokémon (qualquer um diferente de "Todos") muda a
 // categoria p/ "Pokémon" automaticamente — tipo só existe em carta
 // de Pokémon, então manter Treinador/Energia/Todas esvaziava ou

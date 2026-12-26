@@ -37,7 +37,7 @@ function batalha(seed = 42) {
   const state = createBattle({
     deckA: expandDeck(decks.grama.cartas),
     deckB: expandDeck(decks.fogo.cartas),
-    cards, effects: efeitos, seed, nomes: ['Guilherme', 'IA'],
+    cards, effects: efeitos, seed, nomes: ['Guinsilva', 'IA'],
     iaB: true,
   });
   const idx = state.jogadores[0].mao

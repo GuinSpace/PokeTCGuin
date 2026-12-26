@@ -4004,7 +4004,7 @@ for (const lingua of Object.keys(STRINGS)) {
 // da lista editável jogo/nomes-ia.txt (sem entregar o tipo).
 // Nenhum texto novo de interface — só a versão, nas 6 línguas.
 
-// v0.16.0 (prints do Guilherme): botão só "Testar Deck" (sem
+// v0.16.0 (prints do Guinsilva): botão só "Testar Deck" (sem
 // "(Teste sem recompensa)" nem texto longo quando incompleto) e
 // qualquer status que impede usar o deck vira só "Deck inválido"
 // (deckNaoJogavel mantido como chave, já com o texto curto).

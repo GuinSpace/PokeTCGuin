@@ -19,9 +19,9 @@ const cards = read('../jogo/data/cartas.en.json');
 const effects = read('../jogo/data/efeitos.json');
 const css = readFileSync(new URL('../jogo/css/app.css', import.meta.url), 'utf8');
 
-function novaCarreira(nome = 'Guilherme', tipo = 'grama') {
+function novaCarreira(nome = 'Guinsilva', tipo = 'grama') {
   return createCareerFile({
-    nome, jogador: 'Guilherme', nomeRival: 'Azul', tipo,
+    nome, jogador: 'Guinsilva', nomeRival: 'Azul', tipo,
     starterDecks: decks, colecaoPacotes: 'me06',
   });
 }
@@ -34,14 +34,14 @@ test('símbolos de Energia com fonte preta', () => {
 });
 
 test('saves múltiplos: nomes de arquivo únicos e seguros', () => {
-  assert.equal(slugify('Guilherme Água!'), 'guilherme-agua');
-  assert.equal(uniqueCareerFilename('Guilherme', []), 'guilherme.json');
-  assert.equal(uniqueCareerFilename('Guilherme', ['guilherme.json']), 'guilherme-2.json');
-  assert.equal(uniqueCareerFilename('Guilherme', ['guilherme.json', 'guilherme-2.json']),
-    'guilherme-3.json');
-  assert.ok(isSafeCareerFilename('guilherme-2.json'));
+  assert.equal(slugify('Guinsilva Água!'), 'guinsilva-agua');
+  assert.equal(uniqueCareerFilename('Guinsilva', []), 'guinsilva.json');
+  assert.equal(uniqueCareerFilename('Guinsilva', ['guinsilva.json']), 'guinsilva-2.json');
+  assert.equal(uniqueCareerFilename('Guinsilva', ['guinsilva.json', 'guinsilva-2.json']),
+    'guinsilva-3.json');
+  assert.ok(isSafeCareerFilename('guinsilva-2.json'));
   assert.ok(!isSafeCareerFilename('../save.json'));
-  assert.ok(!isSafeCareerFilename('Guilherme.json'));
+  assert.ok(!isSafeCareerFilename('Guinsilva.json'));
   // Duas carreiras coexistem sem se tocar.
   const a = novaCarreira('A', 'grama');
   const b = novaCarreira('B', 'fogo');
@@ -56,7 +56,7 @@ test('saves múltiplos: nomes de arquivo únicos e seguros', () => {
 test('migração do save único antigo sem perder nada', () => {
   const legado = {
     versao: 2, criadoEm: '2026-12-18T00:00:00Z',
-    configuracoes: { lingua: 'pt-BR', nomeJogador: 'Guilherme', nomeRival: 'Azul' },
+    configuracoes: { lingua: 'pt-BR', nomeJogador: 'Guinsilva', nomeRival: 'Azul' },
     carreira: {
       criadaEm: '2026-12-18T00:00:00Z', tipoInicial: 'agua', moedas: 777,
       pacotes: [{ colecao: 'me06', quantidade: 5 }], medalhas: [],
@@ -66,14 +66,14 @@ test('migração do save único antigo sem perder nada', () => {
     cartasPersonalizadas: [], efeitosPersonalizados: {},
   };
   const { profile, careerFile, arquivo } = migrateLegacySave(legado, []);
-  assert.equal(arquivo, 'guilherme-agua.json');
+  assert.equal(arquivo, 'guinsilva-agua.json');
   assert.equal('nomeJogador' in profile.configuracoes, false,
     'nome legado vira nome da carreira, sem resíduo no perfil');
   assert.equal(profile.ultimaCarreira, arquivo);
   assert.deepEqual(validateProfile(profile), []);
   assert.equal(careerFile.carreira.moedas, 777);
   assert.equal(careerFile.colecao['me06-025'].normal, 4);
-  assert.equal(careerFile.nome, 'Guilherme');
+  assert.equal(careerFile.nome, 'Guinsilva');
   assert.equal('jogador' in careerFile, false);
   assert.deepEqual(validateCareerFile(careerFile), []);
   // Sem carreira antiga: só perfil.

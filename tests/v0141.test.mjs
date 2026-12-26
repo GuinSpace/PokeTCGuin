@@ -1,6 +1,6 @@
 // v0.14.3 — loja sem título geral ("Cartas avulsas" no topo,
 // "Pacotes" acima dos pacotes, sem linha de moedas) e performance
-// do rival no desenho do Guilherme: ação só marca a reavaliação
+// do rival no desenho do Guinsilva: ação só marca a reavaliação
 // como pendente no save e responde na hora; ela só acontece ao
 // entrar na aba do Rival (com indicador de carregamento) e ao
 // apertar Começar batalha contra ele. Otimizações internas (cache
@@ -159,7 +159,7 @@ test('pendência: ação marca sem reavaliar; reavaliar limpa', () => {
   assert.equal(r.rival.reavaliacaoPendente, false);
   rival = r.rival;
   const deckAntes = rival.deck;
-  // Guilherme troca p/ Água forte: a ação só marca pendente, o deck
+  // Guinsilva troca p/ Água forte: a ação só marca pendente, o deck
   // em uso continua o gravado (Favorito) até aba/batalha.
   rival = marcarReavaliacaoPendenteRival(rival, 'deck-ativo');
   assert.equal(rival.reavaliacaoPendente, true);

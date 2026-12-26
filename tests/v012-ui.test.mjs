@@ -2,7 +2,7 @@
 // arquétipos agrupados, lista aberta com faltantes marcadas,
 // Enfrentar/Copiar, Atualizar listas, importar/exportar decklist
 // em texto e versão. O visual de verdade só fecha no Windows do
-// Guilherme; aqui vai o testável sem navegador, executando as
+// Guinsilva; aqui vai o testável sem navegador, executando as
 // funções reais do main.js quando dá (padrão v0112-ui).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

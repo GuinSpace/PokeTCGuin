@@ -1,4 +1,4 @@
-// v0.15.5 — barra do topo restaurada à v0.15.0 (Guilherme nunca
+// v0.15.5 — barra do topo restaurada à v0.15.0 (Guinsilva nunca
 // pediu compactar nem tirar a rolagem horizontal; elogiou a
 // barra de uma linha deslizando) + os dois jeitos de deslizar
 // juntos: segurar e deslizar continua (toque no celular pela

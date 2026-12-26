@@ -22,7 +22,7 @@ function batalha(seed = 42) {
   const state = createBattle({
     deckA: expandDeck(decks.grama.cartas),
     deckB: expandDeck(decks.fogo.cartas),
-    cards, effects, seed, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   const idx = state.jogadores[0].mao.findIndex((id) => isBasicPokemon(state, id));
   setupChooseActive(state, 0, idx);
@@ -169,7 +169,7 @@ test('promoção após nocaute também é escolha com opções (sem travar)', ()
 
 test('desistir dá recompensa zero; derrota jogada paga 250', () => {
   const file = createCareerFile({
-    nome: 'Teste', jogador: 'Guilherme', nomeRival: 'Azul', tipo: 'grama',
+    nome: 'Teste', jogador: 'Guinsilva', nomeRival: 'Azul', tipo: 'grama',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   const moedasAntes = file.carreira.moedas;
@@ -199,7 +199,7 @@ test('desistir dá recompensa zero; derrota jogada paga 250', () => {
 
 test('nome do jogador é o nome da carreira, campo único (v0.11.5)', () => {
   const profile = defaultProfile();
-  profile.configuracoes.nomeJogador = 'Guilherme';
+  profile.configuracoes.nomeJogador = 'Guinsilva';
   const file = createCareerFile({
     nome: 'Guinsilva', jogador: 'Jogador', nomeRival: 'Rival', tipo: 'grama',
     starterDecks: decks, colecaoPacotes: 'me06',

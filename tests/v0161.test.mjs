@@ -1,5 +1,5 @@
 // v0.16.1 — scroll, nomes no canto e modal no topo (relato do
-// Guilherme em 2026-12-25):
+// Guinsilva em 2026-12-25):
 // 1) clicar em qualquer botão da tela Batalhar (modo/dificuldade)
 //    ou favoritar/desejar dentro da lista de um deck competitivo
 //    subia o scroll p/ o topo. Causa: cada tela trocava o HTML

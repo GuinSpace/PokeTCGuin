@@ -20,7 +20,7 @@ function batalha(seed = 42) {
   const state = createBattle({
     deckA: expandDeck(decks.grama.cartas),
     deckB: expandDeck(decks.fogo.cartas),
-    cards, effects, seed, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   const idx = state.jogadores[0].mao.findIndex((id) => isBasicPokemon(state, id));
   setupChooseActive(state, 0, idx);

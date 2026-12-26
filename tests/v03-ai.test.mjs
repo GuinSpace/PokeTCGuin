@@ -79,7 +79,7 @@ test('todos os efeitos dos decks iniciais são suportados pelo motor', () => {
 function cenario({ ativo, banco = [], mao = [], oppAtivo, deckIa } = {}) {
   const state = createBattle({
     deckA: expandDeck(decks.agua.cartas), deckB: expandDeck(decks.grama.cartas),
-    cards, effects, seed: 42, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed: 42, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   const idx = state.jogadores[0].mao.findIndex((id) => isBasicPokemon(state, id));
   setupChooseActive(state, 0, idx);

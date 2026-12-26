@@ -22,7 +22,7 @@ function batalhaComArao() {
   const state = createBattle({
     deckA: expandDeck(decks.grama.cartas),
     deckB: expandDeck(decks.fogo.cartas),
-    cards, effects, seed: 42, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed: 42, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   const idx = state.jogadores[0].mao.findIndex((id) => isBasicPokemon(state, id));
   setupChooseActive(state, 0, idx);
@@ -46,7 +46,7 @@ test('busca do Arão: precisaEscolha carrega o máximo do efeito (3)', () => {
   assert.equal(r.precisaEscolha.tipo, 'buscarNoDeck');
   assert.equal(r.precisaEscolha.max, 3);
   assert.ok(r.precisaEscolha.opcoes.length > 3,
-    'há mais candidatos que o máximo, como no print do Guilherme');
+    'há mais candidatos que o máximo, como no print do Guinsilva');
 });
 
 test('motor nunca pega mais que o máximo, mesmo se a UI mandar mais', () => {

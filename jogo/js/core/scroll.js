@@ -1,5 +1,5 @@
 // Preservação de scroll nos redesenhos da mesma tela (v0.16.1,
-// relato do Guilherme em 2026-12-25).
+// relato do Guinsilva em 2026-12-25).
 //
 // Causa do defeito: cada tela é desenhada trocando o HTML inteiro
 // do #app (app.innerHTML), então o contêiner que rola — o .painel

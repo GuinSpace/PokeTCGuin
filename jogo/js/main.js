@@ -298,7 +298,7 @@ async function garantirDeckAtivoValido() {
 }
 
 // Rival com três decks (v0.14.0): Favorito/Modular/Competitivo
-// contra o deck ativo. Desenho de performance do Guilherme
+// contra o deck ativo. Desenho de performance do Guinsilva
 // (v0.14.1): ação dele que exige reavaliação (comprar/abrir pacote,
 // comprar avulsa, trocar deck ativo, editar o deck ativo, trocar
 // carta com o rival, baixar listas novas) só MARCA a pendência no
@@ -5890,7 +5890,7 @@ function animarMudancasBatalha(rectsAntes) {
 
 // ---------- Animações de cartas em fila (v0.8, referência aprovada) ----------
 // Trajetos/easing/flip dos GIFs aprovados (animacoes-cartas-
-// parametros.md); v0.8.2: tempos pela metade a pedido do Guilherme —
+// parametros.md); v0.8.2: tempos pela metade a pedido do Guinsilva —
 // comprar virando 0,45s; comprar da IA sem revelar 0,40s; embaralhar
 // 0,55s; ir ao descarte 0,375s; voltar ao baralho 0,425s; Prêmio p/
 // mão 0,50s; respiro de 0,125s entre grupos. Cartas movidas no mesmo

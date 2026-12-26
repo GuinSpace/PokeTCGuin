@@ -1,5 +1,5 @@
 // Save versionado (v5, v0.10): saves múltiplos de Carreira.
-// v0.10: Guilherme recomeçou do zero; o formato pode mudar sem
+// v0.10: Guinsilva recomeçou do zero; o formato pode mudar sem
 // compatibilidade com versões anteriores (rival completo no save).
 // v0.3: coleção com variantes foil/reverse, vários decks compartilhando
 // cópias, deck selecionado para batalha e pacotes com origem.
@@ -220,7 +220,7 @@ export function migrateCareerFile(raw) {
   if (!raw || typeof raw !== 'object' || !raw.carreira) return null;
   const file = { ...raw, tipo: 'carreira', versao: SCHEMA_VERSION };
   // Nome do jogador = nome da carreira, campo ÚNICO (v0.11.5).
-  // Save no formato do Guilherme (nome 'Guinsilva', jogador
+  // Save no formato do Guinsilva (nome 'Guinsilva', jogador
   // 'Jogador' padrão) perde o campo jogador na migração — o
   // resíduo some dos DADOS, não só da tela. Carreira chamada
   // 'Jogador' por escolha dele mantém o nome dela.

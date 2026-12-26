@@ -31,7 +31,7 @@
 // aplicados por slot (ver REVERSE_UPGRADE_RATES e RARE_SLOT_RATES abaixo).
 // A The Pokémon Company não publica probabilidades oficiais.
 //
-// Auditoria v0.4.3 (Guilherme achou o rate de especiais alto):
+// Auditoria v0.4.3 (Guinsilva achou o rate de especiais alto):
 // simulação de 100.000 pacotes por coleção (me05 e me06, RNG com
 // semente) mediu, por pacote: Rara Dupla 20,69% (real 20,91%),
 // Ultra Rara 8,38% (8,23%), Ilustração Rara 10,95% (10,89%),
@@ -49,13 +49,13 @@
 
 export const PACK_PRICE = 1000;
 // Coleções especiais: pacote custa 2.000 moedas (pedido do
-// Guilherme na v0.6; v0.12 soma as especiais da era Scarlet &
+// Guinsilva na v0.6; v0.12 soma as especiais da era Scarlet &
 // Violet SFA/PRE/BLK/WHT); as regulares continuam 1.000.
 export const SPECIAL_SETS = [
   'me02.5', '30th', 'sv06.5', 'sv08.5', 'sv10.5b', 'sv10.5w',
 ];
 // v0.7: a Coleção Clássica de 30 Anos saiu da loja e dos pacotes
-// ganháveis/compráveis (pedido do Guilherme). As cartas dela continuam
+// ganháveis/compráveis (pedido do Guinsilva). As cartas dela continuam
 // no catálogo/coleção para não quebrar saves e decks existentes, e um
 // pacote dela já guardado no save continua podendo ser aberto.
 export const REMOVED_PACK_SETS = ['30th-c'];
@@ -214,7 +214,7 @@ function normalizeText(s) {
 // Raridade "ausente" da Coleção Clássica de 30 Anos (30th-c): a
 // TCGdex traz rarity "None" (e equivalentes nas outras línguas)
 // p/ as 30 cartas. Exibir isso cru vazava "None" na tela (print do
-// Guilherme, v0.11.7); o jogo mostra "Clássica" (strings.js) e, p/
+// Guinsilva, v0.11.7); o jogo mostra "Clássica" (strings.js) e, p/
 // venda/troca/pool, trata como 'rare' — são reimpressões holo
 // icônicas, não comuns de 10 moedas.
 const RARIDADES_AUSENTES = new Set([

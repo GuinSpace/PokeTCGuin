@@ -1,5 +1,5 @@
 // v0.14.3 — Adormecido no checkup + auditoria de TODOS os status.
-// Bug do Guilherme: a moeda do Adormecido era jogada com flipCoin
+// Bug do Guinsilva: a moeda do Adormecido era jogada com flipCoin
 // direto, sem logMoedaCara/Coroa no registro — a moeda nunca girava
 // na tela (a animação nasce do registro) e na coroa nada era
 // registrado. A passiva do Snorlax 30th-119 ainda jogava uma

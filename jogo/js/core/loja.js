@@ -1,4 +1,4 @@
-// Loja de cartas avulsas + desejadas (v0.13, ideias do Guilherme
+// Loja de cartas avulsas + desejadas (v0.13, ideias do Guinsilva
 // com as sugestões aprovadas). Núcleo puro e testável: a tela fica
 // no main.js e NENHUMA destas regras é escrita na tela do jogador
 // (lá só aparecem as cartas e os preços).

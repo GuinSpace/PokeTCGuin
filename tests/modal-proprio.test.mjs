@@ -1,4 +1,4 @@
-// Auditoria alert/confirm/prompt nativos (pedido do Guilherme ao
+// Auditoria alert/confirm/prompt nativos (pedido do Guinsilva ao
 // excluir deck): nenhum diálogo do navegador no jogo inteiro —
 // confirmação e aviso são o modal próprio. O único .prompt() que
 // fica é convite.prompt(), a API de instalação do PWA.

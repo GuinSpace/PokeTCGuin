@@ -87,7 +87,7 @@ static bool writeFileAtomic(const std::wstring& path, const std::string& data) {
 }
 
 // Backups discretos por arquivo: save/backups/<nome>/backup-1.json,
-// UM arquivo por tipo (pedido do Guilherme). Serve só para
+// UM arquivo por tipo (pedido do Guinsilva). Serve só para
 // recuperar se uma gravação for interrompida/corrompida. A limpeza
 // apaga só backup-N.json com N >= 2 (resíduo das versões que
 // guardavam 3); o save principal e o backup-1 nunca são apagados.

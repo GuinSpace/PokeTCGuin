@@ -33,7 +33,7 @@ const carreira = () => createCareerFile({
 test('Incarnate: avaliar Thundurus/Landorus fora de jogo não quebra a IA', () => {
   const state = createBattle({
     deckA: expandDeck(decks.agua.cartas), deckB: expandDeck(decks.grama.cartas),
-    cards, effects, seed: 42, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed: 42, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   // Pseudo-instância como a IA cria ao avaliar carta da mão (sem dono).
   for (const id of ['me06-035', 'me06-054', 'me06-085', 'me06-048']) {
@@ -57,7 +57,7 @@ test('Incarnate: avaliar Thundurus/Landorus fora de jogo não quebra a IA', () =
 test('IA que falha numa decisão passa a vez em vez de congelar', () => {
   const state = createBattle({
     deckA: expandDeck(decks.agua.cartas), deckB: expandDeck(decks.grama.cartas),
-    cards, effects, seed: 42, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed: 42, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   const idx = state.jogadores[0].mao.findIndex((id) => isBasicPokemon(state, id));
   setupChooseActive(state, 0, idx);
@@ -73,7 +73,7 @@ test('IA que falha numa decisão passa a vez em vez de congelar', () => {
 test('Dewgong Wash Out não faz a IA repetir habilidade sem encerrar', () => {
   const state = createBattle({
     deckA: expandDeck(decks.agua.cartas), deckB: expandDeck(decks.agua.cartas),
-    cards, effects, seed: 7, nomes: ['Guilherme', 'IA'], iaB: true,
+    cards, effects, seed: 7, nomes: ['Guinsilva', 'IA'], iaB: true,
   });
   const idx = state.jogadores[0].mao.findIndex((id) => isBasicPokemon(state, id));
   setupChooseActive(state, 0, idx);

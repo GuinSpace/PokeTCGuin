@@ -1,6 +1,6 @@
 // IA especialista das batalhas aleatórias (núcleo puro, v0.11).
 //
-// Desenho aprovado pelo Guilherme: decks básicos da IA de cada tipo
+// Desenho aprovado pelo Guinsilva: decks básicos da IA de cada tipo
 // (mais de um arquétipo por tipo quando possível) em cinco
 // dificuldades — Fácil, Médio, Difícil, Experiente e Lendário — com
 // recompensa gradualmente maior, seleção de dificuldade e do tipo do
@@ -234,7 +234,7 @@ const sortearUm = (itens, rng) => (itens.length
 // (evolui para outra do deck) conta metade. Treinador: Apoiador 11,
 // Item 9, Ferramenta/Estádio 7, ACE SPEC +7, + até 3 pelo texto.
 // Energia Especial 7, Básica 0. Não enxerga sinergia nem Fraqueza;
-// desde o ajuste de consistência (pedido do Guilherme ao ver um
+// desde o ajuste de consistência (pedido do Guinsilva ao ver um
 // auto-deck com duas linhas 1/1/1), a força bruta é descontada por
 // linha evolutiva frágil (peça única pode estar nos Prêmios e leva
 // dois turnos p/ montar), muitas linhas diferentes, singleton

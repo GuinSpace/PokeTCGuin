@@ -51,7 +51,7 @@ test('selo de quantidade continua no canto superior direito, sem sobreposição'
   // dele: selo termina ~13px dentro da carta (top:-9 + ~22 de
   // altura), ícones a partir de 20px.
   assert.ok(css.includes('.editor-tile .icones-carta { top:20px; }'));
-  // Geometria (cuidado do Guilherme: coração/cadeado NUNCA em
+  // Geometria (cuidado do Guinsilva: coração/cadeado NUNCA em
   // cima do contador 0/1, 0/2): selo top:-9px, fonte 13px com
   // line-height 1.2, padding vertical 1px e borda 2px => termina
   // a ~12,6px dentro da carta; a coluna começa a 20px, logo

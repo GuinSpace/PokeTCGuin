@@ -1,5 +1,5 @@
 // Nomes de personagem da IA aleatória/especialista/Nivelado
-// (v0.16.0, pedido do Guilherme em 2026-12-24).
+// (v0.16.0, pedido do Guinsilva em 2026-12-24).
 //
 // Antes o oponente dessas batalhas se chamava "IA Água", "IA Fogo"
 // etc. — o nome entregava o tipo sorteado e matava a surpresa (o

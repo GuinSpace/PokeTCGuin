@@ -264,7 +264,7 @@ export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, 
     _apresentacaoMoedas: [], // v0.16.1: checkpoints das moedas
     log: [],
   };
-  // Cara ou coroa: cara = jogador 0 (Guilherme) começa; coroa = computador.
+  // Cara ou coroa: cara = jogador 0 (Guinsilva) começa; coroa = computador.
   state.moedaInicial = flipCoin(state) ? 'cara' : 'coroa';
   state.primeiroJogador = state.moedaInicial === 'cara' ? 0 : 1;
   state.jogadorAtual = state.primeiroJogador;
@@ -2680,7 +2680,7 @@ export function selecaoValidaAlternativas(grupos, selecionados) {
   return grupos.some((g) => selecionados.length <= g.max &&
     selecionados.every((idx) => g.indices.includes(idx)));
 }
-// Grupos com limites INDEPENDENTES (v0.15.9, pedido do Guilherme na
+// Grupos com limites INDEPENDENTES (v0.15.9, pedido do Guinsilva na
 // Rede Grande de Arrasto): seleção única mostrando todos os grupos
 // ao mesmo tempo — até 3 Pokémon E até 3 Energias Básicas, um
 // limite não interfere no outro (só o grupo cheio bloqueia). É o
@@ -5101,7 +5101,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'embaralharDescarteEscolha': {
         // "Escolha 1 ou ambas" (Rede Grande de Arrasto me04-078,
-        // v0.15.9, pedido literal do Guilherme): SEM pop-up "quer
+        // v0.15.9, pedido literal do Guinsilva): SEM pop-up "quer
         // usar este efeito?" por opção — abre direto UMA seleção
         // com Pokémon {W} e Energias Básicas {W} do descarte ao
         // mesmo tempo, limites independentes (até 3 de cada, um
@@ -12266,7 +12266,7 @@ function finishTurn(state, i) {
       // registro (é o logMoedaCara/Coroa que faz a moeda girar na
       // tela). Cara acorda e a rotação some; coroa continua
       // dormindo. Antes a moeda era jogada com flipCoin direto,
-      // sem registro — o Guilherme nunca via a moeda girar e, na
+      // sem registro — o Guinsilva nunca via a moeda girar e, na
       // coroa, nada era registrado. A passiva do Snorlax 30th-119
       // (Good Sleep: se continuar dormindo no checkup, cura todo o
       // dano) usa ESTA moeda; antes ela jogava uma segunda moeda

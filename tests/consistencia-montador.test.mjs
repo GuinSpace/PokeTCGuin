@@ -1,4 +1,4 @@
-// Consistência do montador Rival/Auto-deck (pedido do Guilherme
+// Consistência do montador Rival/Auto-deck (pedido do Guinsilva
 // ao mandar a lista do auto-deck de Grama dele: 22 Pokémon com 12
 // singleton, duas linhas de Estágio 2 em 1/1/1, 13 Treinadores
 // singleton e 18 Energias). Linha frágil paga na montagem e na
@@ -21,7 +21,7 @@ const efeitos = JSON.parse(texto('../jogo/data/efeitos.json'));
 const listas = JSON.parse(
   texto('../jogo/data/decks-competitivos.json')).listas;
 
-// Lista exata que o Guilherme mandou (ids/quantidades).
+// Lista exata que o Guinsilva mandou (ids/quantidades).
 const ITENS_DELE = [
   ['sv06-025', 1], ['me02.5-177', 1], ['me03-062', 1],
   ['me06-001', 3], ['sv10-026', 3], ['me02-008', 2],
@@ -131,7 +131,7 @@ test('consistência: Rival Favorito/Modular respeitam teto de linhas', () => {
 });
 
 test('consistência: Doce Raro só com Estágio 2 no deck', () => {
-  // Coleção real do Guilherme (save enviado): auto-decks de um
+  // Coleção real do Guinsilva (save enviado): auto-decks de um
   // elemento só vinham com 2 Doce Raro e nenhum Estágio 2.
   for (const tipos of [['Grass'], ['Fire'], ['Water']]) {
     const m = montarAutoDeck({

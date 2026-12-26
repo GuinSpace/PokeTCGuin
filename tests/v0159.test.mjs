@@ -1,6 +1,6 @@
 // v0.15.9 — Rede Grande de Arrasto (me04-078) em seleção única com
 // limites independentes por grupo, sem "quer usar este efeito?"
-// antes da seleção (pedido literal do Guilherme), + auditoria das
+// antes da seleção (pedido literal do Guinsilva), + auditoria das
 // cartas parecidas: grupos independentes (Drayton, Dawn, Colress,
 // Hilda, Larry, Caixa Secreta), seleção única onde era uma carta
 // por modal com sim/não entre elas (Max Rod, Dialga, Stoutland,
@@ -43,7 +43,7 @@ function batalha({ humano = true } = {}) {
   const state = createBattle({
     deckA: expandDeck(decks.grama.cartas),
     deckB: expandDeck(decks.fogo.cartas),
-    cards, effects, markers, seed: 7, nomes: ['Guilherme', 'IA'],
+    cards, effects, markers, seed: 7, nomes: ['Guinsilva', 'IA'],
     iaA: !humano, iaB: true,
   });
   for (const i of [0, 1]) {

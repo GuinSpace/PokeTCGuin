@@ -14,7 +14,7 @@ const cards = JSON.parse(readFileSync(new URL('../jogo/data/cartas.en.json', imp
 
 test('carreira nova: coleção normalizada, 5 pacotes iniciais da coleção nova, deck selecionado', () => {
   const file = createCareerFile({
-    nome: 'Teste', jogador: 'Guilherme', nomeRival: 'Rival', tipo: 'grama',
+    nome: 'Teste', jogador: 'Guinsilva', nomeRival: 'Rival', tipo: 'grama',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   assert.equal(file.versao, SCHEMA_VERSION);
@@ -32,7 +32,7 @@ test('carreira nova: coleção normalizada, 5 pacotes iniciais da coleção nova
 
 test('migração de save v0.2.2: coleção antiga vira variantes sem perder cópias', () => {
   const antigo = createCareerFile({
-    nome: 'Antiga', jogador: 'Guilherme', nomeRival: 'Rival', tipo: 'fogo',
+    nome: 'Antiga', jogador: 'Guinsilva', nomeRival: 'Rival', tipo: 'fogo',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   antigo.versao = 3;
@@ -51,7 +51,7 @@ test('migração de save v0.2.2: coleção antiga vira variantes sem perder cóp
 
 test('pacote ganho em batalha: coleção aleatória do Padrão entre me05 e me06', () => {
   const file = createCareerFile({
-    nome: 'Teste', jogador: 'Guilherme', nomeRival: 'Rival', tipo: 'agua',
+    nome: 'Teste', jogador: 'Guinsilva', nomeRival: 'Rival', tipo: 'agua',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   const r1 = applyBattleReward(file, {

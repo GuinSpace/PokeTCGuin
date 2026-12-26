@@ -4,7 +4,7 @@
 // moeda sem revelar antes, nada no canto superior direito, zona de
 // Treinador em uso e divisa no meio dos Ativos. O que é visual de
 // verdade (arrastar com o mouse, geometria renderizada) só fecha no
-// Windows do Guilherme; aqui vai o testável sem navegador.
+// Windows do Guinsilva; aqui vai o testável sem navegador.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {

@@ -205,7 +205,7 @@ test('strings v0.6 nas 6 línguas, mesmo número de chaves', () => {
 });
 
 test('pacotes: rates simulados batem com o real da era Mega Evolution', () => {
-  // Auditoria pedida pelo Guilherme (achou especiais frequentes demais).
+  // Auditoria pedida pelo Guinsilva (achou especiais frequentes demais).
   // Simulação com semente fixa; tolerância larga para o ruído, estreita
   // o bastante para pegar slot somando chance em dobro ou pool errado.
   const mulberry = (a) => () => {

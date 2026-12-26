@@ -8,7 +8,7 @@
   — faltava declarar o deck selecionado. O mesmo erro também
   travava Histórico e Decks Competitivos. Corrigido na causa,
   com teste de regressão executando a função real, e conferido
-  no jogo real com o save do Guilherme e com carreira nova:
+  no jogo real com o save do Guinsilva e com carreira nova:
   todas as telas do menu abrem sem exceção no console.
 - **Arte do pacote Fulgor Negro (espanhol) trocada**:
   `sv10.5b.es.jpg` era foto de pacotes em leque cortada; agora
@@ -97,7 +97,7 @@
   decks competitivos); `backup-2/3` das versões antigas são
   limpos na abertura do executável, sem tocar no save principal.
 - **Doce Raro só com Estágio 2 no deck**: simulando com o save
-  real do Guilherme, auto-decks de um elemento só vinham com
+  real do Guinsilva, auto-decks de um elemento só vinham com
   2 Doce Raro e nenhum Estágio 2 (carta morta). Agora Doce Raro
   só entra se há linha de Estágio 2 no deck, e entra trocando
   pelo Treinador mais fraco quando a linha abre depois dele na
@@ -119,7 +119,7 @@
   muitas linhas, singleton demais, busca abaixo do necessário,
   Energia acima de 16). O molde Competitivo continua preservado
   (só o substituto prefere repetir busca/linha a espalhar
-  singleton). Validado na coleção de Grama do Guilherme e em
+  singleton). Validado na coleção de Grama do Guinsilva e em
   IA vs IA.
 - **Criar auto-deck fica na tela de decks**: montar um
   auto-deck novo não abre mais a leitura dele; ele aparece na
@@ -1929,7 +1929,7 @@ Foil/Holo mantidos. **Save compatível com a v0.11**: copie a pasta
 
 ## O que a v0.10 traz — Rival jogável
 
-**Save novo**: Guilherme recomeçou do zero nesta versão; o formato
+**Save novo**: Guinsilva recomeçou do zero nesta versão; o formato
 do save mudou (schema v5) sem preocupação de compatibilidade com
 versões anteriores. Extraia e abra o `Jogo.exe` — a pasta `save/`
 vem vazia.
@@ -2300,7 +2300,7 @@ antes de abrir — saves compatíveis, nada é apagado.
   terminando o turno, IA contra IA com cartas das coleções). Smoke
   test servindo o jogo localmente (arquivos 200, sintaxe de todos os
   JS conferida). Não testado no Windows pela equipe — quem testa é
-  o Guilherme. Limitações que continuam: `Jogo.exe` abre no
+  o Guinsilva. Limitações que continuam: `Jogo.exe` abre no
   navegador, imagens das cartas por URL, brilho foil ainda não
   acompanha a carta na batalha/mão, nomes dos Pokémon da moeda em
   inglês.
@@ -2347,7 +2347,7 @@ antes de abrir — saves compatíveis, nada é apagado.
   400 moedas + 1 pacote creditados e volta ao menu; desistência sem
   recompensa; derrota com 250 moedas; brilho cobrindo a carta
   inteira nos dois tipos, em sequência de quadros). Não testado no
-  Windows pela equipe — quem testa é o Guilherme.
+  Windows pela equipe — quem testa é o Guinsilva.
 
 ## O que a v0.4.2 traz (tudo acertado desde a v0.4.1)
 
@@ -2395,7 +2395,7 @@ antes de abrir — saves compatíveis, nada é apagado.
   jogo com screenshots (home, coleção/foil em sequência, construtor,
   Masquerain atacando com aviso, descarte, promoção lendo o oponente
   e promovendo por botão e por arrastar). Não testado no Windows
-  pela equipe — quem testa é o Guilherme.
+  pela equipe — quem testa é o Guinsilva.
 
 ## O que a v0.4.1 corrige
 
@@ -2591,12 +2591,12 @@ v4: coleção ganha variantes normal/reverse/foil), nada é apagado.
   tests/*.test.mjs`), incluindo simulação estatística de pacotes,
   coleção/venda, decks compartilhando cópias, IA de Energia e
   importação da me05. Não testado no Windows pela equipe — quem
-  testa é o Guilherme. Limitações que continuam: abre no navegador
+  testa é o Guinsilva. Limitações que continuam: abre no navegador
   (sem janela própria ainda) e imagens das cartas ainda vêm por URL.
 
 ## O que a v0.2.2 trouxe (redesenho da tela de batalha)
 
-O Guilherme testou a v0.2.1 e o layout da batalha quebrou nos prints
+O Guinsilva testou a v0.2.1 e o layout da batalha quebrou nos prints
 dele (Ativo sobre os botões e a mão, banco desalinhado/invisível).
 A tela foi refeita em grade fixa, não remendada:
 
@@ -2704,7 +2704,7 @@ save/
 │                         nome do rival, decks do Modo Livre, cartas e
 │                         efeitos personalizados, última carreira usada
 ├─ carreira/
-│  ├─ guilherme.json      UMA CARREIRA POR ARQUIVO: progresso (moedas,
+│  ├─ guinsilva.json      UMA CARREIRA POR ARQUIVO: progresso (moedas,
 │  └─ outra.json          pacotes, rival), coleção, decks, histórico
 └─ backups/               backups automáticos discretos (ver abaixo)
 ```

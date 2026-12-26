@@ -710,7 +710,7 @@ export function montarDeckRival({
       valor += 4; // completar a linha
     }
     valor *= FATOR_COPIA[Math.min(atual, 3)];
-    // --- consistência (pedido do Guilherme: linha 1/1/1 é deck
+    // --- consistência (pedido do Guinsilva: linha 1/1/1 é deck
     // ruim mesmo com topo forte) ---
     if (grupo.categoria === 'pokemon') {
       const linhaAberta = grupo.linhaChave
@@ -762,7 +762,7 @@ export function montarDeckRival({
         valor += Math.min(20, necessidade);
         // Doce Raro sem linha de Estágio 2 NO DECK é carta morta,
         // mesmo havendo Estágio 2 no inventário (coleção real do
-        // Guilherme: 2 Doce Raro num auto-deck só de Básicos).
+        // Guinsilva: 2 Doce Raro num auto-deck só de Básicos).
         if (grupo.doceRaro && !estado.linhasEstagio2.size) valor -= 34;
         if (estado.buscaCompra >= 14) valor -= 6;
       }
@@ -1028,7 +1028,7 @@ function composicaoDoDeck(cartas, cardsById) {
 
 // ---------- três decks do rival (v0.14) ----------
 //
-// Desenho do Guilherme + sugestões aprovadas por ele: o rival mantém
+// Desenho do Guinsilva + sugestões aprovadas por ele: o rival mantém
 // TRÊS decks montados só do inventário dele (+ Energias Básicas
 // grátis, regra dura nos três, sem exceção) e usa o melhor deles
 // contra o deck ativo do jogador:
@@ -2372,7 +2372,7 @@ export function normalizarRival(rival, { cardsById = null } = {}) {
     // v0.14 (aditivo): qual dos três decks ele está usando; save
     // antigo sem o campo nasce Favorito.
     deckEscolhido: normalizarDeckEscolhidoRival(base.deckEscolhido),
-    // v0.14.1 (aditivo, desenho do Guilherme): reavaliação pendente.
+    // v0.14.1 (aditivo, desenho do Guinsilva): reavaliação pendente.
     // Ação dele (comprar/abrir pacote, avulsa, trocar/editar deck
     // ativo, troca, baixar listas) só marca pendente e responde na
     // hora; a reavaliação acontece ao entrar na aba do Rival ou ao
@@ -2465,7 +2465,7 @@ export function registrarPacoteRival(rival, pacote, opcoes = {}) {
     itens: itensBrutos, colecao = null, setId = null,
     cardsById = null, efeitos = null, data = null,
     consumirCredito = true, contexto = null,
-    // v0.14.1: adiar = só marca pendente (desenho do Guilherme);
+    // v0.14.1: adiar = só marca pendente (desenho do Guinsilva);
     // o deck dele não é remontado na ação de abrir/comprar pacote.
     adiarReavaliacao = false,
     // v0.14: opcoes e pacote se somam (o main.js passa cardsById/

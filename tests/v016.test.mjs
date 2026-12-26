@@ -1,5 +1,5 @@
 // v0.16.0 — nomes junto ao marcador de turno + IA aleatória com
-// nome de personagem (pedido do Guilherme em 2026-12-24):
+// nome de personagem (pedido do Guinsilva em 2026-12-24):
 // 1) nome do oponente logo acima do marcador "Turno do oponente"
 //    e nome do jogador logo abaixo do marcador "Seu turno",
 //    desktop e celular, sem cobrir mão/Banco/Prêmios/deck/descarte;

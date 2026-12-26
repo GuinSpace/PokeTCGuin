@@ -1,6 +1,6 @@
 // Lista oculta de cartas que a IA não pode usar (v0.11).
 //
-// Regra do Guilherme: se uma carta pode travar a IA, primeiro tenta
+// Regra do Guinsilva: se uma carta pode travar a IA, primeiro tenta
 // corrigir a causa no motor; o que não der para corrigir entra aqui e
 // o gerador especialista e o rival simplesmente não montam deck com
 // ela. A lista é invisível na interface — nenhum selo, nenhum aviso.

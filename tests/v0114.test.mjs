@@ -24,7 +24,7 @@ const cartas = JSON.parse(readFileSync(
   new URL('../jogo/data/cartas.en.json', import.meta.url), 'utf8'));
 const LINGUAS = ['pt-BR', 'en', 'es', 'fr', 'de', 'it'];
 
-// Save no formato exato do Guilherme: carreira 'Guinsilva' criada
+// Save no formato exato do Guinsilva: carreira 'Guinsilva' criada
 // com o perfil ainda no padrão 'Jogador'.
 function saveGuinsilva() {
   const dados = createCareerFile({

@@ -60,7 +60,7 @@ function rivalDeFogoEnriquecido() {
 }
 
 // Deck forte de um tipo montado do catálogo (linhas/ex + Treinadores
-// do inicial de Água + Energia do tipo): o deck ativo do Guilherme
+// do inicial de Água + Energia do tipo): o deck ativo do Guinsilva
 // depois da migração.
 function deckForte(tipo) {
   const pok = Object.values(cards)
@@ -127,7 +127,7 @@ function conferirTresDecks(candidatos, inventario) {
 
 test('simulação de progressão: Favorito se mantém, Modular assume contra Água forte', () => {
   let rival = rivalDeFogoEnriquecido();
-  // Guilherme de Grama (deck inicial): o Favorito de Fogo já bate na
+  // Guinsilva de Grama (deck inicial): o Favorito de Fogo já bate na
   // Fraqueza; Modular empata/colado e a histerese mantém o Favorito.
   let r = reavaliarDecksRival(rival, {
     cardsById: cards, efeitos, deckJogador: iniciais.grama.cartas,
@@ -147,7 +147,7 @@ test('simulação de progressão: Favorito se mantém, Modular assume contra Ág
   rival = r.rival;
   assert.equal(rival.deckEscolhido.tipo, 'favorito');
 
-  // Guilherme migra p/ deck de Água forte: o Favorito de Fogo passa
+  // Guinsilva migra p/ deck de Água forte: o Favorito de Fogo passa
   // a ser fraco p/ o tipo dele e o Modular (Elétrico/Grama do
   // inventário) assume com folga.
   const deckAgua = deckForte('Water');
@@ -378,7 +378,7 @@ test('gatilhos do núcleo: pacote e troca reavaliam com contexto', () => {
 });
 
 test('gatilhos ligados no main.js, sem aviso e rótulo só na aba do Rival', () => {
-  // v0.14.3 (desenho do Guilherme): ação só marca pendente; a
+  // v0.14.3 (desenho do Guinsilva): ação só marca pendente; a
   // reavaliação acontece na aba do Rival e no Começar batalha.
   for (const gatilho of ['pacote', 'avulsa', 'deck-ativo',
     'editar-deck-ativo', 'troca', 'listas-baixadas', 'batalha',

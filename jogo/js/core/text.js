@@ -35,7 +35,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // v0.7: menção a Energia no texto vira o ícone da Energia na cor do
-// texto (branco no pop-up), sem fundo colorido — pedido do Guilherme.
+// texto (branco no pop-up), sem fundo colorido — pedido do Guinsilva.
 // A TCGdex mantém o nome do tipo em inglês no texto de todas as
 // línguas ("Energia Fire Básica", "Energias Colorless", "Basic Fire
 // Energy", "Basis-Fire-Energiekarte"); também tratamos o nome
