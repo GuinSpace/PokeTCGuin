@@ -73,6 +73,10 @@ Quem clona leva o projeto inteiro, incluindo o `Jogo.exe` pronto na raiz. A vers
 
 As mudanças de cada versão ficam em **[CHANGELOG.md](CHANGELOG.md)**.
 
+## Créditos
+
+O jogo foi produzido com o auxílio do Muse, da Meta.
+
 ## Aviso
 
 Projeto de fã, feito para uso pessoal e sem fins lucrativos. Não tem afiliação com Nintendo, Game Freak ou The Pokémon Company. Pokémon e os nomes das cartas pertencem aos seus respectivos donos.
