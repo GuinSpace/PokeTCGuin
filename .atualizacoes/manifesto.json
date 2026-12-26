@@ -1,0 +1,12 @@
+{
+  "mensagem": "Teste de atualização sem navegador",
+  "arquivos": [
+    {
+      "destino": "jogo/nomes-ia.txt",
+      "partes": [
+        "0001-0001.b64"
+      ],
+      "sha256": "5f7dfae4ca764cbf76b898f68e4113afa9919192aaf27dbe9cb1196edf569140"
+    }
+  ]
+}
