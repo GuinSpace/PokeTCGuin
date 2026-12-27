@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { migrateSave, validateSave, SCHEMA_VERSION } from '../jogo/js/core/save.js';
+import { normalizarPerfil, validateProfile, SCHEMA_VERSION } from '../jogo/js/core/save.js';
 import { cleanCardText, renderCardText } from '../jogo/js/core/text.js';
 import { canonicalEnergyType, energyCostHtml, energySymbolHtml } from '../jogo/js/core/energy.js';
 import { STRINGS, t } from '../jogo/js/core/strings.js';
@@ -47,21 +47,20 @@ test('renderização nunca mostra tag literal', () => {
   }
 });
 
-test('migração v1 -> v2: língua do jogo e nome do jogador', () => {
-  const v1 = {
+test('save antigo não é migrado; perfil atual normaliza', () => {
+  const antigo = {
     versao: 1,
     configuracoes: { linguaCartas: 'en', nomeRival: 'Azul' },
-    carreira: null, colecao: {}, decksLivres: [], decksCarreira: [],
-    cartasPersonalizadas: [], efeitosPersonalizados: {},
   };
-  const save = migrateSave(v1);
+  const save = normalizarPerfil(antigo);
   assert.equal(save.versao, SCHEMA_VERSION);
-  assert.equal(save.configuracoes.lingua, 'en');
-  assert.equal(save.configuracoes.linguaCartas, undefined);
-  assert.equal('nomeJogador' in save.configuracoes, false,
-    'sem resíduo nomeJogador no perfil (v0.11.5)');
-  assert.equal(save.configuracoes.nomeRival, 'Azul');
-  assert.deepEqual(validateSave(save), []);
+  assert.equal(save.configuracoes.lingua, 'pt-BR');
+  assert.equal(save.configuracoes.nomeRival, 'Rival');
+  assert.deepEqual(validateProfile(save), []);
+  const atual = normalizarPerfil({ versao: SCHEMA_VERSION, tipo: 'perfil',
+    configuracoes: { lingua: 'en', nomeRival: 'Azul' } });
+  assert.equal(atual.configuracoes.lingua, 'en');
+  assert.equal(atual.configuracoes.nomeRival, 'Azul');
 });
 
 test('i18n: todas as chaves presentes nas 6 línguas', () => {

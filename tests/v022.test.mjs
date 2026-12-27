@@ -159,7 +159,7 @@ test('strings novas presentes nas 6 línguas', () => {
     for (const chave of ['cartaVirada', 'lerCarta', 'iaJogando', 'version']) {
       assert.ok(dict[chave], `${lang} tem ${chave}`);
     }
-    assert.equal(dict.version, 'v0.16.5');
+    assert.equal(dict.version, 'v0.16.7');
   }
 });
 

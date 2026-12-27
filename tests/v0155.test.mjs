@@ -25,13 +25,13 @@ const LINGUAS = ['pt-BR', 'en', 'es', 'fr', 'de', 'it'];
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.5', l);
+    assert.equal(STRINGS[l].version, 'v0.16.7', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.5';"));
+    "const CACHE = 'poketcguin-v0.16.7';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -290,7 +290,7 @@ test('desktop: barra de HP do banco e Energias como aprovadas', () => {
   assert.ok(desktop.includes('--h-mao:clamp(110px,20.5vh,240px)'));
   // Layout aprovado continua: Prêmios à esquerda, deck/descarte
   // à direita, mão cortada embaixo subindo no hover/toque.
-  assert.ok(desktop.includes('.premios { position:absolute; left:18px;'));
+  assert.ok(desktop.includes('.premios { position:absolute; left:12px;'));
   assert.ok(desktop.includes('.pilhas { position:absolute; right:20px;'));
   assert.ok(desktop.includes('bottom:calc(var(--h-mao) * -0.34)'));
 });

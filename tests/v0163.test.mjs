@@ -14,16 +14,16 @@ const mainJs = texto('../jogo/js/main.js');
 const css = texto('../jogo/css/app.css');
 const LINGUAS = ['pt-BR', 'en', 'es', 'fr', 'de', 'it'];
 
-test('versão v0.16.5 nas 6 línguas, schema 5, coroa intocada', () => {
+test('versão v0.16.7 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.5', l);
+    assert.equal(STRINGS[l].version, 'v0.16.7', l);
     assert.ok(STRINGS[l].escolhaPendente, l);
     assert.ok(STRINGS[l].voltarEscolha, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.5';"));
+    "const CACHE = 'poketcguin-v0.16.7';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -930,15 +930,20 @@ test('fim de partida: pop-up central com Registro aberto ao lado', () => {
     "document.getElementById('revanche')?.addEventListener"));
   assert.ok(mainJs.includes(
     "document.getElementById('voltar-carreira')?.addEventListener"));
-  // Registro nasce aberto no fim uma vez só; fechar não reabre
-  // sozinho, e a leitura não é arrancada p/ o fundo depois da
-  // primeira exibição.
-  assert.ok(mainJs.includes('batalha.fimRegistroAberto'));
-  assert.ok(mainJs.includes('registroAberto = true;'));
+  // Registro NÃO abre sozinho no fim (correção dele com prints
+  // 2026-12-26): botão de abrir continua clicável fora do campo
+  // escurecido, e cada partida/revanche começa com ele fechado.
+  assert.ok(!mainJs.includes('fimRegistroAberto'));
+  assert.ok(!mainJs.includes('registroAberto = true;'));
+  assert.equal(mainJs.split(
+    'registroAberto = false; // cada partida').length - 1, 2);
   assert.ok(mainJs.includes("getElementById('fechar-registro-log')"));
   assert.ok(mainJs.includes('batalha.fimPopupExibido'));
-  assert.ok(mainJs.includes(
-    'if (chat && !(popupFim && batalha.fimPopupExibido))'));
+  // Auditoria 2026-12-26: fundo só acompanhando (já estava no fundo)
+  // ou na primeira exibição do pop-up; rolado p/ cima, fica.
+  assert.ok(mainJs.includes('const registroEstavaNoFundo ='));
+  assert.ok(mainJs.includes(`if (registroEstavaNoFundo ||
+        (popupFim && !batalha.fimPopupExibido)) {`));
   // CSS: overlay só no campo, faixa por resultado, Registro
   // inteiro no desktop, pop-up no espaço restante no celular e
   // ações flutuantes fora com o Registro aberto.
@@ -978,7 +983,7 @@ import {
   estadoBoxPwa, ehIosSafari, estaStandalone, estaEmTelaCheia,
   ehAltEnter, ehF11,
 } from '../jogo/js/core/plataforma-ui.js';
-import { defaultProfile, migrateProfile } from '../jogo/js/core/save.js';
+import { defaultProfile, normalizarPerfil } from '../jogo/js/core/save.js';
 
 test('box PWA: só web instalável, some no exe/instalado/sem suporte', () => {
   // Web com convite do navegador: botão Instalar.
@@ -1055,7 +1060,7 @@ test('janela: bloco só no executável com shell novo', () => {
   // Perfil: campo aditivo, migração normaliza sem quebrar schema.
   assert.deepEqual(defaultProfile().configuracoes.janela,
     normalizarConfigJanela(null));
-  const migrado = migrateProfile({ configuracoes: {
+  const migrado = normalizarPerfil({ versao: 5, tipo: 'perfil', configuracoes: {
     lingua: 'pt-BR', janela: { largura: 1920, altura: 1080,
       telaCheiaAoAbrir: true } } });
   assert.deepEqual(migrado.configuracoes.janela, {

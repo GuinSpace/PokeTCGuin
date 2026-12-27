@@ -20,7 +20,7 @@ import {
   nomeLegadoIA, nomeParaRevanche, nomeDoDeckEscolhido,
 } from '../jogo/js/core/nomes-ia.js';
 import { STRINGS } from '../jogo/js/core/strings.js';
-import { SCHEMA_VERSION, migrateCareerFile } from '../jogo/js/core/save.js';
+import { SCHEMA_VERSION, normalizarArquivoCarreira } from '../jogo/js/core/save.js';
 
 const texto = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const mainJs = texto('../jogo/js/main.js');
@@ -239,15 +239,15 @@ test('main: regra de nome em cada modo, sem vazar o tipo', () => {
   assert.ok(mainJs.includes('dados?.carreira?.ultimoNomeIA'));
 });
 
-test('save: ultimoNomeIA aditivo, schema v5, antigo migra', () => {
+test('save: ultimoNomeIA normaliza, schema v5', () => {
   assert.equal(SCHEMA_VERSION, 5);
-  const antiga = migrateCareerFile({
-    nome: 'Guinsilva', carreira: { moedas: 10, rival: null },
+  const antiga = normalizarArquivoCarreira({ versao: SCHEMA_VERSION,
+    tipo: 'carreira', nome: 'Guinsilva', carreira: { moedas: 10, rival: null },
     colecao: {}, decksCarreira: [], historicoBatalhas: [],
   });
   assert.equal(antiga.carreira.ultimoNomeIA, null);
-  const comNome = migrateCareerFile({
-    nome: 'Guinsilva',
+  const comNome = normalizarArquivoCarreira({ versao: SCHEMA_VERSION,
+    tipo: 'carreira', nome: 'Guinsilva',
     carreira: { moedas: 10, rival: null, ultimoNomeIA: 'Camila' },
     colecao: {}, decksCarreira: [], historicoBatalhas: [],
   });
@@ -266,25 +266,25 @@ test('CSS: nomes ancorados na divisa, junto ao marcador', () => {
   assert.ok(css.includes(
     '.nome-oponente { top:calc(var(--divisa) - 74px); }'));
   assert.ok(css.includes(
-    '.nome-jogador { top:calc(var(--divisa) + 50px); }'));
+    '.nome-jogador { top:calc(var(--divisa) + 51px); }'));
   // Celular: mesmos lados, respiro menor. v0.16.1: nomes
   // encostados no canto esquerdo (desktop 12px, celular 46px
   // logo à direita da coluna de Prêmios), altura da v0.16.0.
   assert.ok(css.includes(
-    '.nome-oponente { top:calc(var(--divisa) - 66px); }'));
+    '.nome-oponente { top:calc(var(--divisa) - 69px); }'));
   assert.ok(css.includes(
-    '.nome-jogador { top:calc(var(--divisa) + 37px); }'));
+    '.nome-jogador { top:calc(var(--divisa) + 43px); }'));
   assert.ok(css.includes(
     '.nome-lado { position:absolute; left:12px;'));
   assert.ok(css.includes(
-    'left:calc(46px + env(safe-area-inset-left))'));
+    'left:calc(10px + env(safe-area-inset-left))'));
   assert.ok(!css.includes('left:calc(60px + env(safe-area-inset-left))'));
   // Cantos antigos sumiram; nome longo corta sem cobrir o campo.
   assert.ok(!css.includes('.nome-oponente { top:14px; }'));
   assert.ok(!css.includes('.nome-oponente { top:8px; }'));
   assert.ok(!css.includes('.nome-jogador { bottom:'));
   assert.ok(css.includes('max-width:min(260px,30%)'));
-  assert.ok(css.includes('max-width:min(200px,34%)'));
+  assert.ok(css.includes('max-width:min(170px,34%)'));
   assert.ok(css.includes('text-overflow:ellipsis'));
   assert.ok(css.includes('pointer-events:none'));
   // Nome sempre desenhado (preparação/fim inclusive) com title.
@@ -303,24 +303,24 @@ test('geometria: nome não cobre Prêmios/Banco/mão/pilhas', () => {
       hb: 86, maoVisivel: 104, mobile: false },
     { nome: '1920x1080', campo: 1548, altura: 1080, divisa: 480,
       hb: 121, maoVisivel: 146, mobile: false },
-    { nome: '760x360', campo: 760, altura: 360, divisa: 175,
+    { nome: '760x360', campo: 760, altura: 360, divisa: 151,
       hb: 45, maoVisivel: 59, mobile: true },
-    { nome: '844x390', campo: 844, altura: 390, divisa: 190,
+    { nome: '844x390', campo: 844, altura: 390, divisa: 164,
       hb: 49, maoVisivel: 64, mobile: true },
   ];
   const sobrepoe = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w &&
     a.y < b.y + b.h && b.y < a.y + a.h;
   for (const t of telas) {
-    const nomeX = t.mobile ? 46 : 12;
-    const nomeW = t.mobile ? 200 : 260;
+    const nomeX = t.mobile ? 10 : 12;
+    const nomeW = t.mobile ? 170 : 260;
     const nomeH = t.mobile ? 18 : 23;
     const seloH = t.mobile ? 21 : 32;
     const seloOpp = { y: t.divisa - 44, h: seloH };
     const seloJog = { y: t.divisa + 12, h: seloH };
     const nomeOpp = { x: nomeX, w: nomeW, h: nomeH,
-      y: t.divisa - (t.mobile ? 66 : 74) };
+      y: t.divisa - (t.mobile ? 69 : 74) };
     const nomeJog = { x: nomeX, w: nomeW, h: nomeH,
-      y: t.divisa + (t.mobile ? 37 : 50) };
+      y: t.divisa + (t.mobile ? 43 : 51) };
     // Logo acima/abaixo do marcador, com respiro pequeno.
     assert.ok(nomeOpp.y + nomeOpp.h <= seloOpp.y - 3,
       `${t.nome}: nome do oponente encostou no marcador`);
@@ -333,11 +333,11 @@ test('geometria: nome não cobre Prêmios/Banco/mão/pilhas', () => {
     // Prêmios à esquerda (desktop topo/base; celular no meio).
     const premiosW = Math.round(t.hb * 63 / 88);
     const premiosH = t.hb + (t.mobile ? 15 : 20);
-    const premiosOpp = { x: t.mobile ? 10 : 18, w: premiosW,
-      h: premiosH, y: t.mobile ? 36 : 76 };
-    const premiosJog = { x: t.mobile ? 10 : 18, w: premiosW,
+    const premiosOpp = { x: t.mobile ? 10 : 12, w: premiosW,
+      h: premiosH, y: t.mobile ? 18 : 76 };
+    const premiosJog = { x: t.mobile ? 10 : 12, w: premiosW,
       h: premiosH,
-      y: t.altura - (t.maoVisivel + (t.mobile ? 40 : 50)) - premiosH };
+      y: t.altura - (t.maoVisivel + (t.mobile ? 24 : 50)) - premiosH };
     for (const [rotulo, nome, premios] of [
       ['oponente', nomeOpp, premiosOpp],
       ['jogador', nomeJog, premiosJog]]) {
@@ -359,10 +359,10 @@ test('geometria: nome não cobre Prêmios/Banco/mão/pilhas', () => {
 
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
-  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.5';"));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.7';"));
   const coroa = createHash('md5')
     .update(readFileSync(new URL('../jogo/img/moeda-coroa.png',
       import.meta.url))).digest('hex');

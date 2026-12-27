@@ -29,7 +29,7 @@ function dimensoesJpeg(url) {
 }
 
 test('versão v0.12.3 nas 6 línguas', () => {
-  for (const l of LINGUAS) assert.equal(STRINGS[l].version, 'v0.16.5', l);
+  for (const l of LINGUAS) assert.equal(STRINGS[l].version, 'v0.16.7', l);
 });
 
 test('sv08.5 e 30th têm arte pt-BR própria (não caem no inglês)', () => {

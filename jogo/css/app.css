@@ -981,7 +981,8 @@ img.monte-embaralhar { border-radius:7%/5%; }
   height:calc(var(--hb) * 0.94); aspect-ratio:63/88; pointer-events:none; }
 .zona-treinador-oponente { bottom:calc(50% + var(--hb) * 0.47 + 14px); }
 .zona-treinador-jogador { top:calc(50% + var(--hb) * 0.47 + 14px); }
-.zona-treinador-carta { width:100%; height:100%; }
+.zona-treinador-carta { width:100%; height:100%;
+  pointer-events:auto; cursor:pointer; }
 .zona-treinador-carta img { width:100%; height:100%; object-fit:cover;
   border-radius:7%/5%; display:block; box-shadow:0 4px 14px rgba(0,0,0,.5); }
 .zona-treinador-carta span { display:flex; height:100%; align-items:center;
@@ -2659,4 +2660,39 @@ body.em-batalha main { max-width:none; padding:0; }
   .batalha-acoes { min-height:0; grid-template-rows:52px 44px; }
   .batalha-tela.fim-partida .batalha-acoes {
     grid-template-rows:44px; }
+}
+
+/* Sombras dos cartões sem corte (prints dele, home): respiro
+   inferior sozinho NÃO bastava — a .home tinha overflow:hidden
+   e o cartão encosta nas bordas dela (esquerda/topo/baixo),
+   então a sombra era cortada em linha reta no limite da .home
+   mesmo com respiro no main. Correção completa:
+   1) .home sem recorte (overflow:visible): quem limita a tela
+      continua sendo o main/body, e as cartas flutuantes já
+      ficam afastadas das bordas;
+   2) respiro do main em TODOS os lados maior que o alcance da
+      sombra do cartão (0 8px 28px = 20px p/ cima, 28px p/ os
+      lados, 36px p/ baixo) e do painel (0 6px 22px = 16/22/28),
+      p/ ela desvanecer inteira dentro do respiro.
+   Batalha, construtor e catálogo não mudam. Em tela baixa a
+   home mantém o respiro curto p/ caber inteira e a sombra
+   encolhe p/ caber nele. */
+.home { overflow:visible; }
+main:has(> .home) {
+  padding:24px calc(32px + env(safe-area-inset-right))
+    calc(42px + env(safe-area-inset-bottom))
+    calc(32px + env(safe-area-inset-left)); }
+main:has(> .painel) {
+  padding:20px calc(26px + env(safe-area-inset-right))
+    calc(32px + env(safe-area-inset-bottom))
+    calc(26px + env(safe-area-inset-left)); }
+@media (max-height:520px) {
+  /* Respiro curto inteiro (não só embaixo): sem isto o padding
+     de cima/lados da regra acima roubava altura/largura da home
+     no celular deitado. Sombra menor cabe: 6/9/12px. */
+  main:has(> .home) {
+    padding:10px calc(20px + env(safe-area-inset-right))
+      calc(12px + env(safe-area-inset-bottom))
+      calc(20px + env(safe-area-inset-left)); }
+  .home-cartao { box-shadow:0 3px 9px rgba(11,42,107,.14); }
 }

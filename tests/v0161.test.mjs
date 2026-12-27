@@ -308,16 +308,16 @@ test('nomes no canto esquerdo, mesma altura, sem cobrir nada', () => {
   // Alturas da v0.16.0 intactas (desktop e celular).
   for (const regra of [
     '.nome-oponente { top:calc(var(--divisa) - 74px); }',
-    '.nome-jogador { top:calc(var(--divisa) + 50px); }',
-    '.nome-oponente { top:calc(var(--divisa) - 66px); }',
-    '.nome-jogador { top:calc(var(--divisa) + 37px); }',
+    '.nome-jogador { top:calc(var(--divisa) + 51px); }',
+    '.nome-oponente { top:calc(var(--divisa) - 69px); }',
+    '.nome-jogador { top:calc(var(--divisa) + 43px); }',
     '.selo-turno.do-jogador { top:calc(var(--divisa) + 12px); }',
     '.selo-turno.do-oponente { top:calc(var(--divisa) - 44px); }',
   ]) assert.ok(css.includes(regra), regra);
   // Encostados no canto: desktop 12px, celular 46px (logo à
   // direita da coluna de Prêmios, que termina a ~42-45px).
   assert.ok(css.includes('.nome-lado { position:absolute; left:12px;'));
-  assert.ok(css.includes('left:calc(46px + env(safe-area-inset-left))'));
+  assert.ok(css.includes('left:calc(10px + env(safe-area-inset-left))'));
   assert.ok(css.includes('text-overflow:ellipsis'));
   assert.ok(css.includes('pointer-events:none'));
   // Geometria modelada (mesmas telas do teste da v0.16.0).
@@ -326,28 +326,28 @@ test('nomes no canto esquerdo, mesma altura, sem cobrir nada', () => {
       hb: 86, maoVisivel: 104, mobile: false },
     { nome: '1920x1080', campo: 1548, altura: 1080, divisa: 480,
       hb: 121, maoVisivel: 146, mobile: false },
-    { nome: '760x360', campo: 760, altura: 360, divisa: 175,
+    { nome: '760x360', campo: 760, altura: 360, divisa: 151,
       hb: 45, maoVisivel: 59, mobile: true },
-    { nome: '844x390', campo: 844, altura: 390, divisa: 190,
+    { nome: '844x390', campo: 844, altura: 390, divisa: 164,
       hb: 49, maoVisivel: 64, mobile: true },
   ];
   const sobrepoe = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w &&
     a.y < b.y + b.h && b.y < a.y + a.h;
   for (const t of telas) {
-    const nomeX = t.mobile ? 46 : 12;
-    const nomeW = t.mobile ? 200 : 260;
+    const nomeX = t.mobile ? 10 : 12;
+    const nomeW = t.mobile ? 170 : 260;
     const nomeH = t.mobile ? 18 : 23;
     const nomeOpp = { x: nomeX, w: nomeW, h: nomeH,
-      y: t.divisa - (t.mobile ? 66 : 74) };
+      y: t.divisa - (t.mobile ? 69 : 74) };
     const nomeJog = { x: nomeX, w: nomeW, h: nomeH,
-      y: t.divisa + (t.mobile ? 37 : 50) };
+      y: t.divisa + (t.mobile ? 43 : 51) };
     const premiosW = Math.round(t.hb * 63 / 88);
     const premiosH = t.hb + (t.mobile ? 15 : 20);
-    const premiosOpp = { x: t.mobile ? 10 : 18, w: premiosW,
-      h: premiosH, y: t.mobile ? 36 : 76 };
-    const premiosJog = { x: t.mobile ? 10 : 18, w: premiosW,
+    const premiosOpp = { x: t.mobile ? 10 : 12, w: premiosW,
+      h: premiosH, y: t.mobile ? 18 : 76 };
+    const premiosJog = { x: t.mobile ? 10 : 12, w: premiosW,
       h: premiosH,
-      y: t.altura - (t.maoVisivel + (t.mobile ? 40 : 50)) - premiosH };
+      y: t.altura - (t.maoVisivel + (t.mobile ? 24 : 50)) - premiosH };
     for (const [rotulo, nome, premios] of [
       ['oponente', nomeOpp, premiosOpp],
       ['jogador', nomeJog, premiosJog]]) {
@@ -387,10 +387,10 @@ test('aprovado não regrediu: barra, logo, nomes IA, mão, pop-ups', () => {
 
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
-  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.5';"));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.7';"));
   // Módulo novo entra no shell offline do PWA.
   assert.ok(sw.includes("'js/core/scroll.js',"));
   assert.equal(SCHEMA_VERSION, 5);

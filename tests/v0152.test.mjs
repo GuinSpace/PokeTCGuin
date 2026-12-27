@@ -28,7 +28,7 @@ const bannerAcoes = main.slice(main.indexOf("  let banner = '';"),
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.5', l);
+    assert.equal(STRINGS[l].version, 'v0.16.7', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
     for (const chave of ['preparacaoTitulo', 'trocarAtivoTitulo',
@@ -37,9 +37,9 @@ test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
     }
     assert.ok(STRINGS[l].logMotivoFim.includes('{motivo}'), l);
   }
-  assert.ok(indexHtml.includes('>v0.16.5<'));
+  assert.ok(indexHtml.includes('>v0.16.7<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.5';"));
+    "const CACHE = 'poketcguin-v0.16.7';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -252,8 +252,8 @@ test('item 5: fim só com o resultado, Revanche/Sair no pop-up', () => {
   assert.ok(bannerAcoes.includes('metaBatalha.deckOponente?.length'));
   // Recompensas e motivo vão p/ o Registro, uma vez cada.
   const registro = main.slice(
-    main.indexOf('function registrarMotivoFimNoRegistro()'),
-    main.indexOf('async function finalizarBatalhaSeFim()'));
+    main.indexOf('function registrarMotivoFimNoRegistro(alvo'),
+    main.indexOf('function finalizarBatalhaSeFim(alvo'));
   for (const chave of ["'logMotivoFim'", "'recompensaRecebida'",
     "'recompensaPacote'", "'recompensaPromoRecebida'",
     "'recompensaCartaOponenteRecebida'", "'bonusPrimeiraVitoria'",
@@ -262,19 +262,19 @@ test('item 5: fim só com o resultado, Revanche/Sair no pop-up', () => {
     "'erroSalvarRecompensa'"]) {
     assert.ok(registro.includes(chave), chave);
   }
-  assert.ok(registro.includes('batalha.motivoNoRegistro = true;'));
-  assert.ok(registro.includes('batalha.recompensaNoRegistro = true;'));
+  assert.ok(registro.includes('alvo.motivoNoRegistro = true;'));
+  assert.ok(registro.includes('alvo.recompensaNoRegistro = true;'));
   assert.ok(registro.includes('state.log.push'));
   // Motivo traduzido na leitura do Registro.
   assert.ok(main.includes("e.chave === 'logMotivoFim'"));
   // Crédito e histórico inalterados: finalizar chama o registro
   // depois de creditar/histórico, sem tocar nos valores.
   const finalizar = main.slice(
-    main.indexOf('async function finalizarBatalhaSeFim()'),
+    main.indexOf('async function finalizarBatalhaInterno'),
     main.indexOf('// Rede de segurança do fim da partida'));
-  assert.ok(finalizar.includes('applyBattleReward(carreiraAtual.dados'));
-  assert.ok(finalizar.includes('registrarHistoricoBatalha(carreiraAtual.dados'));
+  assert.ok(finalizar.includes('applyBattleReward(dados,'));
+  assert.ok(finalizar.includes('registrarHistoricoBatalha(dados,'));
   assert.ok(finalizar.indexOf('registrarHistoricoBatalha')
-    < finalizar.indexOf('registrarRecompensaNoRegistro();\n    } catch'));
-  assert.ok(finalizar.includes('registrarErroSalvarNoRegistro();'));
+    < finalizar.indexOf('registrarRecompensaNoRegistro(alvo);\n    } catch'));
+  assert.ok(finalizar.includes('registrarErroSalvarNoRegistro(alvo);'));
 });

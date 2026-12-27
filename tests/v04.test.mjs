@@ -4,12 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import {
-  escolherPokemonMoeda, iconeMoedaUrl, estadoBarraVida, rotacaoCondicao,
+  listaMoedas, escolherMoeda, iconeMoedaUrl, estadoBarraVida,
+  rotacaoCondicao,
 } from '../jogo/js/core/coin.js';
 import {
   filtrarCartasEditor, podeAdicionarAoDeck, secaoDaCarta,
 } from '../jogo/js/core/deckbuilder.js';
-import { defaultProfile, migrateProfile } from '../jogo/js/core/save.js';
+import { defaultProfile, normalizarPerfil } from '../jogo/js/core/save.js';
 import { STRINGS } from '../jogo/js/core/strings.js';
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url)));
@@ -28,25 +29,24 @@ test('moeda: 381 ícones do Champions empacotados e aparados', () => {
     'coroa aprovada empacotada');
 });
 
-test('moeda: escolha fixa vale; aleatório sorteia da lista', () => {
-  assert.equal(escolherPokemonMoeda(moeda, 25), 25);
-  assert.equal(escolherPokemonMoeda(moeda, 'aleatorio', () => 0), moeda[0].id);
-  assert.equal(escolherPokemonMoeda(moeda, 'aleatorio', () => 0.999999),
+test('moeda: seleção marcada vale; nenhuma marcada sorteia de todas', () => {
+  const lista = listaMoedas(moeda, []);
+  assert.equal(escolherMoeda(lista, ['25']).id, 25);
+  assert.equal(escolherMoeda(lista, [], () => 0).id, moeda[0].id);
+  assert.equal(escolherMoeda(lista, [], () => 0.999999).id,
     moeda[moeda.length - 1].id);
-  assert.equal(escolherPokemonMoeda(moeda, 999999, () => 0), moeda[0].id,
-    'id fora da lista cai para o sorteio');
-  assert.equal(escolherPokemonMoeda([], 'aleatorio'), null);
+  assert.equal(escolherMoeda([], []), null);
 });
 
-test('save: escolha única da moeda migra p/ seleção por checkbox', () => {
+test('save: seleção da moeda por checkbox; campo antigo ignorado', () => {
   assert.deepEqual(defaultProfile().configuracoes.moedasSelecionadas, []);
-  const antigo = migrateProfile({ configuracoes: { lingua: 'pt-BR' } });
+  const atual = normalizarPerfil({ versao: 5, tipo: 'perfil',
+    configuracoes: { lingua: 'pt-BR', moedasSelecionadas: ['94'] } });
+  assert.deepEqual(atual.configuracoes.moedasSelecionadas, ['94']);
+  const antigo = normalizarPerfil({ versao: 5, tipo: 'perfil',
+    configuracoes: { pokemonMoeda: 94 } });
   assert.deepEqual(antigo.configuracoes.moedasSelecionadas, []);
-  const fixo = migrateProfile({ configuracoes: { pokemonMoeda: 94 } });
-  assert.deepEqual(fixo.configuracoes.moedasSelecionadas, ['94']);
-  assert.equal('pokemonMoeda' in fixo.configuracoes, false);
-  const invalido = migrateProfile({ configuracoes: { pokemonMoeda: 'x' } });
-  assert.deepEqual(invalido.configuracoes.moedasSelecionadas, []);
+  assert.equal('pokemonMoeda' in antigo.configuracoes, false);
 });
 
 test('barra de vida: faixas verde/amarela/vermelha nos limiares', () => {
@@ -126,7 +126,7 @@ test('strings v0.4 nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.16.5', lingua);
+    assert.equal(strings.version, 'v0.16.7', lingua);
     assert.ok(strings.construtorTitulo && strings.pokemonMoedaTitulo, lingua);
   }
 });

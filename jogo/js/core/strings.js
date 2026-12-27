@@ -3992,7 +3992,7 @@ Object.assign(STRINGS.it, {
   grupoApoiador: 'Aiuto', grupoEstadio: 'Stadio',
 });
 for (const lingua of Object.keys(STRINGS)) {
-  Object.assign(STRINGS[lingua], { version: 'v0.16.6' });
+  Object.assign(STRINGS[lingua], { version: 'v0.16.7' });
 }
 
 // v0.16.1: scroll preservado nos redesenhos da mesma tela, modal

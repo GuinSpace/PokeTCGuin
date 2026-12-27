@@ -74,7 +74,7 @@ test('ordenação padrão: categoria, Pokédex e linhas evolutivas juntas', () =
   const todas = Object.entries(cardsEn).map(([id, card]) =>
     ({ id, card, nome: card.name, possuidas: 4, noDeck: 0 }));
   // Sem filtros.ordem, o padrão já é categoria/Pokédex.
-  const out = filtrarCartasEditor(todas, { formato: 'todas' });
+  const out = filtrarCartasEditor(todas, { formato: 'expandido' });
   const grupos = out.map(({ id, card }) => card.category === 'Pokemon' ? 0
     : card.category === 'Trainer' ? 1
     : id.startsWith('mee-') ? 3 : 2);
@@ -107,7 +107,7 @@ test('ordenação padrão: categoria, Pokédex e linhas evolutivas juntas', () =
         evolveFrom: 'Eevee', dexId: 197 } },
   ];
   assert.deepEqual(
-    filtrarCartasEditor(fake, { formato: 'todas' }).map((c) => c.nome),
+    filtrarCartasEditor(fake, { formato: 'expandido' }).map((c) => c.nome),
     ['Eevee', 'Umbreon', 'Sylveon', 'Spinarak']);
 });
 
@@ -117,7 +117,7 @@ test('strings nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.16.5', lingua);
+    assert.equal(strings.version, 'v0.16.7', lingua);
     assert.ok(strings.apoiadorJaUsadoTurno && strings.semAtacarCondicao, lingua);
   }
 });

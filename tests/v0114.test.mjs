@@ -5,8 +5,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createCareerFile, migrateCareerFile, defaultProfile, migrateProfile,
-  syncPlayerName, careerSummary, nomeSignificativo, SCHEMA_VERSION,
+  createCareerFile, normalizarArquivoCarreira, defaultProfile, normalizarPerfil,
+  syncPlayerName, careerSummary, SCHEMA_VERSION,
 } from '../jogo/js/core/save.js';
 import { filtrarCartasEditor } from '../jogo/js/core/deckbuilder.js';
 import { normalizeCollection, collectionCount } from '../jogo/js/core/packs.js';
@@ -28,14 +28,14 @@ const LINGUAS = ['pt-BR', 'en', 'es', 'fr', 'de', 'it'];
 // com o perfil ainda no padrão 'Jogador'.
 function saveGuinsilva() {
   const dados = createCareerFile({
-    nome: 'Guinsilva', jogador: 'Jogador', nomeRival: 'Rival',
+    nome: 'Guinsilva', nomeRival: 'Rival',
     tipo: 'grama', starterDecks: decks, colecaoPacotes: 'me06',
   });
   // Recria a divergência antiga p/ provar a migração/sincronização.
   dados.jogador = 'Jogador';
-  const profile = migrateProfile({
-    configuracoes: { lingua: 'pt-BR', nomeJogador: 'Jogador',
-      nomeRival: 'Rival' },
+  const profile = normalizarPerfil({ versao: SCHEMA_VERSION,
+    tipo: 'perfil',
+    configuracoes: { lingua: 'pt-BR', nomeRival: 'Rival' },
   });
   return { dados, profile };
 }
@@ -44,7 +44,7 @@ function saveGuinsilva() {
 test('item 2: save Guinsilva/Jogador exibe Guinsilva em tudo', () => {
   const { dados, profile } = saveGuinsilva();
   // Migração do arquivo já deriva jogador do nome da carreira.
-  const migrado = migrateCareerFile(dados);
+  const migrado = normalizarArquivoCarreira(dados);
   assert.equal(migrado.nome, 'Guinsilva');
   assert.equal('jogador' in migrado, false);
   assert.equal(careerSummary(migrado, 'guinsilva.json').nome,
@@ -58,7 +58,7 @@ test('item 2: save Guinsilva/Jogador exibe Guinsilva em tudo', () => {
 
 test('item 2: criar carreira já nasce só com o nome digitado', () => {
   const dados = createCareerFile({
-    nome: 'Guinsilva', jogador: 'Jogador', nomeRival: 'Rival',
+    nome: 'Guinsilva', nomeRival: 'Rival',
     tipo: 'fogo', starterDecks: decks, colecaoPacotes: 'me06',
   });
   assert.equal(dados.nome, 'Guinsilva');
@@ -74,7 +74,7 @@ test('item 2: renomear nas Configurações renomeia a carreira atual', () => {
   assert.equal(careerSummary(dados, 'guinsilva.json').nome, 'Gui');
   // Outra carreira mantém o nome dela (não é global).
   const outra = createCareerFile({
-    nome: 'Outra', jogador: 'Jogador', nomeRival: 'Rival',
+    nome: 'Outra', nomeRival: 'Rival',
     tipo: 'agua', starterDecks: decks, colecaoPacotes: 'me06',
   });
   assert.equal(syncPlayerName(profile, outra), 'Outra');
@@ -98,8 +98,6 @@ test('item 2: sem "Jogador: Jogador" no cabeçalho nem na lista', () => {
     '<strong>${esc(r.nome)}</strong> — ${esc(r.jogador'));
   // Batalha usa o mesmo nome vigente.
   assert.ok(mainJs.includes('nomes: [nomeJogador(), nomeOponente]'));
-  assert.equal(nomeSignificativo('Jogador'), '');
-  assert.equal(nomeSignificativo('Guinsilva'), 'Guinsilva');
 });
 
 // ---------- Item 1: menu de topo = menus da Carreira ----------
@@ -203,7 +201,7 @@ test('item 4: botão abaixo de Cartas novas recentes abre a coleção do rival',
     possuidas: id === 'me06-001' ? 6 : 0, noDeck: 0,
   }));
   const filtradas = filtrarCartasEditor(entradas,
-    { formato: 'todas', soPossuidas: true })
+    { formato: 'expandido', soPossuidas: true })
     .filter((c) => c.possuidas > 0);
   assert.deepEqual(filtradas.map((c) => c.id), ['me06-001']);
 });
@@ -228,7 +226,7 @@ test('item 5: título sem (60/60) e botão Copiar deck ao lado', () => {
 test('v0.11.5: versão, textos novos nas 6 línguas, save schema 5', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
     for (const chave of ['visualizarColecaoRival', 'colecaoDoRival',
         'copiarDeck', 'navCatalog', 'batalhaContraIA', 'batalhar',
         'outrasBatalhas', 'abrirPacotesX', 'confirmarVendaTitulo']) {
@@ -238,5 +236,5 @@ test('v0.11.5: versão, textos novos nas 6 línguas, save schema 5', () => {
   const contagens = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(contagens.every((n) => n === contagens[0]),
     `chaves: ${contagens}`);
-  assert.ok(indexHtml.includes('v0.16.5'));
+  assert.ok(indexHtml.includes('v0.16.7'));
 });

@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createCareerFile, migrateCareerFile, applyBattleReward, SCHEMA_VERSION,
+  createCareerFile, normalizarArquivoCarreira, applyBattleReward, SCHEMA_VERSION,
 } from '../jogo/js/core/save.js';
 import { validateDeck } from '../jogo/js/core/decks.js';
 import { collectionCount } from '../jogo/js/core/packs.js';
@@ -14,7 +14,7 @@ const cards = JSON.parse(readFileSync(new URL('../jogo/data/cartas.en.json', imp
 
 test('carreira nova: coleção normalizada, 5 pacotes iniciais da coleção nova, deck selecionado', () => {
   const file = createCareerFile({
-    nome: 'Teste', jogador: 'Guinsilva', nomeRival: 'Rival', tipo: 'grama',
+    nome: 'Teste', nomeRival: 'Rival', tipo: 'grama',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   assert.equal(file.versao, SCHEMA_VERSION);
@@ -30,28 +30,24 @@ test('carreira nova: coleção normalizada, 5 pacotes iniciais da coleção nova
   assert.equal(v.valido, true, JSON.stringify(v));
 });
 
-test('migração de save v0.2.2: coleção antiga vira variantes sem perder cópias', () => {
-  const antigo = createCareerFile({
-    nome: 'Antiga', jogador: 'Guinsilva', nomeRival: 'Rival', tipo: 'fogo',
+test('save antigo recusado; coleção atual normaliza variantes', () => {
+  const atual = createCareerFile({
+    nome: 'Atual', nomeRival: 'Rival', tipo: 'fogo',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
-  antigo.versao = 3;
-  antigo.colecao = { 'me06-018': 4, 'me06-020': 2 };
-  delete antigo.deckSelecionado;
-  antigo.carreira.pacotes = [{ colecao: 'me06', quantidade: 3 }];
-  antigo.carreira.rival.inventario = { 'me06-001': 2 };
-  const migrado = migrateCareerFile(JSON.parse(JSON.stringify(antigo)));
-  assert.equal(migrado.versao, SCHEMA_VERSION);
-  assert.equal(collectionCount(migrado.colecao, 'me06-018'), 4);
-  assert.equal(migrado.colecao['me06-018'].normal, 4);
-  assert.equal(migrado.deckSelecionado, 'deck-inicial');
-  assert.equal(migrado.carreira.pacotes[0].quantidade, 3);
-  assert.equal(collectionCount(migrado.carreira.rival.inventario, 'me06-001'), 2);
+  atual.colecao = { 'me06-018': 4, 'me06-020': 2 };
+  const normalizado = normalizarArquivoCarreira(
+    JSON.parse(JSON.stringify(atual)));
+  assert.equal(normalizado.versao, SCHEMA_VERSION);
+  assert.equal(collectionCount(normalizado.colecao, 'me06-018'), 4);
+  assert.equal(normalizado.colecao['me06-018'].normal, 4);
+  const antigo = { ...atual, versao: 3 };
+  assert.equal(normalizarArquivoCarreira(antigo), null);
 });
 
 test('pacote ganho em batalha: coleção aleatória do Padrão entre me05 e me06', () => {
   const file = createCareerFile({
-    nome: 'Teste', jogador: 'Guinsilva', nomeRival: 'Rival', tipo: 'agua',
+    nome: 'Teste', nomeRival: 'Rival', tipo: 'agua',
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   const r1 = applyBattleReward(file, {

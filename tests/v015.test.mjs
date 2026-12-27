@@ -11,7 +11,7 @@ import {
   limparDeckEditor,
 } from '../jogo/js/core/deckbuilder.js';
 import { STRINGS, t } from '../jogo/js/core/strings.js';
-import { SCHEMA_VERSION, migrateCareerFile, validateCareerFile,
+import { SCHEMA_VERSION, normalizarArquivoCarreira, validateCareerFile,
   createCareerFile } from '../jogo/js/core/save.js';
 
 const texto = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
@@ -26,12 +26,12 @@ test('nome PokéTCGuin e versão v0.15.0 nas 6 línguas, schema 5', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
     assert.equal(STRINGS[l].appTitle, 'PokéTCGuin', l);
-    assert.equal(STRINGS[l].version, 'v0.16.5', l);
+    assert.equal(STRINGS[l].version, 'v0.16.7', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
   }
   assert.ok(indexHtml.includes('<title>PokéTCGuin</title>'));
-  assert.ok(indexHtml.includes('>v0.16.5<'));
+  assert.ok(indexHtml.includes('>v0.16.7<'));
   assert.ok(indexHtml.includes('img/logo-poketcguin.svg'));
 });
 
@@ -98,7 +98,7 @@ test('save da v0.14.5 (sem capa) migra e valida igual', () => {
     nomeRival: 'Azul', tipo: 'agua', starterDecks: decksIniciais,
     colecaoPacotes: 'me06' });
   delete saveAntigo.decksCarreira[0].capa; // como era na v0.14.5
-  const migrado = migrateCareerFile(saveAntigo);
+  const migrado = normalizarArquivoCarreira(saveAntigo);
   assert.deepEqual(validateCareerFile(migrado), []);
   assert.equal(migrado.decksCarreira[0].capa, undefined);
   assert.equal(migrado.nome, 'Guinsilva');

@@ -1,5 +1,37 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.16.7 traz
+
+- **Compatibilidade com saves antigos removida**: o jogo só
+  lê o formato atual de save (schema v5, o das versões a
+  partir da v0.16.5). Importar arquivo de versão antiga dá
+  "save inválido", sem migrar. Saíram a migração do save
+  único antigo, a varredura de resíduo na abertura, a
+  migração da moeda antiga e a limpeza de backups na
+  abertura do executável; o limite permanente de 1 backup
+  por tipo ao gravar continua. `Jogo.exe` recompilado.
+- **Carta em uso clicável para leitura**: durante um efeito
+  de busca, ao olhar a mesa dá para clicar na própria carta
+  de Treinador em uso (dos dois lados) e ler o texto dela,
+  sem perder a escolha pendente nem as seleções feitas.
+- **Sombra da home e dos painéis sem corte**: a área da home
+  recortava a sombra do cartão nas bordas; agora a sombra
+  aparece inteira em todos os lados, também nas telas de
+  painel. No celular deitado a sombra encolhe para a home
+  continuar cabendo inteira.
+- **Cura sem alvo não é mais jogável**: Treinador cuja única
+  ação é curar fica apagado na mão e a IA nunca usa quando
+  nenhum Pokémon elegível tem HP para recuperar (a Superpoção
+  era gasta à toa, até duas vezes no primeiro turno).
+  Habilidade e Estádio só de cura também não ativam com
+  todos de HP cheio. Carta com outro benefício, como
+  remover Condição Especial, continua valendo.
+- **Animação do arrasto parte do ponto da soltura**: ao
+  soltar uma carta arrastada, ela voa daquele ponto até o
+  destino, sem voltar para a origem. Vale para Banco→Ativo,
+  Básico da mão para a mesa, Treinador para a zona em uso
+  e até para cancelar, que volta voando da soltura.
+
 ## O que a v0.16.6 traz
 
 - **Registro da partida não abre sozinho**: vencer não abre mais

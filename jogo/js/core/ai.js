@@ -20,7 +20,7 @@ import {
   ataquesDisponiveis, ferramentasDe, ataqueDef, limiteBanco, temMarcador,
   beneficioAnexarEnergiaDescarte, autoNocauteValeAPena, hasRuleBox,
   candidatosAlternativas, treinadorSemAlvoEvolucao,
-  treinadorSemAlvoDescarte, ehPokemonForaDeJogo,
+  treinadorSemAlvoDescarte, treinadorSemAlvoCura, ehPokemonForaDeJogo,
 } from './battle.js';
 import { canonicalEnergyType } from './energy.js';
 
@@ -805,6 +805,8 @@ function avaliarTreinador(state, i, id) {
   // Pokémon/Energia do tipo no descarte, Max Rod etc.): nunca joga
   // (v0.15.9; o motor também bloqueia).
   if (treinadorSemAlvoDescarte(state, i, eff)) return { util: false };
+  // Cura sem alvo ferido/elegível (Superpoção e afins): nunca joga.
+  if (treinadorSemAlvoCura(state, i, eff)) return { util: false };
   const acoesTreinador = eff?.treinador?.acoes || [];
   for (const acao of acoesTreinador) {
     switch (acao.tipo) {
@@ -1353,11 +1355,11 @@ function aiNextActionInterna(state, i, opcoes = {}) {
         let choices = {};
         if ((habs[h].acoes || [])
             .some((a) => a.tipo === 'anexarEnergiaMaoTipoCurar')) {
-          choices = { alvoBanco: alvoAnexarEnergiaHabilidade(state, i) };
+          choices = { fila: [[alvoAnexarEnergiaHabilidade(state, i)]] };
         } else if ((habs[h].acoes || [])
             .some((a) => a.tipo === 'trocarAtivoProprio')) {
           const troca = melhorTrocaBanco(state, i);
-          if (troca) choices = { alvoBanco: troca.banco.uid };
+          if (troca) choices = { fila: [[troca.banco.uid]] };
         } else {
           const acaoTroca = (habs[h].acoes || [])
             .find((a) => a.tipo === 'trocarBancoTipoEnvenena');
@@ -1366,7 +1368,7 @@ function aiNextActionInterna(state, i, opcoes = {}) {
               (cardDef(state, b.id)?.types || [])
                 .includes(acaoTroca.tipoPokemon) &&
               cardDef(state, b.id)?.name !== acaoTroca.excetoNome);
-            if (troca) choices = { alvoBanco: troca.banco.uid };
+            if (troca) choices = { fila: [[troca.banco.uid]] };
           }
         }
         if (useAbility(state, i, inst.uid, h, choices).ok) {
@@ -1404,7 +1406,7 @@ function aiNextActionInterna(state, i, opcoes = {}) {
         (!estadioTroca || trocaEstadio?.vale) &&
         stadiumUsable(state, i) &&
         useStadium(state, i, trocaEstadio
-          ? { alvoBanco: trocaEstadio.banco.uid } : {}).ok) {
+          ? { fila: [[trocaEstadio.banco.uid]] } : {}).ok) {
       return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
     }
   }
@@ -1427,7 +1429,7 @@ function aiNextActionInterna(state, i, opcoes = {}) {
       if (cand.trocaParaAtacar &&
           erroRecuoNesteTurno(state, i, piloto, rng)) continue;
       const choices = cand.alvo ? { alvo: cand.alvo }
-        : cand.alvoBanco ? { alvoBanco: cand.alvoBanco } : {};
+        : cand.alvoBanco ? { fila: [[cand.alvoBanco]] } : {};
       if (playTrainer(state, i, cand.k, choices).ok) {
         return { tipo: 'treinador', uid: cand.alvo || p.ativo?.uid, carta: cand.id };
       }

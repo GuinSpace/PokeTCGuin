@@ -645,13 +645,6 @@ function restaurar(state, snap) {
 }
 // Executa fn(); se faltar escolha do humano, desfaz tudo e devolve
 // precisaEscolha (nada fica aplicado pela metade).
-// Compatibilidade: choices.busca/alvoBanco antigos viram fila.
-function normalizarChoices(choices = {}) {
-  if (choices.fila) return choices;
-  if (choices.busca) return { ...choices, fila: [choices.busca] };
-  if (choices.alvoBanco) return { ...choices, fila: [[choices.alvoBanco]] };
-  return choices;
-}
 function comEscolhas(state, fn) {
   const snap = snapshot(state);
   // Profundidade: só a ação mais externa limpa as moedas pendentes de
@@ -895,6 +888,108 @@ export function treinadorSemAlvoDescarte(state, i, eff) {
     }
     return temAlvo(acao.filtro);
   });
+}
+
+// Cura sem alvo elegível com dano (Superpoção sv09-158 e afins):
+// carta/efeito cuja única ação é curar não é jogável/ativável com
+// todos os alvos possíveis de HP cheio — apagada na mão, IA não usa
+// e o motor bloqueia, em vez de descartar a carta sem curar nada
+// (o Rival gastou 2 Superpoções no 1º turno sem ninguém ferido).
+// Efeito misto (trocar de Ativo, anexar Energia, comprar junto) não
+// entra: o outro benefício pode justificar o uso. Remover Condição
+// Especial conta como benefício (Crepe de Lumiose, Dama do Centro).
+const ACOES_SO_CURA = new Set([
+  'curarSiMesmo', 'curarTodos', 'curarAtivoPorDescarte', 'curarUmSeu',
+  'curarUmSeuDescartarEnergia', 'curarUmTipo', 'curarCondicaoAtivo',
+  'curarAtivoRecuperarCondicao', 'curarCadaSeu', 'curarCadaBancoSeu',
+  'curarCadaSeuTerminaTurnoSeCurou', 'curarAtivo', 'curarAtivoSeNome',
+  'curarAtivoSeEnergiaMinima', 'curarBanco', 'curarBancoTipo',
+  'curarTudoUmSeu', 'curarTudoUmSeuHpMax', 'curarTudoMegaExEnergiaMao',
+  'curarTudoEvolucoesDescartarEnergias', 'curarBancoPorEnergiaTipoSi',
+  'curarSiNaoRecuaProximoTurno',
+]);
+const temCondicao = (inst) =>
+  Object.values(inst?.condicoes || {}).some(Boolean);
+// Há alvo que de fato se beneficia desta ação de cura agora?
+export function acaoCuraTemAlvo(state, i, acao, origem = null) {
+  const p = state.jogadores[i];
+  const opp = state.jogadores[1 - i];
+  const ferido = (x) => x && x.dano > 0;
+  switch (acao.tipo) {
+    case 'curarSiMesmo':
+    case 'curarSiNaoRecuaProximoTurno':
+      return ferido(origem);
+    case 'curarTodos':
+      return [...allPokemon(p), ...allPokemon(opp)].some(ferido);
+    case 'curarAtivo':
+    case 'curarAtivoPorDescarte':
+    case 'curarAtivoSeNome':
+      return ferido(p.ativo);
+    case 'curarAtivoSeEnergiaMinima':
+      return ferido(p.ativo) &&
+        p.ativo.energias.length >= (acao.minimo || 0);
+    case 'curarCondicaoAtivo':
+    case 'curarAtivoRecuperarCondicao':
+      return ferido(p.ativo) || temCondicao(p.ativo);
+    case 'curarUmSeu':
+    case 'curarUmSeuDescartarEnergia':
+      return allPokemon(p).some(ferido);
+    case 'curarTudoUmSeu':
+      return (acao.somenteBanco ? p.banco : allPokemon(p)).some(ferido);
+    case 'curarUmTipo':
+      return allPokemon(p).some((x) =>
+        (!acao.tipoPokemon ||
+          tiposDe(state, x).includes(acao.tipoPokemon)) &&
+        (ferido(x) || (acao.condicoes && temCondicao(x))));
+    case 'curarCadaSeu':
+    case 'curarCadaSeuTerminaTurnoSeCurou':
+      return allPokemon(p).some((x) => ferido(x) &&
+        (!acao.basico || isBasicPokemon(state, x.id)) &&
+        (!acao.tipoPokemon ||
+          tiposDe(state, x).includes(acao.tipoPokemon)) &&
+        (!acao.marcador || temMarcador(state, x, acao.marcador)));
+    case 'curarCadaBancoSeu':
+      return p.banco.some(ferido);
+    case 'curarBanco':
+      return p.banco.some((x) => ferido(x) &&
+        (!acao.marcadorBanco || temMarcador(state, x, acao.marcadorBanco)));
+    case 'curarBancoTipo':
+      return p.banco.some((x) => ferido(x) &&
+        tiposDe(state, x).includes(acao.tipoPokemon));
+    case 'curarTudoUmSeuHpMax':
+      return allPokemon(p).some((x) => ferido(x) &&
+        remainingHp(state, x) <= acao.hp);
+    case 'curarTudoMegaExEnergiaMao':
+      return allPokemon(p).some((x) => ferido(x) && isMegaEx(state, x.id));
+    case 'curarTudoEvolucoesDescartarEnergias':
+      return allPokemon(p).some((x) =>
+        ferido(x) && isEvolution(state, x.id));
+    case 'curarBancoPorEnergiaTipoSi':
+      return Boolean(origem?.energias
+        .some((e) => e.tipo === acao.tipoEnergia)) &&
+        p.banco.some(ferido);
+    default:
+      return true; // ação fora da lista: não é só cura
+  }
+}
+// Treinador só de cura sem nenhum alvo ferido/elegível agora.
+// Estádio ativável não entra aqui (colocar o Estádio em campo pode
+// valer por si); a ativação é travada em stadiumUsable.
+export function treinadorSemAlvoCura(state, i, eff) {
+  const acoes = eff?.treinador?.acoes || [];
+  if (!acoes.length || eff.treinador.ativavel ||
+      !acoes.every((a) => ACOES_SO_CURA.has(a.tipo))) {
+    return false;
+  }
+  return !acoes.some((a) => acaoCuraTemAlvo(state, i, a));
+}
+// Habilidade ativada/Estádio ativável só de cura, idem.
+export function efeitoSemAlvoCura(state, i, acoes, origem = null) {
+  if (!acoes?.length ||
+      !acoes.every((a) => ACOES_SO_CURA.has(a.tipo))) {
+    return false;
+  }
+  return !acoes.some((a) => acaoCuraTemAlvo(state, i, a, origem));
 }
 
 export function findPokemon(p, uid) {
@@ -1330,7 +1425,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
           passivaAnexar.passiva.split(':').slice(1).join(':')) {
       const ctxTroca = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 };
       const rTroca = runActions(state, i, alvo,
-        [{ tipo: 'trocarBancoOponente' }], normalizarChoices(choices), ctxTroca);
+        [{ tipo: 'trocarBancoOponente' }], choices, ctxTroca);
       if (!rTroca.ok) return rTroca;
       const fimTroca = afterAction(state, i, ctxTroca);
       if (state.fase === 'fim' || state.pendente) return fimTroca;
@@ -1340,7 +1435,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
         tiposDe(state, alvo).includes(eff.tipo))) {
       const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 };
       const r = runActions(state, i, alvo, eff.aoAnexarMao.acoes,
-        normalizarChoices(choices), ctx);
+        choices, ctx);
       if (!r.ok) return r;
       const fimAnexar = afterAction(state, i, ctx);
       if (state.fase === 'fim' || state.pendente) return fimAnexar;
@@ -4357,7 +4452,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'curarUmTipo': {
-        const feridos = allPokemon(p).filter((x) => x.dano > 0 &&
+        const feridos = allPokemon(p).filter((x) =>
+          (x.dano > 0 || (acao.condicoes && temCondicao(x))) &&
           (!acao.tipoPokemon || tiposDe(state, x).includes(acao.tipoPokemon)));
         if (feridos.length) {
           const op = escolherAlvo(state, i, choices, ctx, opcoesDe(feridos, i),
@@ -5696,7 +5792,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'curarTudoMegaExEnergiaMao': {
-        const alvos = allPokemon(p).filter((x) => isMegaEx(state, x.id));
+        const alvos = allPokemon(p).filter((x) => isMegaEx(state, x.id) && x.dano > 0);
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
           (ops) => [...ops].sort((a, b) =>
@@ -10816,6 +10912,10 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
   if (treinadorSemAlvoDescarte(state, i, eff)) {
     return fail('condicaoUso');
   }
+  // Cura sem alvo ferido/elegível (Superpoção e afins): não joga.
+  if (treinadorSemAlvoCura(state, i, eff)) {
+    return fail('condicaoUso');
+  }
   if (eff.treinador?.requerEstadioNome &&
       cardDef(state, state.estadio)?.name !== eff.treinador.requerEstadioNome) {
     return fail('condicaoUso');
@@ -10980,7 +11080,7 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
         'ativoPrevineEfeitosApoiadorTodos');
     if (holderApoiador) state._previneApoiadorPara = 1 - i;
     try {
-      r = runActions(state, i, p.ativo, eff.treinador.acoes, normalizarChoices(choices), ctx);
+      r = runActions(state, i, p.ativo, eff.treinador.acoes, choices, ctx);
     } finally {
       delete state._previneApoiadorPara;
     }
@@ -11026,6 +11126,11 @@ export function stadiumUsable(state, i) {
   // (e não consome o uso do turno). Torre Prisma: descartar 2 da mão;
   // Jardim Misterioso: descartar 1 Energia da mão.
   const p = state.jogadores[i];
+  // Estádio ativável só de cura sem ninguém ferido: não ativa
+  // (Centro Comunitário, Celebratory Fanfare).
+  if (efeitoSemAlvoCura(state, i, eff.acoes || [], p.ativo)) {
+    return false;
+  }
   for (const acao of eff.acoes || []) {
     if (acao.tipo === 'descartarMaoNComprar' &&
         p.mao.length < acao.descartar) return false;
@@ -11055,7 +11160,7 @@ export function useStadium(state, i, choices = {}) {
     log(state, 'logUsouEstadio', { jogador: i, carta: state.estadio });
     const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0,
       deEstadio: true };
-    const r = runActions(state, i, state.jogadores[i].ativo, eff.acoes, normalizarChoices(choices), ctx);
+    const r = runActions(state, i, state.jogadores[i].ativo, eff.acoes, choices, ctx);
     if (!r.ok) return r;
     const fim = afterAction(state, i, ctx);
     if ((eff.terminaTurno || state.aguardandoFimTurno) &&
@@ -11148,6 +11253,8 @@ export function abilityUsable(state, i, inst, habIndex) {
       !(p.banco.includes(inst) && allPokemon(p).some((x) => isMegaEx(state, x.id)))) {
     return false;
   }
+  // Habilidade só de cura sem alvo ferido/elegível: não ativa.
+  if (efeitoSemAlvoCura(state, i, hab.acoes || [], inst)) return false;
   return true;
 }
 export function useAbility(state, i, uid, habIndex, choices = {}) {
@@ -11215,7 +11322,7 @@ function usarHabilidadeInterna(state, i, inst, habIndex, choices) {
     }
     ctx.deHabilidade = true;
     log(state, 'logHabilidade', { jogador: i, carta: inst.id, habilidade: habIndex });
-    const r = runActions(state, i, inst, hab.acoes || [], normalizarChoices(choices), ctx);
+    const r = runActions(state, i, inst, hab.acoes || [], choices, ctx);
     if (!r.ok) return r;
     const fimHab = afterAction(state, i, ctx);
     if (hab.terminaTurno && state.fase !== 'fim' && !state.pendente) {
@@ -11637,7 +11744,7 @@ export function attack(state, i, ataqueIndex, choices = {}) {
     for (let k = 0; k < choices.avancarMoedas; k++) rng(state);
   }
   return executarAtaque(state, i, atacante, atacante, ataqueIndex,
-    normalizarChoices(choices), false, parcial);
+    choices, false, parcial);
 }
 
 // Executa o ataque (fonte pode ser outro Pokémon, no Skill Thief).

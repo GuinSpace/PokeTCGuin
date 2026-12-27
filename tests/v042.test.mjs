@@ -174,7 +174,7 @@ test('strings v0.4.2 nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.16.5', lingua);
+    assert.equal(strings.version, 'v0.16.7', lingua);
     assert.ok(strings.ataqueParcialDano && strings.ataqueParcialSemDano &&
       strings.logAtaqueParcial && strings.escolhaPromoverDica, lingua);
   }

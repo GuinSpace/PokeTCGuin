@@ -172,12 +172,12 @@ test('item 4: exibição, crédito, histórico e revanche coerentes', () => {
   assert.ok(!telaBatalhar.includes('textoRecompensaFaixa'));
   assert.ok(mainJs.includes('recompensaEspecialista({'));
   // Crédito ao fim da partida usa o mesmo cálculo (tipo 'rival').
-  const fim = mainJs.slice(mainJs.indexOf('async function finalizarBatalhaSeFim'),
+  const fim = mainJs.slice(mainJs.indexOf('async function finalizarBatalhaInterno'),
     mainJs.indexOf('// Rede de segurança'));
-  assert.ok(fim.includes("rival: batalha.tipoBatalha === 'rival'"));
+  assert.ok(fim.includes("rival: alvo.tipoBatalha === 'rival'"));
   // Histórico grava o valor creditado (com os 25%).
-  assert.ok(fim.includes('recompensa: { moedas: batalha.recompensa.moedas,'));
-  assert.ok(fim.includes('promoId: batalha.recompensa.promoId || null'));
+  assert.ok(fim.includes('recompensa: { moedas: alvo.recompensa.moedas,'));
+  assert.ok(fim.includes('promoId: alvo.recompensa.promoId || null'));
   // Revanche contra o Rival mantém o tipo, então paga igual
   // (v0.12.1: idem p/ 'competitivo').
   assert.ok(mainJs.includes(
@@ -292,29 +292,28 @@ test('item 5: tela Batalhar tem select abaixo do título, sem (60/60)', () => {
 });
 
 // ---------- Item 6: filtro de formato sem "Todas" ----------
-test('item 6: normalização do filtro (todas antigo vira Expandido)', () => {
+test('item 6: normalização do filtro (só Padrão/Expandido)', () => {
   assert.equal(normalizarFiltroFormato('padrao'), 'padrao');
   assert.equal(normalizarFiltroFormato('expandido'), 'expandido');
-  assert.equal(normalizarFiltroFormato('todas'), 'expandido');
+  assert.equal(normalizarFiltroFormato('todas'), 'padrao');
   assert.equal(normalizarFiltroFormato(undefined), 'padrao');
   assert.equal(normalizarFiltroFormato('lixo'), 'padrao');
   assert.equal(normalizarFiltroFormato('lixo', 'expandido'), 'expandido');
-  // Carta fora do Padrão (30th-c): só no Expandido — e 'todas'
-  // antigo se comporta como Expandido, não como "tudo".
+  // Carta fora do Padrão (30th-c): só no Expandido.
   const classica = cartas['30th-c-023'];
   assert.equal(matchesFormatFilter(classica, 'padrao'), false);
   assert.equal(matchesFormatFilter(classica, 'expandido'), true);
-  assert.equal(matchesFormatFilter(classica, 'todas'), true);
+  assert.equal(matchesFormatFilter(classica, 'todas'), false);
   const padrao = cartas['me06-001'];
   assert.equal(matchesFormatFilter(padrao, 'padrao'), true);
   assert.equal(matchesFormatFilter(padrao, 'expandido'), true);
   // Tipos derivam do formato normalizado (Fada só no Expandido).
   assert.ok(!tiposPresentes(cartas, 'padrao').includes('Fairy'));
   assert.ok(tiposPresentes(cartas, 'expandido').includes('Fairy'));
-  assert.ok(tiposPresentes(cartas, 'todas').includes('Fairy'));
+  assert.ok(!tiposPresentes(cartas, 'todas').includes('Fairy'));
 });
 
-test('item 6: grade filtra Padrão/Expandido e trata estado antigo', () => {
+test('item 6: grade filtra Padrão/Expandido', () => {
   const entradas = ['me06-001', '30th-c-023', 'sv05-022'].map((id) => ({
     id, card: cartas[id], nome: cartas[id].name, possuidas: 4, noDeck: 0,
   }));
@@ -323,8 +322,7 @@ test('item 6: grade filtra Padrão/Expandido e trata estado antigo', () => {
   assert.deepEqual(ids('padrao'), ['me06-001']);
   assert.deepEqual(ids('expandido'),
     ['30th-c-023', 'me06-001', 'sv05-022']);
-  // Estado salvo/antigo 'todas' = Expandido (mostrava tudo).
-  assert.deepEqual(ids('todas'), ids('expandido'));
+  assert.deepEqual(ids('todas'), ids('padrao'));
 });
 
 test('item 6: telas sem botão Todas; catálogo nasce em Padrão', () => {
@@ -358,11 +356,11 @@ test('item 6: telas sem botão Todas; catálogo nasce em Padrão', () => {
 // ---------- Versão, línguas, save, coroa ----------
 test('v0.11.7: versão, textos nas 6 línguas, schema 5, coroa intacta', () => {
   assert.equal(SCHEMA_VERSION, 5);
-  assert.ok(indexHtml.includes('v0.16.5'));
+  assert.ok(indexHtml.includes('v0.16.7'));
   const chaves = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(chaves.every((n) => n === chaves[0]), chaves.join(','));
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
     for (const chave of ['semRecompensa', 'semRecompensaEspectador',
       'escolherDeckBatalhas']) {
       assert.ok(STRINGS[lingua][chave], `${lingua}:${chave}`);

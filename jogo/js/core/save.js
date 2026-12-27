@@ -1,8 +1,6 @@
-// Save versionado (v5, v0.10): saves múltiplos de Carreira.
-// v0.10: Guinsilva recomeçou do zero; o formato pode mudar sem
-// compatibilidade com versões anteriores (rival completo no save).
-// v0.3: coleção com variantes foil/reverse, vários decks compartilhando
-// cópias, deck selecionado para batalha e pacotes com origem.
+// Save atual (schema v5): saves múltiplos de Carreira.
+// Só o formato vigente é suportado; saves de versões antigas não
+// são migrados.
 //
 // O que é GLOBAL (save/perfil.json):
 //   configurações (língua do jogo inteiro, nome do rival; o nome do
@@ -13,8 +11,7 @@
 //   progresso da Carreira (moedas, pacotes, medalhas, rival), coleção,
 //   decks da Carreira e histórico de batalhas.
 // Assim dá para ter quantas carreiras quiser, escolhendo qual arquivo
-// carregar, sem apagar nada. O save único antigo (save/save.json, v1/v2)
-// é migrado automaticamente na primeira abertura, sem ser apagado.
+// carregar, sem apagar nada.
 import { DEFAULT_LANGUAGE, isSupportedLanguage } from './i18n.js';
 import { rivalTypeFor, STARTER_TYPES } from './rival.js';
 import { normalizeCollection, addToCollection } from './packs.js';
@@ -23,19 +20,10 @@ import {
 } from './loja.js';
 import { normalizarConfigJanela } from './plataforma-ui.js';
 import {
-  migrarSelecaoMoedas, normalizarMoedasPersonalizadas,
+  normalizarSelecaoMoedas, normalizarMoedasPersonalizadas,
 } from './coin.js';
 
 export const SCHEMA_VERSION = 5;
-
-// Nomes-placeholder que nunca são o nome de verdade do jogador
-// (v0.11.4): o padrão de cada língua e o genérico de carreira.
-const NOMES_PLACEHOLDER = ['Jogador', 'Player', 'Jugador', 'Joueur',
-  'Spieler', 'Giocatore', 'Carreira', ''];
-export function nomeSignificativo(nome) {
-  const limpo = String(nome ?? '').trim();
-  return NOMES_PLACEHOLDER.includes(limpo) ? '' : limpo;
-}
 
 // ---------- Perfil global ----------
 export function defaultProfile() {
@@ -45,9 +33,7 @@ export function defaultProfile() {
     criadoEm: new Date().toISOString(),
     configuracoes: {
       lingua: DEFAULT_LANGUAGE,
-      // Sem nomeJogador (v0.11.5): o nome do jogador é o nome da
-      // carreira, guardado só nela. O padrão antigo ('Jogador')
-      // vazava p/ o save e divergia do nome digitado.
+      // O nome do jogador é o nome da carreira, guardado só nela.
       nomeRival: 'Rival',
       // Cara da moeda: chaves marcadas nos checkboxes (vazia =
       // aleatório entre todas) + imagens próprias adicionadas
@@ -63,56 +49,46 @@ export function defaultProfile() {
     cartasPersonalizadas: [],
     efeitosPersonalizados: {},
     ultimaCarreira: null,
-    migradoDeLegado: false,
   };
 }
 
-export function migrateProfile(raw) {
+export function normalizarPerfil(raw) {
   const base = defaultProfile();
-  if (!raw || typeof raw !== 'object') return base;
-  const profile = { ...base, ...raw, tipo: 'perfil' };
-  profile.configuracoes = { ...base.configuracoes, ...(raw.configuracoes || {}) };
-  if (raw.configuracoes && !raw.configuracoes.lingua && raw.configuracoes.linguaCartas) {
-    profile.configuracoes.lingua = raw.configuracoes.linguaCartas;
-  }
-  delete profile.configuracoes.linguaCartas;
-  if (!isSupportedLanguage(profile.configuracoes.lingua)) {
-    profile.configuracoes.lingua = DEFAULT_LANGUAGE;
-  }
-  // v0.11.5: resíduo removido dos dados — perfil antigo com
-  // nomeJogador (padrão 'Jogador' ou espelho da carreira) perde o
-  // campo na migração; o nome vigente vem da carreira carregada.
-  delete profile.configuracoes.nomeJogador;
-  if (!profile.configuracoes.nomeRival) profile.configuracoes.nomeRival = 'Rival';
-  // Cara da moeda: seleção por checkbox; a escolha única antiga
-  // (pokemonMoeda) migra p/ seleção de uma e o campo antigo sai.
-  profile.configuracoes.moedasSelecionadas =
-    migrarSelecaoMoedas(profile.configuracoes);
-  profile.configuracoes.moedasPersonalizadas =
-    normalizarMoedasPersonalizadas(
-      profile.configuracoes.moedasPersonalizadas);
-  delete profile.configuracoes.pokemonMoeda;
-  profile.configuracoes.janela =
-    normalizarConfigJanela(profile.configuracoes.janela);
-  profile.decksLivres = Array.isArray(raw.decksLivres) ? raw.decksLivres : [];
-  profile.cartasPersonalizadas = Array.isArray(raw.cartasPersonalizadas)
-    ? raw.cartasPersonalizadas : [];
-  profile.efeitosPersonalizados =
-    raw.efeitosPersonalizados && typeof raw.efeitosPersonalizados === 'object'
-      ? raw.efeitosPersonalizados : {};
-  profile.ultimaCarreira = raw.ultimaCarreira || null;
-  profile.migradoDeLegado = Boolean(raw.migradoDeLegado);
-  profile.versao = SCHEMA_VERSION;
-  delete profile.carreira;
-  delete profile.colecao;
-  delete profile.decksCarreira;
-  return profile;
+  if (!raw || typeof raw !== 'object' || raw.versao !== SCHEMA_VERSION ||
+      raw.tipo !== 'perfil') return base;
+  const cfg = raw.configuracoes && typeof raw.configuracoes === 'object'
+    ? raw.configuracoes : {};
+  return {
+    versao: SCHEMA_VERSION,
+    tipo: 'perfil',
+    criadoEm: typeof raw.criadoEm === 'string' ? raw.criadoEm : base.criadoEm,
+    configuracoes: {
+      lingua: isSupportedLanguage(cfg.lingua)
+        ? cfg.lingua : DEFAULT_LANGUAGE,
+      nomeRival: typeof cfg.nomeRival === 'string' && cfg.nomeRival.trim()
+        ? cfg.nomeRival : 'Rival',
+      moedasSelecionadas: normalizarSelecaoMoedas(cfg.moedasSelecionadas),
+      moedasPersonalizadas:
+        normalizarMoedasPersonalizadas(cfg.moedasPersonalizadas),
+      janela: normalizarConfigJanela(cfg.janela),
+    },
+    decksLivres: Array.isArray(raw.decksLivres) ? raw.decksLivres : [],
+    cartasPersonalizadas: Array.isArray(raw.cartasPersonalizadas)
+      ? raw.cartasPersonalizadas : [],
+    efeitosPersonalizados:
+      raw.efeitosPersonalizados &&
+        typeof raw.efeitosPersonalizados === 'object'
+        ? raw.efeitosPersonalizados : {},
+    ultimaCarreira: typeof raw.ultimaCarreira === 'string'
+      ? raw.ultimaCarreira : null,
+  };
 }
 
 export function validateProfile(profile) {
   const errors = [];
   if (!profile || typeof profile !== 'object') return ['Perfil não é um objeto'];
-  if (typeof profile.versao !== 'number') errors.push('Falta "versao" numérica');
+  if (profile.versao !== SCHEMA_VERSION) errors.push('Versão de save não suportada');
+  if (profile.tipo !== 'perfil') errors.push('Perfil com tipo inválido');
   if (!profile.configuracoes || typeof profile.configuracoes !== 'object') {
     errors.push('Falta "configuracoes"');
   } else if (!isSupportedLanguage(profile.configuracoes.lingua)) {
@@ -142,7 +118,7 @@ export function isSafeCareerFilename(arquivo) {
   return typeof arquivo === 'string' && /^[a-z0-9][a-z0-9-]*\.json$/.test(arquivo);
 }
 
-export function createCareerFile({ nome, jogador, nomeRival, tipo, starterDecks, colecaoPacotes }) {
+export function createCareerFile({ nome, nomeRival, tipo, starterDecks, colecaoPacotes }) {
   if (!STARTER_TYPES.includes(tipo)) throw new Error(`Tipo inicial inválido: ${tipo}`);
   const rivalTipo = rivalTypeFor(tipo);
   const deckJogador = starterDecks[tipo];
@@ -155,12 +131,7 @@ export function createCareerFile({ nome, jogador, nomeRival, tipo, starterDecks,
     colecaoBruta[e.id] = Math.max(colecaoBruta[e.id] || 0, e.quantidade);
   }
   const colecao = normalizeCollection(colecaoBruta);
-  // Nome do jogador = nome da carreira, campo ÚNICO (v0.11.5):
-  // sem campo jogador duplicado no arquivo. O parâmetro jogador é
-  // só reserva p/ chamadas antigas; nome digitado 'Jogador' por
-  // escolha dele é nome legítimo da carreira e fica.
-  const nomeFinal = String(nome || '').trim() ||
-    nomeSignificativo(jogador) || String(jogador || 'Carreira').trim();
+  const nomeFinal = String(nome || '').trim() || 'Carreira';
   return {
     versao: SCHEMA_VERSION,
     tipo: 'carreira',
@@ -216,35 +187,26 @@ export function createCareerFile({ nome, jogador, nomeRival, tipo, starterDecks,
   };
 }
 
-export function migrateCareerFile(raw) {
-  if (!raw || typeof raw !== 'object' || !raw.carreira) return null;
+export function normalizarArquivoCarreira(raw) {
+  if (!raw || typeof raw !== 'object' || raw.versao !== SCHEMA_VERSION ||
+      raw.tipo !== 'carreira' || !raw.carreira ||
+      typeof raw.carreira !== 'object') return null;
   const file = { ...raw, tipo: 'carreira', versao: SCHEMA_VERSION };
-  // Nome do jogador = nome da carreira, campo ÚNICO (v0.11.5).
-  // Save no formato do Guinsilva (nome 'Guinsilva', jogador
-  // 'Jogador' padrão) perde o campo jogador na migração — o
-  // resíduo some dos DADOS, não só da tela. Carreira chamada
-  // 'Jogador' por escolha dele mantém o nome dela.
-  const nomeBruto = String(raw.nome || '').trim();
-  file.nome = (nomeBruto && nomeBruto !== 'Carreira' ? nomeBruto : '') ||
-    nomeSignificativo(raw.jogador) || nomeBruto ||
-    String(raw.jogador || 'Carreira').trim();
+  file.nome = String(raw.nome || '').trim() || 'Carreira';
   delete file.jogador;
   file.criadaEm = raw.criadaEm || raw.carreira.criadaEm || new Date().toISOString();
   file.atualizadaEm = raw.atualizadaEm || file.criadaEm;
   file.colecao = normalizeCollection(
     raw.colecao && typeof raw.colecao === 'object' ? raw.colecao : {});
   file.decksCarreira = Array.isArray(raw.decksCarreira) ? raw.decksCarreira : [];
-  // v0.13 (aditivo): save antigo sem os campos ganha padrão vazio/
-  // não sorteada, sem perder nada do que já existia.
+  // Campos do formato atual, normalizados na leitura.
   file.desejadasManuais = normalizarDesejadasManuais(raw.desejadasManuais);
   file.vitrineAvulsas = normalizarVitrine(raw.vitrineAvulsas);
   file.deckSelecionado = file.decksCarreira.some((d) => d.id === raw.deckSelecionado)
     ? raw.deckSelecionado
     : (file.decksCarreira[0]?.id || null);
-  // Histórico limitado às últimas 100 partidas (v0.11): cada entrada
-  // guarda o deck do oponente (60 ids) p/ revanche/cópia; ~1-2 KB por
-  // partida, teto evita save pesado. Entradas antigas (v0.10, sem
-  // deck) continuam válidas, só sem revanche/cópia.
+  // Histórico limitado às últimas 100 partidas: cada entrada guarda
+  // o deck do oponente p/ revanche/cópia; o teto evita save pesado.
   file.historicoBatalhas = (Array.isArray(raw.historicoBatalhas)
     ? raw.historicoBatalhas : []).slice(-100);
   const c = file.carreira;
@@ -263,7 +225,6 @@ export function migrateCareerFile(raw) {
   if (!c.ultimoArquetipo || typeof c.ultimoArquetipo !== 'object') {
     c.ultimoArquetipo = {};
   }
-  // v0.16.0 (aditivo, schema v5): save antigo ganha null.
   if (typeof c.ultimoNomeIA !== 'string' || !c.ultimoNomeIA.trim()) {
     c.ultimoNomeIA = null;
   }
@@ -285,7 +246,8 @@ export function migrateCareerFile(raw) {
 export function validateCareerFile(file) {
   const errors = [];
   if (!file || typeof file !== 'object') return ['Carreira não é um objeto'];
-  if (typeof file.versao !== 'number') errors.push('Falta "versao" numérica');
+  if (file.versao !== SCHEMA_VERSION) errors.push('Versão de save não suportada');
+  if (file.tipo !== 'carreira') errors.push('Carreira com tipo inválido');
   const c = file.carreira;
   if (!c || typeof c !== 'object') {
     errors.push('Falta "carreira"');
@@ -314,30 +276,6 @@ export function careerSummary(file, arquivo) {
   };
 }
 
-// Migração do save único antigo (v1/v2, save/save.json): configurações e
-// itens globais vão para o perfil; a carreira vira arquivo próprio.
-// O arquivo antigo não é apagado.
-export function migrateLegacySave(raw, existentes = []) {
-  const profile = migrateProfile(raw);
-  profile.migradoDeLegado = true;
-  if (!raw || !raw.carreira) return { profile, careerFile: null, arquivo: null };
-  // Nome do save único antigo vira o nome da carreira (campo único);
-  // padrão placeholder não vira nome de verdade.
-  const nomeLegado = nomeSignificativo(raw.configuracoes?.nomeJogador) ||
-    String(raw.configuracoes?.nomeJogador || 'Carreira').trim();
-  const careerFile = migrateCareerFile({
-    nome: nomeLegado,
-    criadaEm: raw.carreira.criadaEm || raw.criadoEm,
-    carreira: raw.carreira,
-    colecao: raw.colecao,
-    decksCarreira: raw.decksCarreira,
-  });
-  const arquivo = uniqueCareerFilename(
-    `${nomeLegado}-${raw.carreira.tipoInicial}`, existentes);
-  profile.ultimaCarreira = arquivo;
-  return { profile, careerFile, arquivo };
-}
-
 // ---------- Recompensas de batalha (sem punição por perder) ----------
 export const BATTLE_REWARDS = {
   aleatoria: { vitoria: { moedas: 400, pacotes: 1 }, derrota: { moedas: 250, pacotes: 0 } },
@@ -349,30 +287,14 @@ export const BATTLE_REWARDS = {
 // Aplica a recompensa na carreira carregada e espelha os pacotes para o
 // rival (ele não tem dinheiro). Pacotes ficam guardados como crédito até
 // a abertura de pacotes existir.
-// Fonte única de verdade do nome do jogador (v0.11.5): o nome da
-// CARREIRA, guardado só no campo nome do arquivo dela. Causa raiz
-// do "Jogador: Jogador": existiam três campos — nome da carreira
-// ('Guinsilva', digitado na criação), jogador da carreira e
-// nomeJogador do perfil (ambos com o padrão 'Jogador') — e a
-// sincronização só olhava jogador/perfil, nunca o nome da
-// carreira. Na v0.11.4 os duplicados passaram a espelhar a
-// carreira; na v0.11.5 eles são REMOVIDOS dos dados: sincronizar
-// apaga jogador/nomeJogador de saves antigos e o nome vigente é
-// sempre carreiraAtual.nome. Trocar o nome nas Configurações
-// renomeia a carreira atual (main.js grava em dados.nome antes de
-// sincronizar). Sem carreira, não há nome guardado (a tela mostra
-// o padrão da língua, sem gravar nada). Retorna o nome vigente
-// ('' sem carreira).
+// Fonte única de verdade do nome do jogador: o nome da carreira,
+// guardado só no campo nome do arquivo dela.
 export function syncPlayerName(profile, careerFile) {
   if (profile?.configuracoes) delete profile.configuracoes.nomeJogador;
   if (!careerFile) return '';
-  const nomeBruto = String(careerFile.nome || '').trim();
-  const nome = (nomeBruto && nomeBruto !== 'Carreira' ? nomeBruto : '') ||
-    nomeSignificativo(careerFile.jogador) || nomeBruto ||
-    String(careerFile.jogador || 'Carreira').trim();
-  careerFile.nome = nome;
+  careerFile.nome = String(careerFile.nome || '').trim() || 'Carreira';
   delete careerFile.jogador;
-  return nome;
+  return careerFile.nome;
 }
 
 export const BONUS_PRIMEIRA_VITORIA = 200;
@@ -480,13 +402,6 @@ export function applyBattleReward(careerFile, {
     cartaOponenteId: cartaOponenteCreditada,
     colecoesPacotes: colecoesDosPacotes,
     colecaoPacote: colecoesDosPacotes[0] || null };
-}
-
-// Compatibilidade com a v0.1 (importação de save antigo).
-export function defaultSave() { return defaultProfile(); }
-export function migrateSave(raw) { return migrateProfile(raw); }
-export function validateSave(save) {
-  return save && save.tipo === 'carreira' ? validateCareerFile(save) : validateProfile(save);
 }
 
 

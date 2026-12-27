@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import {
-  createCareerFile, migrateCareerFile, migrateProfile, defaultProfile,
+  createCareerFile, normalizarArquivoCarreira, normalizarPerfil, defaultProfile,
   syncPlayerName, SCHEMA_VERSION,
 } from '../jogo/js/core/save.js';
 import {
@@ -39,13 +39,12 @@ test('item 1: save Guinsilva/Jogador regravado sem o resíduo', () => {
     starterDecks: decks, colecaoPacotes: 'me06',
   });
   dadosBrutos.jogador = 'Jogador';
-  const perfilBruto = {
-    configuracoes: { lingua: 'pt-BR', nomeJogador: 'Jogador',
-      nomeRival: 'Rival' },
+  const perfilBruto = { versao: SCHEMA_VERSION, tipo: 'perfil',
+    configuracoes: { lingua: 'pt-BR', nomeRival: 'Rival' },
   };
   // Abertura: migração + sincronização, como no iniciar().
-  const dados = migrateCareerFile(dadosBrutos);
-  const profile = migrateProfile(perfilBruto);
+  const dados = normalizarArquivoCarreira(dadosBrutos);
+  const profile = normalizarPerfil(perfilBruto);
   assert.equal(syncPlayerName(profile, dados), 'Guinsilva');
   // Arquivo regravado (o que vai p/ save/): nenhum campo com o
   // padrão antigo, nem os campos duplicados.
@@ -58,15 +57,13 @@ test('item 1: save Guinsilva/Jogador regravado sem o resíduo', () => {
   assert.ok(!JSON.stringify(perfilRegravado).includes('"Jogador"'));
   // Perfil novo também nasce sem o campo.
   assert.equal('nomeJogador' in defaultProfile().configuracoes, false);
-  // Abertura regrava limpo nos arquivos (detecção no bruto).
-  assert.ok(mainJs.includes('arquivosComResiduo'));
-  assert.ok(mainJs.includes('perfilComResiduo'));
-  assert.ok(mainJs.includes(
-    'await storeCareerFile(platform, entrada.arquivo, entrada.dados)'));
+  // Sem varredura de resíduo na abertura.
+  assert.ok(!mainJs.includes('arquivosComResiduo'));
+  assert.ok(!mainJs.includes('perfilComResiduo'));
 });
 
 test('item 1: carreira chamada "Jogador" por escolha mantém o nome', () => {
-  const dados = migrateCareerFile({
+  const dados = normalizarArquivoCarreira({
     ...createCareerFile({
       nome: 'Jogador', nomeRival: 'Rival', tipo: 'fogo',
       starterDecks: decks, colecaoPacotes: 'me06',
@@ -75,18 +72,12 @@ test('item 1: carreira chamada "Jogador" por escolha mantém o nome', () => {
   });
   assert.equal(dados.nome, 'Jogador');
   assert.equal('jogador' in dados, false);
-  const profile = migrateProfile({
-    configuracoes: { lingua: 'pt-BR', nomeJogador: 'Jogador' },
-  });
+  const profile = normalizarPerfil({ versao: SCHEMA_VERSION,
+    tipo: 'perfil', configuracoes: { lingua: 'pt-BR' } });
   assert.equal(syncPlayerName(profile, dados), 'Jogador');
   assert.equal(dados.nome, 'Jogador');
-  // Leitura de save antigo sem nome da carreira usa o jogador
-  // significativo, sem quebrar.
-  const semNome = migrateCareerFile({
-    nome: '', jogador: 'Gui',
-    carreira: dados.carreira, colecao: {}, decksCarreira: [],
-  });
-  assert.equal(semNome.nome, 'Gui');
+  const semNome = normalizarArquivoCarreira({ ...dados, nome: '' });
+  assert.equal(semNome.nome, 'Carreira');
   assert.equal('jogador' in semNome, false);
 });
 
@@ -255,7 +246,7 @@ test('item 6: Treinador/Energia volta o Tipo p/ Todos; Pokémon não restaura', 
     id, card: cartas[id], nome: cartas[id].name, possuidas: 1, noDeck: 0,
   }));
   const treinadores = filtrarCartasEditor(entradas,
-    { formato: 'todas', categoria: 'Trainer', tipo: 'todos' });
+    { formato: 'expandido', categoria: 'Trainer', tipo: 'todos' });
   assert.ok(treinadores.length > 0);
   assert.ok(treinadores.every((c) => c.card.category === 'Trainer'));
   // Construtor e catálogo (incl. coleção do rival) usam o helper.
@@ -301,7 +292,7 @@ test('item 7: salvar deck permanece na edição daquele deck', () => {
 test('v0.11.5: versão e textos novos nas 6 línguas, schema 5, coroa intacta', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
     for (const chave of ['batalhar', 'outrasBatalhas', 'abrirPacotesX',
         'confirmarVendaTitulo', 'confirmarVendaCarta',
         'confirmarVendaRepetidas', 'confirmarVendaBotao']) {
@@ -311,7 +302,7 @@ test('v0.11.5: versão e textos novos nas 6 línguas, schema 5, coroa intacta', 
   const contagens = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(contagens.every((n) => n === contagens[0]),
     `chaves: ${contagens}`);
-  assert.ok(indexHtml.includes('v0.16.5'));
+  assert.ok(indexHtml.includes('v0.16.7'));
   const coroa = readFileSync(
     new URL('../jogo/img/moeda-coroa.png', import.meta.url));
   assert.equal(createHash('md5').update(coroa).digest('hex'),

@@ -9,7 +9,7 @@ import {
   adicionarMoedaPersonalizada, removerMoedaPersonalizada,
   normalizarMoedasPersonalizadas, MOEDAS_REMOVIDAS,
 } from '../jogo/js/core/coin.js';
-import { migrateProfile } from '../jogo/js/core/save.js';
+import { normalizarPerfil } from '../jogo/js/core/save.js';
 import { STRINGS } from '../jogo/js/core/strings.js';
 
 const embutidas = JSON.parse(readFileSync(
@@ -82,16 +82,17 @@ test('moeda: imagem própria nasce marcada e pode ser removida', () => {
   ]), []);
 });
 
-test('moeda: migração da escolha antiga, inclusive sprite removido', () => {
-  const perfil = migrateProfile({ configuracoes: {
-    pokemonMoeda: 10326, // Meowstic Female Mega, sprite repetido
-    moedasPersonalizadas: [
-      { chave: 'custom-a', nome: 'A', imagem: imgCustom }],
-  } });
-  assert.deepEqual(perfil.configuracoes.moedasSelecionadas, ['10314']);
+test('moeda: seleção atual normaliza sprite removido; campo antigo ignorado', () => {
+  const perfil = normalizarPerfil({ versao: 5, tipo: 'perfil',
+    configuracoes: {
+      pokemonMoeda: 10326,
+      moedasPersonalizadas: [
+        { chave: 'custom-a', nome: 'A', imagem: imgCustom }],
+    } });
+  assert.deepEqual(perfil.configuracoes.moedasSelecionadas, []);
   assert.equal(perfil.configuracoes.moedasPersonalizadas.length, 1);
-  const selecao = migrateProfile({ configuracoes: {
-    moedasSelecionadas: ['25', '25', 10116] } });
+  const selecao = normalizarPerfil({ versao: 5, tipo: 'perfil',
+    configuracoes: { moedasSelecionadas: ['25', '25', 10116] } });
   assert.deepEqual(selecao.configuracoes.moedasSelecionadas,
     ['25', '658'], 'sem repetição e removida aponta p/ a mantida');
 });

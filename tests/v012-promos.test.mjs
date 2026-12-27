@@ -291,7 +291,8 @@ test('Celebratory Fanfare: cura 10 de cada um e só encerra se curou', () => {
   semDano.jogadores[1].ativo = tanque();
   semDano.jogadores[1].banco = [];
   semDano.estadio = 'mep-028';
-  assert.equal(useStadium(semDano, 0).ok, true);
+  // Sem ninguém ferido, nem ativa (cura sem alvo não é usável).
+  assert.equal(useStadium(semDano, 0).ok, false);
   assert.equal(semDano.jogadorAtual, 0);
 });
 

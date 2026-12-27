@@ -55,7 +55,7 @@ test('motor nunca pega mais que o máximo, mesmo se a UI mandar mais', () => {
   const maoAntes = eu.mao.length;
   const r1 = playTrainer(state, 0, eu.mao.length - 1, {});
   const todos = r1.precisaEscolha.opcoes.map((o) => o.indice);
-  const r2 = playTrainer(state, 0, eu.mao.length - 1, { busca: todos });
+  const r2 = playTrainer(state, 0, eu.mao.length - 1, { fila: [todos] });
   assert.equal(r2.ok, true);
   // Saiu o Arão da mão (-1) e entraram só 3 cartas buscadas.
   assert.equal(eu.mao.length, maoAntes - 1 + 3);

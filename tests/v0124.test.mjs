@@ -159,7 +159,7 @@ test('competitivo paga carta do oponente em vez de promo; resto igual', () => {
   assert.equal(collectionCount(outra.colecao, comp.cartaOponenteId), 0);
   // Banner, histórico e chance exibida usam a carta do oponente.
   assert.match(mainJs, /recompensaCartaOponenteRecebida/);
-  assert.match(mainJs, /cartaOponenteId: batalha\.recompensa\.cartaOponenteId/);
+  assert.match(mainJs, /cartaOponenteId: alvo\.recompensa\.cartaOponenteId/);
   // v0.15.0: chance não é exibida; só a carta recebida aparece.
   for (const lingua of LINGUAS) {
     assert.match(STRINGS[lingua].chanceCartaOponente, /\{n\} ?%/, lingua);
@@ -193,7 +193,7 @@ test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
   assert.match(platformJs, /export function shellAntigo/);
   assert.match(mainJs, /shellAntigoAviso/);
   assert.match(indexHtml, /id="aviso-shell"/);
-  assert.ok(indexHtml.includes('>v0.16.5<'));
+  assert.ok(indexHtml.includes('>v0.16.7<'));
   // Direta primeiro (CORS liberado), shell como reserva, erro
   // classificado com detalhe — nunca só "sem internet".
   assert.match(platformJs, /fetchLimitlessDireto/);
@@ -205,7 +205,7 @@ test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
   // PUT 404 (rota desconhecida) não passa por sucesso.
   assert.match(platformJs, /r\.status === 404 && \(!resto\.method/);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
     for (const chave of ['atualizacaoFalhouRede', 'atualizacaoFalhouFonte',
       'atualizacaoFalhouResposta', 'atualizacaoShellAntigo',
       'atualizacaoNaoSalvou', 'shellAntigoAviso']) {

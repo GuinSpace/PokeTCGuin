@@ -46,7 +46,7 @@ test('excluir/limpar confirmam no modal próprio, aviso idem', () => {
   ]) assert.ok(main.includes(trecho), trecho);
   assert.equal((main.match(/mostrarModalConfirmar\(\{/g) || []).length >= 4,
     true);
-  assert.equal((main.match(/mostrarModalAviso\(tr\(/g) || []).length, 7);
+  assert.equal((main.match(/mostrarModalAviso\(tr\(/g) || []).length, 6);
   assert.ok(main.includes('function mostrarModalAviso(texto)'));
   // Excluir/limpar com botão de perigo, cancelar focado.
   assert.ok((main.match(/perigo: true/g) || []).length >= 3);

@@ -21,7 +21,7 @@ import { tiposPresentes } from '../jogo/js/core/format.js';
 import {
   gerarDeckEspecialista, tiposOponenteDisponiveis, TIPOS_OPONENTE,
 } from '../jogo/js/core/especialista.js';
-import { migrateCareerFile, SCHEMA_VERSION } from '../jogo/js/core/save.js';
+import { normalizarArquivoCarreira, SCHEMA_VERSION } from '../jogo/js/core/save.js';
 import { STRINGS } from '../jogo/js/core/strings.js';
 
 const cartas = JSON.parse(readFileSync(
@@ -417,8 +417,8 @@ test('item 9: ativo inválido não salva (botão, modal e teste)', () => {
   assert.ok(mainJs.includes('garantirDeckAtivoValido'));
   assert.ok(mainJs.includes('primeiroDeckJogavel(dados)'));
   // Migração preserva decks/auto e schema continua 5.
-  const migrado = migrateCareerFile({
-    carreira: {}, colecao: {},
+  const migrado = normalizarArquivoCarreira({ versao: SCHEMA_VERSION,
+    tipo: 'carreira', carreira: {}, colecao: {},
     decksCarreira: [{ id: 'a', nome: 'A', cartas: deckInvalidoCartas,
       energiasAuto: ['mee-001'], ordemEnergiasBasicas: ['mee-001'] }],
     deckSelecionado: 'a',
@@ -573,7 +573,7 @@ test('item 10: seleção do oponente sem Fada e dinâmica por formato', () => {
 // ---------- Versão e textos ----------
 test('v0.11.3: versão e textos novos nas 6 línguas', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
     for (const chave of ['energiaAuto', 'energiaAutoDesc',
       'deckInvalidoRegras', 'tirarDeckDeUso', 'salvarDeckAtivoInvalido',
       'testarIAIncompleto', 'testeDeckMenor', 'voltarConstrutor',

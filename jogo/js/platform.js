@@ -6,7 +6,6 @@
 //   com a mesma separação perfil/carreira.
 const LS_PROFILE = 'pokemon-tcg-perfil-v3';
 const LS_CAREERS = 'pokemon-tcg-carreiras-v3';
-const LS_LEGACY = 'pokemon-tcg-save-v1';
 
 function token() {
   return new URLSearchParams(location.search).get('t') || '';
@@ -137,13 +136,6 @@ export async function deleteCareerFile(platform, arquivo) {
   const all = lsCareers();
   delete all[arquivo];
   lsStoreCareers(all);
-}
-
-// Save único antigo (v0.1/v0.1.1), para migração automática.
-export async function loadLegacySave(platform) {
-  if (platform === 'desktop') return apiJson(`/api/save?${q()}`);
-  const raw = localStorage.getItem(LS_LEGACY);
-  return raw ? JSON.parse(raw) : null;
 }
 
 export function exportJsonFile(obj, filename) {

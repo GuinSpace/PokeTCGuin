@@ -20,16 +20,10 @@ export function cardFormats(card) {
   return { padrao: !!padrao, expandido: !!expandido };
 }
 
-// Filtro de formato das telas estilo catálogo (v0.11.7): só
-// 'padrao' e 'expandido' — a opção 'todas' saiu porque o Expandido
-// já mostra tudo que é legal nele (no catálogo atual, todas as
-// cartas). Estado antigo 'todas' (filtros em memória de versão
-// anterior ou chamada antiga) mapeia p/ 'expandido', que é o que
-// 'todas' mostrava; valor inválido/ausente cai no padrão da tela
-// (catálogo e construtor nascem em 'padrao').
+// Filtro de formato das telas estilo catálogo: só 'padrao' e
+// 'expandido'; valor inválido/ausente cai no padrão da tela.
 export function normalizarFiltroFormato(filtro, padrao = 'padrao') {
   if (filtro === 'padrao' || filtro === 'expandido') return filtro;
-  if (filtro === 'todas') return 'expandido';
   return padrao === 'expandido' ? 'expandido' : 'padrao';
 }
 
@@ -100,8 +94,7 @@ export const BADGE_LABELS = {
 // Fada legal no Expandido (hoje: M Gardevoir EX da Coleção
 // Clássica); no Padrão ela não existe e não é listada.
 // cards: mapa id->carta ou lista de cartas; formato:
-// 'padrao' | 'expandido' ('todas' antigo mapeia p/ 'expandido',
-// v0.11.7). Tipos canônicos (catálogo EN), ordenados
+// 'padrao' | 'expandido'. Tipos canônicos (catálogo EN), ordenados
 // alfabeticamente como o filtro sempre mostrou.
 export function tiposPresentes(cards, formato = 'expandido') {
   const lista = Array.isArray(cards) ? cards : Object.values(cards || {});

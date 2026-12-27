@@ -96,9 +96,10 @@ test('sem bandeja: fechar a janela encerra tudo', () => {
   assert.ok(shell.includes('SetForegroundWindow(existente)'));
 });
 
-test('backup: 1 arquivo por tipo, antigos limpos na abertura', () => {
+test('backup: 1 arquivo por tipo, sem limpeza na abertura', () => {
   const shell = texto('../shell/Jogo.cpp');
-  assert.ok(shell.includes('pruneAllBackups();'));
+  assert.ok(!shell.includes('pruneAllBackups'));
+  assert.ok(!shell.includes('/api/save'));
   assert.ok(shell.includes('pruneBackupDir(backupDir);'));
   // Só backup-N.json com N >= 2 é apagado; backup-1 e o save
   // principal nunca.

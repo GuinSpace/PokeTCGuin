@@ -72,13 +72,13 @@ const TELAS = [
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.5', l);
+    assert.equal(STRINGS[l].version, 'v0.16.7', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.5';"));
+    "const CACHE = 'poketcguin-v0.16.7';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -136,11 +136,12 @@ test('deck/descarte sobem 8px; nome fora de baixo da mão', () => {
   assert.ok(!bloco.includes('.nome-jogador { bottom:'));
   assert.ok(bloco.includes(
     '.premios-jogador { bottom:calc(var(--mao-visivel) + 50px); }'));
-  // Celular: era + 8, vira + 16 (Prêmios + 40).
+  // Celular: era + 8, vira + 16 (Prêmios + 24, alguns px mais
+  // baixos p/ espelhar o respiro do lado do oponente).
   assert.ok(bloco.includes(
     '.pilhas-jogador { bottom:calc(var(--mao-visivel) + 16px); }'));
   assert.ok(bloco.includes(
-    '.premios-jogador { bottom:calc(var(--mao-visivel) + 40px); }'));
+    '.premios-jogador { bottom:calc(var(--mao-visivel) + 24px); }'));
   // Banco/Energias: reserva segue a parte visível da mão (v0.15.5),
   // então mão em tamanho cheio não cobre banco nem Energias.
   assert.ok(css.includes(

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { defaultSave, migrateSave, validateSave, createCareerFile, validateCareerFile, SCHEMA_VERSION } from '../jogo/js/core/save.js';
+import { defaultProfile, normalizarPerfil, validateProfile, createCareerFile, validateCareerFile, SCHEMA_VERSION } from '../jogo/js/core/save.js';
 import { fallbackChain, pickLocalized } from '../jogo/js/core/i18n.js';
 import { cardFormats, deckBadge, matchesFormatFilter } from '../jogo/js/core/format.js';
 import { rivalTypeFor } from '../jogo/js/core/rival.js';
@@ -12,23 +12,25 @@ const catalogoEn = JSON.parse(readFileSync(new URL('../jogo/data/cartas.en.json'
 const catalogoPt = JSON.parse(readFileSync(new URL('../jogo/data/cartas.pt-BR.json', import.meta.url)));
 
 test('save padrão é válido e versionado', () => {
-  const save = defaultSave();
+  const save = defaultProfile();
   assert.equal(save.versao, SCHEMA_VERSION);
   assert.equal(save.configuracoes.lingua, 'pt-BR');
   assert.equal('nomeJogador' in save.configuracoes, false,
     'sem resíduo nomeJogador no perfil (v0.11.5)');
-  assert.deepEqual(validateSave(save), []);
+  assert.deepEqual(validateProfile(save), []);
 });
 
-test('migração preenche campos faltantes e corrige língua inválida', () => {
-  const save = migrateSave({ versao: 0, configuracoes: { lingua: 'ja' } });
+test('perfil atual normaliza campos e corrige língua inválida', () => {
+  const save = normalizarPerfil({ versao: SCHEMA_VERSION, tipo: 'perfil', configuracoes: { lingua: 'ja' } });
   assert.equal(save.versao, SCHEMA_VERSION);
   assert.equal(save.configuracoes.lingua, 'pt-BR');
   assert.equal('nomeJogador' in save.configuracoes, false,
     'sem resíduo nomeJogador no perfil (v0.11.5)');
   assert.equal(save.configuracoes.nomeRival, 'Rival');
-  assert.deepEqual(validateSave(save), []);
-  assert.deepEqual(validateSave(migrateSave(null)), []);
+  assert.deepEqual(validateProfile(save), []);
+  assert.deepEqual(validateProfile(normalizarPerfil(null)), []);
+  // Save de versão antiga não é migrado: cai no perfil padrão.
+  assert.equal(normalizarPerfil({ versao: 0, configuracoes: { lingua: 'en' } }).configuracoes.lingua, 'pt-BR');
 });
 
 test('fallback de língua mantém o mesmo ID de carta', () => {
@@ -50,7 +52,7 @@ test('selo de formato: marca J é Padrão, marca antiga é Expandido', () => {
   assert.equal(cardFormats(antiga).expandido, true);
   assert.equal(matchesFormatFilter(antiga, 'padrao'), false);
   assert.equal(matchesFormatFilter(antiga, 'expandido'), true);
-  assert.equal(matchesFormatFilter(antiga, 'todas'), true);
+  assert.equal(matchesFormatFilter(antiga, 'todas'), false);
 });
 
 test('deck inicial tem 60 cartas e selo Válido no Padrão', () => {
@@ -79,7 +81,7 @@ test('rival escolhe o tipo forte contra o escolhido', () => {
 
 test('criar Carreira: 1.000 moedas, 5 pacotes, rival espelhado', () => {
   const file = createCareerFile({
-    nome: 'Teste', jogador: 'Jogador', nomeRival: 'Azul', tipo: 'grama',
+    nome: 'Teste', nomeRival: 'Azul', tipo: 'grama',
     starterDecks: decksIniciais, colecaoPacotes: 'me06',
   });
   assert.equal(file.carreira.moedas, 1000);

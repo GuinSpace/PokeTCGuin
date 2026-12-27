@@ -6,7 +6,6 @@
 // Seleção da cara (próxima versão): cada imagem tem checkbox nas
 // Configurações. O sorteio é aleatório só entre as marcadas e fica
 // fixo durante a partida; NENHUMA marcada = aleatório entre todas.
-// A escolha única antiga (pokemonMoeda) migra para seleção de uma.
 
 // Sprites repetidos removidos por imagem idêntica (hash igual):
 // variações cujo Menu Icon não muda da forma mantida. Quem tinha a
@@ -41,7 +40,7 @@ export function listaMoedas(embutidas = [], personalizadas = []) {
 
 const IMAGEM_MOEDA_RE = /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 // Imagem própria já aparada/centralizada pela tela (canvas 256×256);
-// aqui só valida o que entra no save, p/ perfil adulterado/antigo
+// aqui só valida o que entra no save, p/ perfil adulterado
 // não quebrar a grade nem estourar o armazenamento local da web.
 export function normalizarMoedasPersonalizadas(brutas) {
   if (!Array.isArray(brutas)) return [];
@@ -64,8 +63,8 @@ export function normalizarMoedasPersonalizadas(brutas) {
   return saida;
 }
 
-// Seleção salva: chaves marcadas, sem repetição, removida antiga
-// apontando p/ a mantida. Vazia é válida (= todas no sorteio).
+// Seleção salva: chaves marcadas, sem repetição; sprite removido
+// por duplicidade aponta p/ o mantido. Vazia é válida (= todas).
 export function normalizarSelecaoMoedas(bruta) {
   if (!Array.isArray(bruta)) return [];
   const vistas = new Set();
@@ -78,23 +77,6 @@ export function normalizarSelecaoMoedas(bruta) {
     saida.push(chave);
   }
   return saida;
-}
-
-// Migração da configuração: seleção nova vale; senão a escolha
-// única antiga vira seleção de uma; 'aleatorio'/inválido = nenhuma
-// marcada, que no sorteio é aleatório entre todas (como antes).
-export function migrarSelecaoMoedas(cfg = {}) {
-  // Seleção vazia com escolha antiga presente é perfil em
-  // transição (o padrão novo já traz []): a antiga ainda vale.
-  if (Array.isArray(cfg.moedasSelecionadas) &&
-      cfg.moedasSelecionadas.length) {
-    return normalizarSelecaoMoedas(cfg.moedasSelecionadas);
-  }
-  const antiga = cfg.pokemonMoeda;
-  if (typeof antiga === 'number' && Number.isFinite(antiga) && antiga > 0) {
-    return normalizarSelecaoMoedas([String(Math.floor(antiga))]);
-  }
-  return [];
 }
 
 // Pool do sorteio: só as marcadas que existem; nenhuma marcada (ou
@@ -148,16 +130,6 @@ export function removerMoedaPersonalizada(cfg, chave) {
     selecionadas: normalizarSelecaoMoedas(cfg.moedasSelecionadas)
       .filter((c) => c !== alvo),
   };
-}
-
-// Compatibilidade: escolha única antiga sobre a lista embutida.
-export function escolherPokemonMoeda(lista, config, aleatorio = Math.random) {
-  if (!Array.isArray(lista) || !lista.length) return null;
-  const escolhido = lista.find((p) => p.id === Number(config));
-  if (escolhido) return escolhido.id;
-  const indice = Math.min(lista.length - 1,
-    Math.max(0, Math.floor(aleatorio() * lista.length)));
-  return lista[indice].id;
 }
 
 export function iconeMoedaUrl(id) {

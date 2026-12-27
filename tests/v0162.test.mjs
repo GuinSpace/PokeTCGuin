@@ -53,15 +53,15 @@ function batalha(seed = 42) {
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.5', l);
+    assert.equal(STRINGS[l].version, 'v0.16.7', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
     assert.ok(STRINGS[l].deckDuplicado, l);
     assert.ok(STRINGS[l].arquivoExportado, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.5';"));
+    "const CACHE = 'poketcguin-v0.16.7';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -126,7 +126,7 @@ test('Buddy-Buddy Poffin não baixa fóssil p/ o Banco', () => {
     { basico: true, hpMax: 70 }, 'me01-167');
   assert.ok(!candidatos.includes(0)); // índice do fóssil fora
   // Nem forçando o índice do fóssil ele entra.
-  const r2 = playTrainer(state, 0, 0, { busca: [0] });
+  const r2 = playTrainer(state, 0, 0, { fila: [[0]] });
   assert.equal(r2.ok, true);
   assert.ok(!eu.banco.some((b) => b.id === FOSSIL));
 });
@@ -152,7 +152,7 @@ test('Fossil Quarry busca Item Antique e põe no Banco', () => {
   state.estadio = 'me05-076';
   const r1 = useStadium(state, 0, {});
   assert.equal(r1.precisaEscolha?.tipo, 'buscarNoDeck');
-  const r2 = useStadium(state, 0, { busca: [0, 1] });
+  const r2 = useStadium(state, 0, { fila: [[0, 1]] });
   assert.equal(r2.ok, true);
   assert.deepEqual(eu.banco.map((b) => b.id).sort(), [FOSSIL, 'me03-069'].sort());
   assert.ok(!eu.mao.includes(FOSSIL));
@@ -173,7 +173,7 @@ test('Lampent busca Lampent p/ o Banco, não p/ a mão', () => {
   const maoAntes = eu.mao.length;
   const r1 = attack(state, 0, 0, {});
   assert.equal(r1.precisaEscolha?.tipo, 'buscarNoDeck');
-  const r2 = attack(state, 0, 0, { busca: [0, 1] });
+  const r2 = attack(state, 0, 0, { fila: [[0, 1]] });
   assert.equal(r2.ok, true);
   assert.deepEqual(eu.banco.map((b) => b.id), ['me05-037', 'me05-037']);
   assert.equal(eu.mao.length, maoAntes);
@@ -197,7 +197,7 @@ test("Grimsley's Move aceita Evolução Darkness do topo, não fóssil", () => {
   assert.ok(!ids.includes(FOSSIL));
   const indice = r1.precisaEscolha.opcoes
     .find((o) => eu.deck[o.indice] === evolucaoD.id).indice;
-  const r2 = playTrainer(state, 0, 0, { busca: [indice] });
+  const r2 = playTrainer(state, 0, 0, { fila: [[indice]] });
   assert.equal(r2.ok, true);
   assert.deepEqual(eu.banco.map((b) => b.id), [evolucaoD.id]);
 });
@@ -220,7 +220,7 @@ test('recuperação obrigatória do descarte exige 1; "up to" aceita 0', () => {
     ferramentas: [], condicoes: {}, turnoBaixado: 0 };
   const r1 = attack(state, 0, 0, {});
   assert.equal(r1.precisaEscolha?.min, 1);
-  const r2 = attack(state, 0, 0, { busca: [] });
+  const r2 = attack(state, 0, 0, { fila: [[]] });
   assert.equal(r2.ok, true);
   assert.ok(eu.mao.includes('me01-001'));
   assert.ok(!eu.descarte.includes('me01-001'));

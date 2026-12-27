@@ -184,7 +184,7 @@ test('ataques de evoluções anteriores e do Banco aparecem', () => {
 test('versão atual nas 6 línguas, mesmo número de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.16.5', lang);
+    assert.equal(STRINGS[lang].version, 'v0.16.7', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, n, lang);
   }
 });

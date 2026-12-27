@@ -10,7 +10,7 @@ import {
 } from '../jogo/js/core/battle.js';
 import { aiNextAction, PILOTAGEM } from '../jogo/js/core/ai.js';
 import {
-  createCareerFile, migrateCareerFile, applyBattleReward,
+  createCareerFile, normalizarArquivoCarreira, applyBattleReward,
   registrarHistoricoBatalha, HISTORICO_MAX, BONUS_PRIMEIRA_VITORIA,
 } from '../jogo/js/core/save.js';
 import {
@@ -104,7 +104,7 @@ test('histórico limitado às últimas 100 partidas', () => {
   }
   assert.equal(f.historicoBatalhas.length, HISTORICO_MAX);
   assert.equal(f.historicoBatalhas[0].data, 'd30');
-  const migrada = migrateCareerFile(JSON.parse(JSON.stringify(f)));
+  const migrada = normalizarArquivoCarreira(JSON.parse(JSON.stringify(f)));
   assert.equal(migrada.historicoBatalhas.length, HISTORICO_MAX);
   assert.deepEqual(migrada.carreira.estatisticasDificuldade, {});
 });
@@ -180,7 +180,7 @@ test('telas v0.11 ligadas e textos nas 6 línguas', () => {
   assert.match(mainJs, /recompensaEspecialista\(/);
   assert.match(mainJs, /desejadasDaCarreira\(/); // v0.13: manual ♥ + automática
   for (const lang of Object.keys(STRINGS)) {
-    assert.equal(STRINGS[lang].version, 'v0.16.5', lang);
+    assert.equal(STRINGS[lang].version, 'v0.16.7', lang);
     for (const chave of ['batalhaContraIA', 'dificuldade_nivelado',
       'historicoBatalhas', 'revanche', 'copiarDeck', 'deckNaoJogavel',
       'cartaDesejada', 'tipo_Dragon']) {

@@ -88,9 +88,8 @@ static bool writeFileAtomic(const std::wstring& path, const std::string& data) {
 
 // Backups discretos por arquivo: save/backups/<nome>/backup-1.json,
 // UM arquivo por tipo (pedido do Guinsilva). Serve só para
-// recuperar se uma gravação for interrompida/corrompida. A limpeza
-// apaga só backup-N.json com N >= 2 (resíduo das versões que
-// guardavam 3); o save principal e o backup-1 nunca são apagados.
+// recuperar se uma gravação for interrompida/corrompida. Na gravação,
+// qualquer backup-N.json com N >= 2 é removido p/ manter o limite.
 static void pruneBackupDir(const std::wstring& backupDir) {
     WIN32_FIND_DATAW fd;
     HANDLE busca = FindFirstFileW(
@@ -110,20 +109,6 @@ static void pruneBackupDir(const std::wstring& backupDir) {
         if (!digitos) continue;
         if (std::stoi(numero) >= 2)
             DeleteFileW((backupDir + L"\\" + nome).c_str());
-    } while (FindNextFileW(busca, &fd));
-    FindClose(busca);
-}
-
-static void pruneAllBackups() {
-    std::wstring raiz = g_exeDir + L"\\save\\backups";
-    WIN32_FIND_DATAW fd;
-    HANDLE busca = FindFirstFileW((raiz + L"\\*").c_str(), &fd);
-    if (busca == INVALID_HANDLE_VALUE) return;
-    do {
-        std::wstring nome = fd.cFileName;
-        if (nome == L"." || nome == L"..") continue;
-        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)
-            pruneBackupDir(raiz + L"\\" + nome);
     } while (FindNextFileW(busca, &fd));
     FindClose(busca);
 }
@@ -483,16 +468,6 @@ static void handleClient(SOCKET s) {
             sendResponse(s, 200, "application/json", "{\"ok\":true}");
         }
         else sendResponse(s, 500, "application/json", "{\"erro\":\"falha ao gravar\"}");
-    } else if (path == "/api/save" && method == "GET") {
-        // Save único antigo (v0.1/v0.1.1): só leitura, para migração.
-        // O arquivo e os backups antigos nunca são apagados pelo jogo.
-        if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
-        else {
-            std::string data;
-            if (readFile(saveDir + L"\\save.json", data) && !data.empty())
-                sendResponse(s, 200, "application/json; charset=utf-8", data);
-            else sendResponse(s, 404, "application/json", "{}");
-        }
     } else if (method == "GET") {
         if (path == "/" || path.empty()) path = "/index.html";
         // Proteção contra sair da pasta jogo/.
@@ -1039,9 +1014,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
     size_t slash = g_exeDir.find_last_of(L"\\/");
     if (slash != std::wstring::npos) g_exeDir = g_exeDir.substr(0, slash);
     CreateDirectoryW((g_exeDir + L"\\save").c_str(), nullptr);
-    // Migração do limite de backup: versões antigas guardavam 3
-    // por tipo; fica só o backup-1 de cada tipo.
-    pruneAllBackups();
     g_token = makeToken();
 
     WSADATA wsa;

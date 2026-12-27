@@ -158,7 +158,7 @@ test('recompensa não quebra com save antigo incompleto', () => {
 
 test('fim de partida à prova de falha: watchdog, crédito único, sem espera longa', () => {
   // finalizar só marca aplicada DEPOIS de creditar e nunca lança.
-  const fim = mainJs.slice(mainJs.indexOf('async function finalizarBatalhaSeFim'),
+  const fim = mainJs.slice(mainJs.indexOf('async function finalizarBatalhaInterno'),
     mainJs.indexOf('function garantirRevisaoBatalha'));
   assert.ok(fim.indexOf('applyBattleReward') <
     fim.indexOf('recompensaAplicada = true', fim.indexOf('applyBattleReward')),
@@ -199,7 +199,7 @@ test('strings v0.6 nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.16.5', lingua);
+    assert.equal(strings.version, 'v0.16.7', lingua);
     assert.ok(strings.erroSalvarRecompensa, lingua);
   }
 });
@@ -255,5 +255,5 @@ test('fim do turno da IA redesenha depois de liberar iaJogando', () => {
   // o aviso "oponente jogando" preso mesmo já sendo a vez do jogador.
   const ia = mainJs.slice(mainJs.indexOf('async function rodarTurnoIA'),
     mainJs.indexOf('async function aposAcaoBatalha'));
-  assert.match(ia, /batalha\.iaJogando = false;[\s\S]*?telaBatalha\(\)/);
+  assert.match(ia, /alvo\.iaJogando = false;[\s\S]*?telaBatalha\(\)/);
 });

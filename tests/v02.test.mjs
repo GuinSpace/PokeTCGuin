@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  createCareerFile, migrateLegacySave, uniqueCareerFilename, slugify,
+  createCareerFile, normalizarArquivoCarreira, normalizarPerfil,
+  uniqueCareerFilename, slugify,
   isSafeCareerFilename, applyBattleReward, careerSummary, validateCareerFile,
   validateProfile,
 } from '../jogo/js/core/save.js';
@@ -21,7 +22,7 @@ const css = readFileSync(new URL('../jogo/css/app.css', import.meta.url), 'utf8'
 
 function novaCarreira(nome = 'Guinsilva', tipo = 'grama') {
   return createCareerFile({
-    nome, jogador: 'Guinsilva', nomeRival: 'Azul', tipo,
+    nome, nomeRival: 'Azul', tipo,
     starterDecks: decks, colecaoPacotes: 'me06',
   });
 }
@@ -53,33 +54,13 @@ test('saves múltiplos: nomes de arquivo únicos e seguros', () => {
   assert.equal(resumo.pacotes, 5);
 });
 
-test('migração do save único antigo sem perder nada', () => {
+test('save único antigo não é suportado', () => {
   const legado = {
-    versao: 2, criadoEm: '2026-12-18T00:00:00Z',
-    configuracoes: { lingua: 'pt-BR', nomeJogador: 'Guinsilva', nomeRival: 'Azul' },
-    carreira: {
-      criadaEm: '2026-12-18T00:00:00Z', tipoInicial: 'agua', moedas: 777,
-      pacotes: [{ colecao: 'me06', quantidade: 5 }], medalhas: [],
-      rival: { nome: 'Azul', tipo: 'grama', inventario: {}, excedentes: {}, deck: decks.grama.cartas },
-    },
-    colecao: { 'me06-025': 4 }, decksLivres: [], decksCarreira: [decks.agua],
-    cartasPersonalizadas: [], efeitosPersonalizados: {},
+    versao: 2, configuracoes: { lingua: 'en' },
+    carreira: { tipoInicial: 'agua', moedas: 777 },
   };
-  const { profile, careerFile, arquivo } = migrateLegacySave(legado, []);
-  assert.equal(arquivo, 'guinsilva-agua.json');
-  assert.equal('nomeJogador' in profile.configuracoes, false,
-    'nome legado vira nome da carreira, sem resíduo no perfil');
-  assert.equal(profile.ultimaCarreira, arquivo);
-  assert.deepEqual(validateProfile(profile), []);
-  assert.equal(careerFile.carreira.moedas, 777);
-  assert.equal(careerFile.colecao['me06-025'].normal, 4);
-  assert.equal(careerFile.nome, 'Guinsilva');
-  assert.equal('jogador' in careerFile, false);
-  assert.deepEqual(validateCareerFile(careerFile), []);
-  // Sem carreira antiga: só perfil.
-  const sem = migrateLegacySave({ configuracoes: { lingua: 'en' }, carreira: null }, []);
-  assert.equal(sem.careerFile, null);
-  assert.equal(sem.profile.configuracoes.lingua, 'en');
+  assert.equal(normalizarArquivoCarreira(legado), null);
+  assert.equal(normalizarPerfil(legado).configuracoes.lingua, 'pt-BR');
 });
 
 test('recompensas: vitória 400+pacote, derrota 250, espelha p/ rival', () => {

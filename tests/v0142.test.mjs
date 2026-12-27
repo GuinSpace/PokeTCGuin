@@ -171,8 +171,8 @@ test('construtor, catálogo/rival e coleção e venda ligam o helper do tipo', (
 
 test('versão v0.15.0 nas 6 línguas e no index; schema do save intacto', () => {
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
   assert.equal(SCHEMA_VERSION, 5, 'save compatível com a v0.15.0');
 });

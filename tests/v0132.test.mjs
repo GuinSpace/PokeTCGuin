@@ -126,9 +126,9 @@ test('pop-up de leitura: vender, desejar e proteger', () => {
 
 test('versão v0.13.2 nas 6 línguas e no index', () => {
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.5<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
 });
 
 // ---------- Itens 6 e 7 ----------

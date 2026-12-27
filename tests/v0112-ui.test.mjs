@@ -20,7 +20,7 @@ import {
   cardDef, limiteBanco, habilidadesDef, isBasicEnergyId, canEvolveOnto,
   trainerSupported, effectDef, temMarcador, isFirstPlayerFirstTurn,
   custoDescartarMaoTreinador, endTurn, retreat, evolve, resolvePending,
-  treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte,
+  treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura,
   hpMax, ferramentasDe, remainingHp,
 } from '../jogo/js/core/battle.js';
 import { rotacaoCondicao, estadoBarraVida } from '../jogo/js/core/coin.js';
@@ -478,12 +478,13 @@ test('integração 3: custo impagável, Tomo sem par e Naveen sem deck apagados'
     'canEvolveOnto', 'trainerSupported', 'effectDef', 'temMarcador',
     'isFirstPlayerFirstTurn', 'custoDescartarMaoTreinador',
     'treinadorSemAlvoEvolucao', 'treinadorSemAlvoDescarte',
+    'treinadorSemAlvoCura',
     `${extrairFuncao('alvosValidos')}\nreturn alvosValidos;`)(
     { state, espectador: false }, () => null, () => false, cardDef,
     isBasicPokemon, limiteBanco, habilidadesDef, isBasicEnergyId,
     canEvolveOnto, trainerSupported, effectDef, temMarcador,
     isFirstPlayerFirstTurn, custoDescartarMaoTreinador,
-    treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoDescarte);
+    treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura);
   const jogavel = (state, idx = 0) => {
     const a = alvosDe(state)(idx);
     return a.uids.size > 0 || a.zonas.size > 0;

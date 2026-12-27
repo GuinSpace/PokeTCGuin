@@ -21,7 +21,7 @@ import {
 } from '../jogo/js/core/packs.js';
 import { validateDeck } from '../jogo/js/core/decks.js';
 import {
-  createCareerFile, migrateCareerFile, SCHEMA_VERSION,
+  createCareerFile, normalizarArquivoCarreira, SCHEMA_VERSION,
 } from '../jogo/js/core/save.js';
 import { STRINGS } from '../jogo/js/core/strings.js';
 
@@ -244,8 +244,8 @@ test('primeira vitrine sorteia ao abrir a loja e persiste no save', () => {
   assert.equal(segunda.sorteou, false);
   assert.deepEqual(segunda.vitrine, primeira.vitrine);
   // Persiste: migração do save mantém vitrine e desejadas.
-  const migrado = migrateCareerFile({
-    nome: 'Teste', carreira: { tipoInicial: 'grama', moedas: 5,
+  const migrado = normalizarArquivoCarreira({ versao: SCHEMA_VERSION,
+    tipo: 'carreira', nome: 'Teste', carreira: { tipoInicial: 'grama', moedas: 5,
       rival: { tipo: 'fogo' } },
     colecao: {}, decksCarreira: [],
     desejadasManuais: ['sv05-001', 'sv05-001'],
@@ -316,9 +316,9 @@ test('troca só em partida disputada/concluída', () => {
   assert.equal(troca.trocou, true);
   assert.notDeepEqual(troca.vitrine, antes);
   // Ligação na tela: fim de partida + IA vs IA até o fim.
-  assert.ok(mainJs.includes('async function trocarVitrineAposPartida()'));
-  assert.ok(mainJs.includes('partidaDisputada(batalha.state)'));
-  assert.ok(mainJs.includes('batalha.vitrineTrocada = true'));
+  assert.ok(mainJs.includes('async function trocarVitrineAposPartida(alvo = batalha,'));
+  assert.ok(mainJs.includes('partidaDisputada(alvo.state)'));
+  assert.ok(mainJs.includes('alvo.vitrineTrocada = true'));
 });
 
 test('loja na tela de pacotes: só cartas e preços, sem regras', () => {
@@ -441,9 +441,9 @@ test('excedentes: ACE SPEC guarda 1, favorito/deck protegidos', () => {
 });
 
 // ---------- Save / versão / línguas ----------
-test('save da versão anterior compatível: campos novos aditivos, schema v5', () => {
-  const antigo = migrateCareerFile({
-    nome: 'Guinsilva',
+test('save atual normaliza campos, schema v5', () => {
+  const antigo = normalizarArquivoCarreira({ versao: SCHEMA_VERSION,
+    tipo: 'carreira', nome: 'Guinsilva',
     carreira: { tipoInicial: 'grama', moedas: 1234,
       rival: { tipo: 'fogo', inventario: {}, excedentes: {} } },
     colecao: { 'sv05-001': { normal: 2 } }, decksCarreira: [],
@@ -458,7 +458,7 @@ test('save da versão anterior compatível: campos novos aditivos, schema v5', (
 test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.5', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, n, lingua);
     for (const chave of ['cartasPrincipais', 'nucleoArquetipo',
         'ajusteArquetipo', 'posseNucleo', 'montarDeckBase',
@@ -468,7 +468,7 @@ test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
     }
     assert.match(STRINGS[lingua].posseNucleo, /\{n\} ?%/, lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('v0.16.5'));
+  assert.ok(texto('../jogo/index.html').includes('v0.16.7'));
 });
 
 // ---------- Bug Onix me01-070: moeda → condição especial ----------

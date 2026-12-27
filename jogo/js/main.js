@@ -1,6 +1,6 @@
 import {
   detectPlatform, loadProfile, storeProfile, listCareerFiles,
-  storeCareerFile, deleteCareerFile, loadLegacySave, exportJsonFile, importJsonFile,
+  storeCareerFile, deleteCareerFile, exportJsonFile, importJsonFile,
   loadCompetitiveLists, storeCompetitiveLists, fetchLimitless,
   shellAntigo, shellTemRotaJanela, loadWindowConfig, storeWindowConfig,
 } from './platform.js';
@@ -11,10 +11,9 @@ import {
   ehAltEnter, ehF11,
 } from './core/plataforma-ui.js';
 import {
-  defaultProfile, migrateProfile, validateProfile, createCareerFile,
-  migrateCareerFile, validateCareerFile, careerSummary, migrateLegacySave,
+  defaultProfile, normalizarPerfil, validateProfile, createCareerFile,
+  normalizarArquivoCarreira, validateCareerFile, careerSummary,
   uniqueCareerFilename, applyBattleReward, syncPlayerName, registrarHistoricoBatalha,
-  nomeSignificativo,
 } from './core/save.js';
 import { LANGUAGES, pickLocalized } from './core/i18n.js';
 import { t, typeLabel } from './core/strings.js';
@@ -37,7 +36,7 @@ import {
   discardFossil, isFossil, retreatCost, hpMax as hpMaxMotor, habilidadesDef, attackBlockReason,
   effectDef, ataquesDisponiveis, ferramentasDe, limiteBanco, temMarcador,
   custoDescartarMaoTreinador, preverDanoAtaque,
-  treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte,
+  treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura,
   selecaoValidaGruposIndependentes,
 } from './core/battle.js';
 import { aiNextAction, aiResolvePending } from './core/ai.js';
@@ -731,8 +730,7 @@ function renderChrome() {
 // Sem texto no canto superior direito (v0.11.2): salvar não mostra
 // aviso nenhum ali; o resultado já aparece na própria tela.
 async function persistirPerfil() {
-  // Nome do jogador = nome da carreira, campo único nela
-  // (v0.11.5): sincronizar apaga o resíduo nomeJogador do perfil.
+  // Nome do jogador = nome da carreira, campo único nela.
   syncPlayerName(profile, carreiraAtual?.dados || null);
   profile.configuracoes.nomeRival = profile.configuracoes.nomeRival || tr('defaultRivalName');
   await storeProfile(platform, profile);
@@ -1200,7 +1198,6 @@ function telaCarreira() {
       carreiraAtual = carreiras.find((c) => c.arquivo === b.dataset.carregar) || null;
       if (carreiraAtual) syncPlayerName(profile, carreiraAtual.dados);
       profile.ultimaCarreira = b.dataset.carregar;
-      // Regrava já limpo (v0.11.5): sem campo jogador/nomeJogador.
       if (carreiraAtual) await persistirCarreira();
       await persistirPerfil();
       await garantirDeckAtivoValido();
@@ -5232,6 +5229,9 @@ function alvosValidos(maoIndex) {
       // Recuperação do descarte sem alvo (v0.15.9): Rede Grande de
       // Arrasto sem Pokémon {W}/Energia Básica {W} no descarte,
       // Max Rod/Night Stretcher etc. — apagada, motor bloqueia.
+    } else if (treinadorSemAlvoCura(state, 0, effectDef(state, id))) {
+      // Cura sem alvo ferido/elegível (Superpoção e afins, todos
+      // de HP cheio): apagada na mão, o motor também bloqueia.
     } else {
       vazio.zonas.add('campo');
       // Estádio: além da área acima do campo, dá para soltar na
@@ -5724,6 +5724,40 @@ function prepararAnimacao() {
   // foi reservado ao começar; não estender a cada etapa.
   const temMoeda = !batalha.apresentacaoMoedas &&
     moedasNovasSemSupressao(novosLogs).length > 0;
+  // Pokémon que acabou de entrar (Básico arrastado da mão p/ Banco/
+  // Ativo): não estava no snapshot, então voa do ponto da soltura
+  // até o lugar reservado, em vez de aparecer já no destino.
+  if (batalha.origemArrasto?.tipo === 'mao' && !reduzMovimento()) {
+    for (const [uid, agora] of atual.pokemons) {
+      if (anterior.pokemons.has(uid) || agora.dono !== 0 ||
+          agora.id !== batalha.origemArrasto.id) continue;
+      const el = app.querySelector(`.poke[data-uid="${CSS.escape(uid)}"]`);
+      const origem = batalha.origemArrasto.rect;
+      if (!el || !origem) break;
+      const destino = el.getBoundingClientRect();
+      const dx = origem.left - destino.left;
+      const dy = origem.top - destino.top;
+      const escala = destino.height ? origem.height / destino.height : 1;
+      if (Math.abs(dx) >= 4 || Math.abs(dy) >= 4 ||
+          Math.abs(escala - 1) >= 0.02) {
+        el.classList.add('trocando-posicao');
+        el.style.transition = 'none';
+        el.style.transformOrigin = 'top left';
+        el.style.transform =
+          `translate(${dx}px, ${dy}px) scale(${escala.toFixed(3)})`;
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          el.style.transition = 'transform .45s cubic-bezier(.3,.7,.3,1)';
+          el.style.transform = '';
+          setTimeout(() => {
+            el.classList.remove('trocando-posicao');
+            el.style.transition = '';
+            el.style.transformOrigin = '';
+          }, 500);
+        }));
+      }
+      break;
+    }
+  }
   for (const [uid, antes] of anterior.pokemons) {
     const agora = atual.pokemons.get(uid);
     if (!agora) {
@@ -5841,9 +5875,15 @@ function animarMudancasBatalha(rectsAntes) {
     const agora = atual.pokemons.get(uid);
     return agora && agora.ativo !== antes.ativo;
   }) || Boolean(batalha._mascaraExibida && !batalha.mascaraPromocaoUid);
-  if (trocouPosicao && !reduzMovimento()) {
+  // Soltou fora (cancelou): a carta volta voando do ponto da
+  // soltura p/ o lugar dela, em vez de reaparecer lá de repente.
+  const voltouDoArrasto = batalha.origemArrasto?.tipo === 'poke' &&
+    batalha.origemArrasto.cancelado;
+  if ((trocouPosicao || voltouDoArrasto) && !reduzMovimento()) {
     for (const [uid] of anterior.pokemons) {
       if (!atual.pokemons.has(uid)) continue;
+      if (voltouDoArrasto && !trocouPosicao &&
+          uid !== batalha.origemArrasto.uid) continue;
       const el = app.querySelector(`.poke[data-uid="${CSS.escape(uid)}"]`);
       const origem = rectsAntes?.get(uid);
       if (!el || !origem) continue;
@@ -6205,7 +6245,14 @@ function capturarOrigensAnim(eventos) {
         continue;
       }
     }
+    let soltadaUsada = false;
     ev._origens = ev.ids.map((id) => {
+      if (rota.de === 'mao-jogador' && !soltadaUsada &&
+          batalha.origemArrasto?.tipo === 'mao' &&
+          batalha.origemArrasto.id === id) {
+        soltadaUsada = true;
+        return batalha.origemArrasto.rect;
+      }
       if (rota.de === 'mao-jogador') {
         return rectDe(app.querySelector(
           `.carta-mao[data-carta-id="${CSS.escape(id)}"]:not(.arrastando-origem)`))
@@ -6538,7 +6585,10 @@ function animarMaoSuave(rectsAntes) {
       // Carta entrando já está no lugar final (opacidade 0): sem FLIP,
       // ela só aparece quando a viajante pousa.
       if (el.classList.contains('entrando-mao')) return;
-      const antes = rectsAntes.get(`${base}#${occ}`);
+      const soltada = batalha?.origemArrasto;
+      const antes = (soltada?.tipo === 'mao' && soltada.cancelado &&
+          Number(el.dataset.mao) === soltada.idx)
+        ? soltada.rect : rectsAntes.get(`${base}#${occ}`);
       const agora = el.getBoundingClientRect();
       el.style.transition = 'none';
       if (antes) {
@@ -6948,6 +6998,10 @@ function telaBatalha() {
   const rectsAntes = new Map();
   app.querySelectorAll('.poke[data-uid]').forEach((el) =>
     rectsAntes.set(el.dataset.uid, el.getBoundingClientRect()));
+  // Carta arrastada: a viagem começa do ponto onde foi solta.
+  if (batalha.origemArrasto?.tipo === 'poke') {
+    rectsAntes.set(batalha.origemArrasto.uid, batalha.origemArrasto.rect);
+  }
   const rectsMaoAntes = capturarRectsMao();
   // Registro (auditoria 2026-12-26): mensagem nova só puxa p/ o fundo
   // se ele já estava no fundo (acompanhando). Rolou p/ cima p/ reler,
@@ -7034,6 +7088,7 @@ function telaBatalha() {
   ligarEventosBatalha(meuTurno);
   animarMaoSuave(rectsMaoAntes);
   animarMudancasBatalha(rectsAntes);
+  batalha.origemArrasto = null; // consumida neste redesenho
   batalha._mascaraExibida = promovidoMascarado?.uid || null;
   // Se a partida acabou ou há promoção esperando a animação, garante
   // o redesenho quando ela terminar e a recompensa creditada/salva,
@@ -7054,8 +7109,10 @@ function zonaTreinadorHtml(jogador) {
   const img = emUso
     ? imagemCarta(cartaLocalizada(emUso.id)?.card, 'low') : '';
   return `<div class="zona-treinador zona-treinador-${lado}"
-      data-ancora="treinador-${lado}" aria-hidden="true">
+      data-ancora="treinador-${lado}" ${emUso ? '' : 'aria-hidden="true"'}>
     ${emUso ? `<div class="zona-treinador-carta${entrando ? ' entrando-mao' : ''}"
+        data-treinador-em-uso="${esc(emUso.id)}" role="button" tabindex="0"
+        aria-label="${esc(nomeCarta(emUso.id))}"
         title="${esc(nomeCarta(emUso.id))}">
         ${img ? `<img src="${esc(img)}" alt="" draggable="false">`
               : `<span>${esc(nomeCarta(emUso.id))}</span>`}
@@ -7143,6 +7200,18 @@ function moverFantasmaArrasto(fantasma, ev) {
     `${ev.clientX - Number(fantasma.dataset.largura) / 2}px`;
   fantasma.style.top =
     `${ev.clientY - Number(fantasma.dataset.altura) / 2}px`;
+}
+// Ponto da soltura (pedido dele): a animação de mover a carta
+// arrastada começa de onde ela foi SOLTA, não do lugar de origem.
+// Ao soltar, guarda o retângulo do fantasma (centrado no ponteiro)
+// e quem foi arrastado; o próximo redesenho usa esse retângulo
+// como origem do FLIP (troca Banco/Ativo, Pokémon novo no campo,
+// Treinador indo p/ a zona, volta p/ a mão ao cancelar) e consome.
+function registrarSoltadaArrasto(fantasma, dados) {
+  if (!batalha || !fantasma) return;
+  const r = fantasma.getBoundingClientRect();
+  batalha.origemArrasto = { ...dados,
+    rect: { left: r.left, top: r.top, width: r.width, height: r.height } };
 }
 
 // Trava contra clique duplo em Revanche/Sair (auditoria 2026-12-26):
@@ -7392,6 +7461,24 @@ function ligarEventosBatalha(meuTurno) {
       const fid = el.dataset.ferramentaId || inst?.ferramenta;
       if (fid) detalheCarta(fid);
     }));
+  // Treinador em uso na zona (a própria carta do efeito, ex.: busca
+  // com "Ver a mesa"): clique lê a carta sem cancelar a escolha —
+  // escolhaUI/seleções ficam no estado e fechar a leitura redesenha
+  // a batalha como estava (minimizada continua minimizada).
+  app.querySelectorAll('[data-treinador-em-uso]').forEach((el) => {
+    const ler = () => {
+      if (escolhaObrigatoria() && !leituraLiberada()) {
+        return sacudirFaixa();
+      }
+      detalheCarta(el.dataset.treinadorEmUso, null, { tipo: 'campo' });
+    };
+    el.addEventListener('click', (e) => { e.stopPropagation(); ler(); });
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      ler();
+    });
+  });
 
   // Clique nos Pokémon em campo: escolha obrigatória > pop-up de
   // leitura (com ataques/recuo se for meu Ativo). Carta virada do
@@ -7442,6 +7529,8 @@ function ligarEventosBatalha(meuTurno) {
         batalha.suprimirClique = true;
         setTimeout(() => { if (batalha) batalha.suprimirClique = false; }, 80);
         const alvoEl = alvoSobPonteiro(ev, alvos);
+        registrarSoltadaArrasto(fantasma,
+          { tipo: 'poke', uid, cancelado: !alvoEl });
         fantasma?.remove();
         el.classList.remove('arrastando-origem');
         destacarAlvos(alvos, false);
@@ -7578,6 +7667,8 @@ function ligarEventosBatalha(meuTurno) {
         batalha.suprimirClique = true;
         setTimeout(() => { if (batalha) batalha.suprimirClique = false; }, 80);
         const alvoEl = alvoSobPonteiro(ev, alvos);
+        registrarSoltadaArrasto(fantasma,
+          { tipo: 'mao', idx, id: eu.mao[idx], cancelado: !alvoEl });
         fantasma?.remove();
         el.classList.remove('arrastando-origem');
         destacarAlvos(alvos, false);
@@ -8112,7 +8203,7 @@ async function telaCatalogo() {
     };
   }
   const f = filtrosCatalogo;
-  // Estado antigo 'todas' vira Expandido; inválido volta p/ Padrão.
+  // Formato inválido volta p/ Padrão.
   f.formato = normalizarFiltroFormato(f.formato);
   // Na coleção do rival, só as dele — sempre, sem depender do filtro.
   const filtros = { ...f, soPossuidas: doRival || f.soPossuidas };
@@ -8588,30 +8679,17 @@ function telaConfiguracoes() {
     if (!file) return;
     try {
       const raw = await importJsonFile(file);
-      if (raw && raw.tipo === 'carreira') {
-        const dados = migrateCareerFile(raw);
-        const errors = validateCareerFile(dados);
-        if (errors.length) { mostrarModalAviso(tr('saveInvalido')); return; }
-        const arquivo = uniqueCareerFilename(dados.nome, carreiras.map((c) => c.arquivo));
-        carreiraAtual = { arquivo, dados };
-        carreiras.push(carreiraAtual);
-        profile.ultimaCarreira = arquivo;
-        await persistirCarreira();
-        await persistirPerfil();
-      } else if (raw && (raw.carreira || raw.configuracoes)) {
-        // Save único antigo (v0.1/v0.1.1) ou perfil.
-        const mig = migrateLegacySave(raw, carreiras.map((c) => c.arquivo));
-        profile = mig.profile;
-        if (mig.careerFile) {
-          carreiraAtual = { arquivo: mig.arquivo, dados: mig.careerFile };
-          carreiras.push(carreiraAtual);
-          await persistirCarreira();
-        }
-        await persistirPerfil();
-      } else {
-        mostrarModalAviso(tr('saveInvalido'));
-        return;
+      const dados = normalizarArquivoCarreira(raw);
+      const errors = validateCareerFile(dados);
+      if (!dados || errors.length) {
+        mostrarModalAviso(tr('saveInvalido')); return;
       }
+      const arquivo = uniqueCareerFilename(dados.nome, carreiras.map((c) => c.arquivo));
+      carreiraAtual = { arquivo, dados };
+      carreiras.push(carreiraAtual);
+      profile.ultimaCarreira = arquivo;
+      await persistirCarreira();
+      await persistirPerfil();
       await garantirCatalogos();
       await garantirDeckAtivoValido();
       renderChrome();
@@ -8960,57 +9038,16 @@ async function iniciar() {
   await carregarNomesIA(true); // jogo/nomes-ia.txt (editável)
 
   const perfilSalvo = await loadProfile(platform).catch(() => null);
-  // Resíduo do nome antigo (v0.11.5): detecta nos arquivos BRUTOS
-  // (a migração já apaga em memória) p/ regravar limpo na abertura.
   const carreirasBrutas = await listCareerFiles(platform).catch(() => []);
-  const arquivosComResiduo = new Set(carreirasBrutas
-    .filter((c) => c.dados && 'jogador' in c.dados)
-    .map((c) => c.arquivo));
-  const perfilComResiduo = Boolean(
-    perfilSalvo?.configuracoes && 'nomeJogador' in perfilSalvo.configuracoes);
   carreiras = carreirasBrutas
-    .map((c) => ({ arquivo: c.arquivo, dados: migrateCareerFile(c.dados) }))
+    .map((c) => ({ arquivo: c.arquivo,
+      dados: normalizarArquivoCarreira(c.dados) }))
     .filter((c) => c.dados && validateCareerFile(c.dados).length === 0);
-
-  if (perfilSalvo) {
-    profile = migrateProfile(perfilSalvo);
-  } else {
-    // Primeira abertura na v0.2: migra o save único antigo, se existir,
-    // sem apagar o arquivo antigo nem os backups dele.
-    const legado = await loadLegacySave(platform).catch(() => null);
-    if (legado && (legado.carreira || legado.configuracoes)) {
-      const mig = migrateLegacySave(legado, carreiras.map((c) => c.arquivo));
-      profile = mig.profile;
-      if (mig.careerFile) {
-        carreiraAtual = { arquivo: mig.arquivo, dados: mig.careerFile };
-        carreiras.push(carreiraAtual);
-        await storeCareerFile(platform, mig.arquivo, mig.careerFile);
-      }
-      await storeProfile(platform, profile);
-    } else {
-      profile = defaultProfile();
-    }
-  }
-  if (!carreiraAtual && profile.ultimaCarreira) {
+  profile = normalizarPerfil(perfilSalvo);
+  if (profile.ultimaCarreira) {
     carreiraAtual = carreiras.find((c) => c.arquivo === profile.ultimaCarreira) || null;
   }
-  // Nome do jogador = nome da carreira, campo único (v0.11.5):
-  // sincroniza na abertura e REGRAVA limpo se havia resíduo
-  // (ex.: carreira Guinsilva com jogador/perfil 'Jogador') — o
-  // campo duplicado some dos arquivos, não só da tela. Vale p/
-  // todas as carreiras com o campo antigo, não só a carregada.
   syncPlayerName(profile, carreiraAtual?.dados || null);
-  if (arquivosComResiduo.size || perfilComResiduo) {
-    for (const entrada of carreiras) {
-      if (arquivosComResiduo.has(entrada.arquivo)) {
-        syncPlayerName(profile, entrada.dados);
-        await storeCareerFile(platform, entrada.arquivo, entrada.dados)
-          .catch(() => {});
-      }
-    }
-    if (carreiraAtual) syncPlayerName(profile, carreiraAtual.dados);
-    await persistirPerfil().catch(() => {});
-  }
 
   // Janela do executável: se o perfil já tem configuração mas
   // save/janela.json não existe (save copiado de outra máquina),
