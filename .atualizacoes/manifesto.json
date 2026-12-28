@@ -1,0 +1,150 @@
+{
+  "mensagem": "PokéTCGuin v0.17.0",
+  "arquivos": [
+    {
+      "destino": "jogo/data/efeitos.json",
+      "partes": [
+        "0001-0001.b64",
+        "0001-0002.b64",
+        "0001-0003.b64",
+        "0001-0004.b64",
+        "0001-0005.b64",
+        "0001-0006.b64",
+        "0001-0007.b64",
+        "0001-0008.b64",
+        "0001-0009.b64"
+      ],
+      "sha256": "cbecd43856fab43875c1769ec586d81bcb95f7934e213b47399ba37cd90156a6"
+    },
+    {
+      "destino": "jogo/img/logo-poketcguin.svg",
+      "partes": [
+        "0002-0001.b64"
+      ],
+      "sha256": "0634cff7b0c165035ee2b8bdeeebd323f891f8477f36f98e333e16fd65e3f234"
+    },
+    {
+      "destino": "jogo/index.html",
+      "partes": [
+        "0003-0001.b64"
+      ],
+      "sha256": "dc6c2c9f335d081f26f7cd9309db25ff0ae1e743401d029e6ca06f9384155019"
+    },
+    {
+      "destino": "jogo/js/core/ai.js",
+      "partes": [
+        "0004-0001.b64",
+        "0004-0002.b64"
+      ],
+      "sha256": "06c6861286625133650ce235f16c7bf5c7f99b4f4f7a4d43ec318fd8e6f0cb97"
+    },
+    {
+      "destino": "jogo/js/core/apresentacao-moedas.js",
+      "partes": [
+        "0005-0001.b64"
+      ],
+      "sha256": "1805987d3b51d300c9e521df19e1628474d2b809d062023685fbc80805502afb"
+    },
+    {
+      "destino": "jogo/js/core/autodeck.js",
+      "partes": [
+        "0006-0001.b64"
+      ],
+      "sha256": "b11b4b3c654a97e9895173b50a09816c86c6989a0cd0c03db69b23900886b8e1"
+    },
+    {
+      "destino": "jogo/js/core/battle.js",
+      "partes": [
+        "0007-0001.b64",
+        "0007-0002.b64",
+        "0007-0003.b64",
+        "0007-0004.b64",
+        "0007-0005.b64",
+        "0007-0006.b64",
+        "0007-0007.b64",
+        "0007-0008.b64",
+        "0007-0009.b64",
+        "0007-0010.b64"
+      ],
+      "sha256": "1a00794eea1065c3cf42f65aa934d452e75bb196704c5333120a82765ae591cb"
+    },
+    {
+      "destino": "jogo/js/core/competitivos.js",
+      "partes": [
+        "0008-0001.b64"
+      ],
+      "sha256": "60b8ab40cee47d5d69c45b5c70aac5b4e2a2da2a3929447a50c4bb2921ce0e32"
+    },
+    {
+      "destino": "jogo/js/core/deckbuilder.js",
+      "partes": [
+        "0009-0001.b64"
+      ],
+      "sha256": "1f5bea991856681330ad2d9b92634a9efe65e4dcf1dfd74431bf298194747cf3"
+    },
+    {
+      "destino": "jogo/js/core/decks.js",
+      "partes": [
+        "0010-0001.b64"
+      ],
+      "sha256": "fe49cac150a4307f0f0042d040129703436d2388e93accfc11484f24545c03c3"
+    },
+    {
+      "destino": "jogo/js/core/effects.js",
+      "partes": [
+        "0011-0001.b64"
+      ],
+      "sha256": "ae8f90c69124ad338d2bd97036d9ec12b9f5d9c33a645e3ed62443c89da9bf63"
+    },
+    {
+      "destino": "jogo/js/core/especialista.js",
+      "partes": [
+        "0012-0001.b64"
+      ],
+      "sha256": "fdcafdd192e906c997b27bca837002b56449aa0a3bdf5b21e7150339091f277b"
+    },
+    {
+      "destino": "jogo/js/core/format.js",
+      "partes": [
+        "0013-0001.b64"
+      ],
+      "sha256": "7da5e29afe31b3590b44d97359c9d84c9bf87576a2ca9e8a5baafc5cf2b40b33"
+    },
+    {
+      "destino": "jogo/js/core/loja.js",
+      "partes": [
+        "0014-0001.b64"
+      ],
+      "sha256": "3cb4c538afa3233d2a617d6ab4f474c3839fcfbdccbf3961bdc75b46fbf51255"
+    },
+    {
+      "destino": "jogo/js/core/packs.js",
+      "partes": [
+        "0015-0001.b64"
+      ],
+      "sha256": "b52478fc468dd5de8a5ed4dda1360e9e16b20ff850ea97cbc47668d4cb6b5888"
+    },
+    {
+      "destino": "jogo/js/core/partida-salva.js",
+      "partes": [
+        "0016-0001.b64"
+      ],
+      "sha256": "d597b7ca9c26824f46adfc072642461998e889725014ccb2920a338b37129c16"
+    },
+    {
+      "destino": "jogo/js/core/rival.js",
+      "partes": [
+        "0017-0001.b64",
+        "0017-0002.b64"
+      ],
+      "sha256": "7f20ded5785d8c1c2363d845abeeb54b592ca3e909070e0bfefcbfda5c364fa9"
+    },
+    {
+      "destino": "jogo/js/core/save.js",
+      "partes": [
+        "0018-0001.b64"
+      ],
+      "sha256": "eaadca568dea85df5fc8180f10110cc04d58ee80d3cb15dc021ecb730b7fa33d"
+    }
+  ]
+}
