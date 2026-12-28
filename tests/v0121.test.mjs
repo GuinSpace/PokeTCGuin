@@ -145,6 +145,6 @@ test('revanche de competitivo preserva tipo e competitivoId', () => {
 
 test('versão v0.12.3 nas 6 línguas', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
   }
 });

@@ -198,6 +198,19 @@ body.em-batalha { overflow:hidden; }
   background:none; border:none; color:var(--texto); font:inherit; padding:0; }
 button.pilha-descarte { cursor:pointer; border-radius:10px; }
 button.pilha-descarte:hover .pilha-carta { outline:3px solid var(--destaque); outline-offset:2px; }
+button.pilha-zona-perdida { cursor:pointer; border-radius:10px; }
+button.pilha-zona-perdida:hover .pilha-carta { outline:3px solid var(--destaque); outline-offset:2px; }
+/* Prêmio virado para cima (grupo 3): miniatura de frente ao lado
+   da pilha de Prêmios, clicável p/ ler. */
+.premios-virados { display:flex; gap:4px; margin-top:2px; }
+.premio-virado { background:none; border:none; padding:0; cursor:pointer;
+  height:calc(var(--hb) * .62); aspect-ratio:63/88; border-radius:7%/5%; }
+.premio-virado img { width:100%; height:100%; object-fit:cover;
+  border-radius:7%/5%; display:block; box-shadow:0 4px 14px rgba(0,0,0,.5); }
+.premio-virado:hover { outline:3px solid var(--destaque); outline-offset:2px; }
+.premio-virado span { display:flex; align-items:center; justify-content:center;
+  height:100%; background:var(--painel); border-radius:8px;
+  font-size:11px; padding:3px; text-align:center; }
 .pilha-vazia { border:2px dashed rgba(255,255,255,.45); border-radius:8px;
   display:flex; align-items:center; justify-content:center; color:#cfd6e4; font-size:13px; }
 .pilha-sem-img { display:flex; align-items:center; justify-content:center; height:100%;
@@ -2695,4 +2708,17 @@ main:has(> .painel) {
       calc(12px + env(safe-area-inset-bottom))
       calc(20px + env(safe-area-inset-left)); }
   .home-cartao { box-shadow:0 3px 9px rgba(11,42,107,.14); }
+}
+/* Pop-up central de escolha entre efeitos: carta + texto completo
+   fora dos botões, opções no estilo dos botões de ataque. */
+.modal-opcoes-caixa { display:flex; gap:18px; align-items:flex-start;
+  max-width:min(760px,calc(100vw - 32px)); max-height:92dvh; overflow:auto; }
+.modal-opcoes-caixa .carta-imagem-wrap { flex:0 0 min(240px,38vw); }
+.modal-opcoes-caixa .detalhes { flex:1 1 auto; min-width:0; }
+.botao.topico-popup { flex-direction:row; align-items:flex-start;
+  font-weight:normal; line-height:1.45; }
+@media (max-width:640px) {
+  .modal-opcoes-caixa { flex-direction:column; }
+  .modal-opcoes-caixa .carta-imagem-wrap { flex-basis:auto;
+    width:min(200px,55vw); margin:0 auto; }
 }

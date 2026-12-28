@@ -270,7 +270,7 @@ test('Livre/IA vs IA incluem listas competitivas jogáveis', () => {
 });
 
 test('v0.12 nas 6 línguas, textos novos e coroa intocada', () => {
-  assert.ok(indexHtml.includes('>v0.16.7<'));
+  assert.ok(indexHtml.includes('>v0.16.8<'));
   const chaves = ['decksCompetitivos', 'listasDoArquetipo',
     'melhorColocacao', 'faltamCopias', 'copiarParaMeusDecks',
     'precisaCarreiraCompetitivo', 'precisaDeckJogavelCompetitivo',
@@ -279,7 +279,7 @@ test('v0.12 nas 6 línguas, textos novos e coroa intocada', () => {
     'aguardandoSuporte', 'listaAguardando'];
   const total = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, total, lingua);
     for (const chave of chaves) {
       assert.ok(STRINGS[lingua][chave], `${lingua}:${chave}`);

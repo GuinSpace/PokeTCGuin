@@ -458,7 +458,7 @@ test('save atual normaliza campos, schema v5', () => {
 test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, n, lingua);
     for (const chave of ['cartasPrincipais', 'nucleoArquetipo',
         'ajusteArquetipo', 'posseNucleo', 'montarDeckBase',
@@ -468,7 +468,7 @@ test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
     }
     assert.match(STRINGS[lingua].posseNucleo, /\{n\} ?%/, lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('v0.16.7'));
+  assert.ok(texto('../jogo/index.html').includes('v0.16.8'));
 });
 
 // ---------- Bug Onix me01-070: moeda → condição especial ----------
@@ -560,7 +560,8 @@ test('auditoria moeda→condição: todos os padrões, cara aplica/coroa não', 
       case 'moedaEscolherCondicao':
         return cara ? ['paralisado'] : []; // escolha automática da IA
       case 'moedasEnergiaDefensorEscolherCondicao':
-        return cara ? ['envenenado'] : [];
+        // IA escolhe a melhor que o Defensor não tem: confuso.
+        return cara ? ['confuso'] : [];
       case 'moedasDanoSeAmbasCoroaCondicao':
         return cara ? [] : [acao.condicao];
       default: return null;

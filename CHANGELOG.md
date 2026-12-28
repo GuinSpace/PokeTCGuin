@@ -1,5 +1,41 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.16.8 traz
+
+- **Lista de mudanças do Rival removida**: a página do Rival
+  não mostra mais "Mudanças recentes no deck". Os dados e a
+  reavaliação dos decks dele continuam como estavam.
+- **Pop-up de escolha entre efeitos**: carta que manda
+  escolher 1 entre tópicos (como o Kiran) abre pop-up central
+  estilo escolha de ataque ao ser usada, com o restante do
+  texto fora dos botões e cada tópico virando botão com o
+  texto inteiro. Vale também para escolha de Condição
+  Especial, palpite de HP, número de contadores e tipo de
+  Energia, sem Sim/Não genérico.
+- **Auditoria das escolhas corrigida**: Celebi Luminescente
+  abre o pop-up de condição; Area Zero com Banco excedente
+  resolve clicando no Pokémon, sem travar; a IA joga Tomila,
+  Barganha do Ten. Surge e Ortega abrindo a sua escolha;
+  Kit de Investigação mostra os desfechos reais; Blowtorch
+  distingue Ferramenta, Energia Especial e Estádio; "qual
+  Energia" pergunta quando as opções são diferentes.
+- **Animações da preparação e da última carta**: arrastar
+  Pokémon para Ativo/Banco no início anima do ponto da
+  soltura; ao pegar a última carta do deck ou dos Prêmios,
+  a pilha some no início da animação para a mão.
+- **Cartas reveladas aparecem antes da mão**: quando a IA
+  pega carta que manda revelar, abre pop-up estilo pilha de
+  descarte para você ver e ler as cartas antes de irem para
+  a mão dela. Em IA contra IA o pop-up não aparece.
+- **Auditoria revelar/mostrar corrigida**: Registro não
+  nomeia mais carta secreta (Prêmio ou topo do deck alheio);
+  "revele a mão" mostra a mão de verdade; revelar para dano
+  mostra as cartas; Prêmio virado para cima aparece de
+  frente e a Zona Perdida ganhou pilha visível.
+- **Recuo manual uma vez por turno** verificado para jogador
+  e IA e travado em teste; troca por efeito de carta não
+  consome nem libera segundo recuo.
+
 ## O que a v0.16.7 traz
 
 - **Compatibilidade com saves antigos removida**: o jogo só

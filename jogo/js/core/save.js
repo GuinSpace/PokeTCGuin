@@ -202,9 +202,11 @@ export function normalizarArquivoCarreira(raw) {
   // Campos do formato atual, normalizados na leitura.
   file.desejadasManuais = normalizarDesejadasManuais(raw.desejadasManuais);
   file.vitrineAvulsas = normalizarVitrine(raw.vitrineAvulsas);
+  // Id inválido/ausente vira nenhum deck ativo (ele escolhe na
+  // lista), nunca o primeiro em silêncio.
   file.deckSelecionado = file.decksCarreira.some((d) => d.id === raw.deckSelecionado)
     ? raw.deckSelecionado
-    : (file.decksCarreira[0]?.id || null);
+    : null;
   // Histórico limitado às últimas 100 partidas: cada entrada guarda
   // o deck do oponente p/ revanche/cópia; o teto evita save pesado.
   file.historicoBatalhas = (Array.isArray(raw.historicoBatalhas)

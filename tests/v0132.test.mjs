@@ -20,7 +20,7 @@ const telaRival = mainJs.slice(mainJs.indexOf('function telaRival()'),
 
 test('coração nas cartas novas recentes e no deck atual do rival', () => {
   const novas = telaRival.slice(telaRival.indexOf('cartasNovasRecentes.map'),
-    telaRival.indexOf('rivalMudancasDeck'));
+    telaRival.indexOf('rivalDeckAtual'));
   assert.ok(novas.includes('iconesCartaHtml(x.id, desejadas)'), 'novas');
   const deck = telaRival.slice(telaRival.indexOf('c.rival.deck.map'),
     telaRival.indexOf('rivalExcedentes'));
@@ -126,9 +126,9 @@ test('pop-up de leitura: vender, desejar e proteger', () => {
 
 test('versão v0.13.2 nas 6 línguas e no index', () => {
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
 });
 
 // ---------- Itens 6 e 7 ----------

@@ -53,15 +53,15 @@ function batalha(seed = 42) {
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.7', l);
+    assert.equal(STRINGS[l].version, 'v0.16.8', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
     assert.ok(STRINGS[l].deckDuplicado, l);
     assert.ok(STRINGS[l].arquivoExportado, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.7';"));
+    "const CACHE = 'poketcguin-v0.16.8';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -194,7 +194,13 @@ test("Grimsley's Move aceita Evolução Darkness do topo, não fóssil", () => {
   assert.equal(r1.precisaEscolha?.tipo, 'olharTopo');
   const ids = r1.precisaEscolha.opcoes.map((o) => eu.deck[o.indice]);
   assert.ok(ids.includes(evolucaoD.id));
-  assert.ok(!ids.includes(FOSSIL));
+  // Topo inteiro no modal (grupo 4): o fóssil aparece, mas
+  // bloqueado — fora dos candidatos clicáveis.
+  assert.ok(ids.includes(FOSSIL));
+  const candidatos = r1.precisaEscolha.candidatos
+    .map((idx) => eu.deck[idx]);
+  assert.ok(candidatos.includes(evolucaoD.id));
+  assert.ok(!candidatos.includes(FOSSIL));
   const indice = r1.precisaEscolha.opcoes
     .find((o) => eu.deck[o.indice] === evolucaoD.id).indice;
   const r2 = playTrainer(state, 0, 0, { fila: [[indice]] });

@@ -16,7 +16,7 @@ import {
   uniqueCareerFilename, applyBattleReward, syncPlayerName, registrarHistoricoBatalha,
 } from './core/save.js';
 import { LANGUAGES, pickLocalized } from './core/i18n.js';
-import { t, typeLabel } from './core/strings.js';
+import { t, typeLabel, STRINGS } from './core/strings.js';
 import { renderCardText } from './core/text.js';
 import {
   energyCostHtml, energySymbolHtml, energiasAnexadasHtml,
@@ -41,6 +41,7 @@ import {
 } from './core/battle.js';
 import { aiNextAction, aiResolvePending } from './core/ai.js';
 import { separarMoedasApresentacao } from './core/apresentacao-moedas.js';
+import { contadorPilhaOrigemAnimacao } from './core/animacao-pilhas.js';
 import {
   PACK_PRICE, packPrice, isSpecialSet, isPackSet, packArtUrl, temArtePacote, openPack, sellValue, rarityKey, normalizeCollection,
   collectionCount, addToCollection, sellFromCollection, excessCopies,
@@ -2061,15 +2062,26 @@ function telaPacotes() {
   ligarCoracoes(() => telaPacotes());
   ligarCadeados(() => telaPacotes());
   app.querySelectorAll('[data-comprar-avulsa]').forEach((b) =>
-    b.addEventListener('click', async () => {
-      const r = comprarAvulsa(dados, Number(b.dataset.comprarAvulsa),
-        { cardsById: catalogs.en });
-      if (!r.ok) { telaPacotes(); return; }
-      // Espelho no inventário do rival (loja.js); a reavaliação dos
-      // três decks fica pendente p/ a aba do Rival/batalha (v0.14.1).
-      marcarRivalPendente('avulsa');
-      await persistirCarreira();
-      telaPacotes();
+    b.addEventListener('click', () => {
+      const indice = Number(b.dataset.comprarAvulsa);
+      const id = vitrine[indice];
+      if (!id || !catalogs.en[id]) { telaPacotes(); return; }
+      // Confirmação nomeando carta e preço (auditoria seção 2):
+      // clique acidental não debita, como já era na venda.
+      mostrarModalConfirmar({
+        titulo: tr('confirmarCompraTitulo'),
+        botao: tr('confirmarCompraBotao'),
+        texto: tr('confirmarCompraTexto', { nome: nomeCarta(id),
+          n: precoAvulsa(catalogs.en[id]) }),
+        aoConfirmar: async () => {
+          const r = comprarAvulsa(dados, indice,
+            { cardsById: catalogs.en });
+          if (!r.ok) { telaPacotes(); return; }
+          marcarRivalPendente('avulsa');
+          await persistirCarreira();
+          telaPacotes();
+        },
+      });
     }));
   app.querySelector('[data-voltar-carreira]').onclick = () => irPara('carreira');
   // Abre 1 pacote guardado da coleção (qualquer origem, inclusive
@@ -2115,15 +2127,24 @@ function telaPacotes() {
     }));
   // Comprar já abre o pacote direto (v0.8): debita, guarda e abre.
   app.querySelectorAll('[data-comprar-pacote-colecao]').forEach((b) =>
-    b.addEventListener('click', async () => {
+    b.addEventListener('click', () => {
       const colecao = b.dataset.comprarPacoteColecao;
       const preco = packPrice(colecao);
       if (!colecao || c.moedas < preco) return;
-      c.moedas -= preco;
-      const entrada = c.pacotes.find((p) => p.colecao === colecao && p.origem === 'compra');
-      if (entrada) entrada.quantidade += 1;
-      else c.pacotes.push({ colecao, quantidade: 1, origem: 'compra' });
-      await abrirGuardado(colecao);
+      mostrarModalConfirmar({
+        titulo: tr('confirmarCompraTitulo'),
+        botao: tr('confirmarCompraBotao'),
+        texto: tr('confirmarCompraTexto', { nome: nomeColecao(colecao),
+          n: preco }),
+        aoConfirmar: async () => {
+          if (c.moedas < preco) { telaPacotes(); return; }
+          c.moedas -= preco;
+          const entrada = c.pacotes.find((p) => p.colecao === colecao && p.origem === 'compra');
+          if (entrada) entrada.quantidade += 1;
+          else c.pacotes.push({ colecao, quantidade: 1, origem: 'compra' });
+          await abrirGuardado(colecao);
+        },
+      });
     }));
 }
 
@@ -2240,13 +2261,6 @@ function telaRival() {
         cardsById: catalogs.en,
       })
     : minhasTodas;
-  const mud = resumo.mudancasDeck;
-  const mudHtml = mud && (mud.entraram?.length || mud.sairam?.length)
-    ? `<ul>${(mud.entraram || []).map((e) =>
-        `<li>${esc(nomeCarta(e.id))} ×${e.quantidade} — ${esc(tr('entrouDeck'))}</li>`).join('')}
-      ${(mud.sairam || []).map((e) =>
-        `<li>${esc(nomeCarta(e.id))} ×${e.quantidade} — ${esc(tr('saiuDeck'))}</li>`).join('')}</ul>`
-    : `<p class="aviso">—</p>`;
   desenharApp(`<div class="painel"><h2>${esc(tr('rivalProgresso'))} — ${esc(c.rival.nome)}</h2>
     <ul class="resumo">
       <li>${esc(tr('rivalPacotesAbertos'))}: <strong>${resumo.pacotesAbertos}</strong></li>
@@ -2263,7 +2277,6 @@ function telaRival() {
           cartaTileHtml(x.id, {
             coracao: iconesCartaHtml(x.id, desejadas) })).join('')}</div>`
       : '<p class="aviso">—</p>'}
-    <h3>${esc(tr('rivalMudancasDeck'))}</h3>${mudHtml}
     <div class="titulo-com-botao"><h3>${esc(tr('rivalDeckAtual'))}</h3>
       <button class="botao" id="copiar-deck-rival"
         ${mostrarCarregandoDeck ? 'disabled' : ''}>${esc(tr('copiarDeck'))}</button></div>
@@ -2780,6 +2793,7 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
     const tiposVisiveis = disponiveis(formato);
     abrirModal(`<h2>${esc(tr(novoEditavel
       ? 'novoDeckTitulo' : 'autoDeckTitulo'))}</h2>
+    ${noEditor ? `<p class="aviso">${esc(tr('autoDeckSubstituiEditor'))}</p>` : ''}
     <div class="auto-deck-formato editor-formato" role="group"
       aria-label="${esc(tr('format'))}">
       <button type="button" class="botao${formato === 'padrao' ? ' destaque' : ''}"
@@ -3766,15 +3780,26 @@ function telaEditorDeck() {
       const raw = await importJsonFile(file);
       const importado = deckImportadoEditor(raw);
       if (!importado) { mostrarModalAviso(tr('deckInvalidoImportar')); return; }
-      // Auto importado vale; sem auto no arquivo, nasce desligado —
-      // nunca herda o auto do deck que estava em edição (v0.11.3).
-      editorDeck.nome = importado.nome || editorDeck.nome;
-      editorDeck.cartas = importado.cartas;
-      editorDeck.energiasAuto = importado.energiasAuto;
-      editorDeck.ordemEnergiasBasicas = importado.ordemEnergiasBasicas;
-      editorDeck.capa = importado.capa;
-      telaEditorDeck();
-      mostrarFeedback(tr('deckImportado'));
+      const aplicarImportado = () => {
+        // Auto importado vale; sem auto no arquivo, nasce desligado —
+        // nunca herda o auto do deck que estava em edição (v0.11.3).
+        editorDeck.nome = importado.nome || editorDeck.nome;
+        editorDeck.cartas = importado.cartas;
+        editorDeck.energiasAuto = importado.energiasAuto;
+        editorDeck.ordemEnergiasBasicas = importado.ordemEnergiasBasicas;
+        editorDeck.capa = importado.capa;
+        telaEditorDeck();
+        mostrarFeedback(tr('deckImportado'));
+      };
+      // Substituir nome/cartas do editor pede confirmação quando há
+      // lista atual (auditoria seção 2); editor vazio importa direto.
+      if (editorDeck.cartas.length) {
+        mostrarModalConfirmar({
+          titulo: tr('importarDeck'), botao: tr('importarDeck'),
+          perigo: true, texto: tr('confirmarImportarDeckEditor'),
+          aoConfirmar: aplicarImportado,
+        });
+      } else aplicarImportado();
     } catch { mostrarModalAviso(tr('deckInvalidoImportar')); }
   };
   document.getElementById('duplicar-editor').onclick = () => {
@@ -4157,6 +4182,7 @@ async function rodarEspectadorIAvsIA() {
         if (state.pendente) break;
       }
       const acao = aiNextAction(state, state.jogadorAtual, { dificuldade: 'dificil' });
+      if (acao?.tipo === 'precisaEscolha') break; // não deve ocorrer: os dois são IA
       aiResolvePending(state);
       batalha.destaqueUid = acao?.uid || null;
       telaBatalha();
@@ -4491,14 +4517,38 @@ function pokemonHtml(state, inst, { virada = false, destacado = false, alvoValid
 
 function premiosHtml(jogador, lado) {
   const indice = lado === 'jogador' ? 0 : 1;
-  const n = jogador.premios.length + ajustesAnimCartas().premiosExtra[indice];
+  const aj = ajustesAnimCartas();
+  // Último Prêmio: a pilha some no início da viagem p/ a mão, sem
+  // duplicar pilha + carta voando (contadorPilhaOrigemAnimacao).
+  const n = contadorPilhaOrigemAnimacao(jogador.premios.length,
+    aj.premiosExtra[indice], aj.premiosIniciadas[indice]);
   // Prêmios acabados (v0.16.3, pedido dele): a carta virada fica
   // invisível (opacidade 0) mantendo o lugar; contador 0 e rótulo
   // continuam, sem poluir. n já conta a animação em andamento.
+  // Prêmio virado para cima (Cresselia/Bother-Bot, grupo 3):
+  // renderizado de frente ao lado da pilha, clicável p/ ler, nos
+  // dois lados (inclusive espectador). O índice já vem ajustado
+  // do motor quando Prêmios são pegados (pegarPremio).
+  const virados = [...new Set(jogador.premiosVirados || [])]
+    .filter((k) => k >= 0 && k < jogador.premios.length)
+    .sort((a, b) => a - b);
+  const viradosHtml = virados.length ? `<div class="premios-virados">
+    ${virados.map((k) => {
+      const id = jogador.premios[k];
+      const img = imagemCarta(cartaLocalizada(id)?.card, 'low');
+      return `<button type="button" class="premio-virado"
+          data-premio-virado="${esc(id)}"
+          title="${esc(tr('premioVirado', { carta: nomeCarta(id) }))}">
+        ${img ? `<img src="${esc(img)}" alt="${esc(nomeCarta(id))}" draggable="false">`
+          : `<span>${esc(nomeCarta(id))}</span>`}
+      </button>`;
+    }).join('')}
+  </div>` : '';
   return `<div class="premios premios-${lado}" title="${esc(tr('premiosRestantes', { n }))}">
     <div class="pilha-carta ${n === 0 ? 'pilha-acabada' : ''}" data-ancora="premios-${lado}">${versoCartaHtml('pilha-img')}
       <span class="contador">${n}</span></div>
     <span class="pilha-rotulo">${esc(tr('premios'))}</span>
+    ${viradosHtml}
   </div>`;
 }
 
@@ -4506,10 +4556,33 @@ function premiosHtml(jogador, lado) {
 // clicável para ver todas as cartas descartadas daquele lado).
 function pilhasHtml(jogador, indice, lado) {
   const aj = ajustesAnimCartas();
-  const nDeck = Math.max(0, jogador.deck.length + aj.deckExtra[indice] - aj.deckMenos[indice]);
+  // Última carta do deck: a pilha some no início da viagem p/ a
+  // mão, sem duplicar pilha + carta voando. deckMenos (carta
+  // voltando ao deck ainda em viagem) continua fora da conta até
+  // pousar, como antes.
+  const nDeck = contadorPilhaOrigemAnimacao(
+    Math.max(0, jogador.deck.length - aj.deckMenos[indice]),
+    aj.deckExtra[indice], aj.deckIniciadas[indice]);
   const nDescarte = Math.max(0, jogador.descarte.length - aj.descarteMenos[indice]);
   const topo = jogador.descarte[nDescarte - 1];
   const topoImg = topo ? imagemCarta(cartaLocalizada(topo)?.card, 'low') : '';
+  // Zona Perdida (grupo 3): pilha visível e clicável, só quando
+  // tem carta — zona pública, a carta não some da tela.
+  const perdida = jogador.zonaPerdida || [];
+  const topoPerdida = perdida[perdida.length - 1];
+  const topoPerdidaImg = topoPerdida
+    ? imagemCarta(cartaLocalizada(topoPerdida)?.card, 'low') : '';
+  const zonaPerdidaHtml = perdida.length ? `
+    <button type="button" class="pilha pilha-zona-perdida"
+        data-zona-perdida="${indice}"
+        title="${esc(tr('verZonaPerdida'))} — ${esc(tr('zonaPerdida'))}: ${perdida.length}">
+      <div class="pilha-carta" data-ancora="zona-perdida-${lado}">
+        ${topoPerdidaImg ? `<img class="pilha-img" src="${esc(topoPerdidaImg)}" alt="${esc(nomeCarta(topoPerdida))}" draggable="false">`
+          : `<span class="pilha-sem-img">${esc(nomeCarta(topoPerdida))}</span>`}
+        <span class="contador">${perdida.length}</span>
+      </div>
+      <span class="pilha-rotulo">${esc(tr('zonaPerdida'))}</span>
+    </button>` : '';
   return `<div class="pilhas pilhas-${lado}">
     <div class="pilha" title="${esc(tr('deck'))}: ${nDeck}">
       <div class="pilha-carta ${nDeck === 0 ? 'pilha-acabada' : ''}" data-ancora="deck-${lado}">${versoCartaHtml('pilha-img')}
@@ -4526,6 +4599,7 @@ function pilhasHtml(jogador, indice, lado) {
       </div>
       <span class="pilha-rotulo">${esc(tr('descarte'))}</span>
     </button>
+    ${zonaPerdidaHtml}
   </div>`;
 }
 
@@ -4576,8 +4650,23 @@ function maoOponenteHtml(jogador) {
       }).join('')}
     </div>`;
   }
+  // Posição na mão da IA não rastreável (grupo 5): a carta
+  // entrando (opacidade 0 reservando o lugar, destino da viagem)
+  // entra numa posição visual pseudo-aleatória estável entre os
+  // versos, não sempre no fim — senão dá p/ acompanhar qual verso
+  // é a recém-comprada/revelada. Versos são idênticos: ao pousar,
+  // o redesenho na ordem da mão é invisível.
+  const ordemVisual = maoVisivel.map((id, idx) => idx)
+    .filter((idx) => !entrando.has(idx));
+  for (const idx of entrando) {
+    let h = 0;
+    for (const ch of `${maoVisivel[idx]}:${n}:${idx}`) {
+      h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    }
+    ordemVisual.splice(h % (ordemVisual.length + 1), 0, idx);
+  }
   return `<div class="mao-oponente${grande}"${estilo(64, 44, 10, 0.4)} title="${esc(tr('maoOponente'))}: ${nPousadas}">
-    ${maoVisivel.map((id, idx) => versoCartaHtml(
+    ${ordemVisual.map((idx) => versoCartaHtml(
       `mao-oponente-carta${entrando.has(idx) ? ' entrando-mao' : ''}`)).join('')}
   </div>`;
 }
@@ -4874,6 +4963,32 @@ async function rodarTurnoIA() {
          state.fase === 'jogando' && state.jogadorAtual === 1 &&
          !state.pendente && guard++ < 40) {
     const acao = aiNextAction(state, 1, { dificuldade: batalha.meta?.dificuldade || 'dificil' });
+    if (acao?.tipo === 'precisaEscolha' && acao.precisaEscolha) {
+      // A ação da IA pede escolha ao jogador (Tomila/Barganha/
+      // Ortega, auditoria 1.3): abre a escolha na tela e retoma a
+      // MESMA ação com a resposta; ao fechar, aposAcaoBatalha
+      // continua o turno da IA. return (não break) p/ não cair na
+      // segurança que encerraria o turno dela.
+      batalha.destaqueUid = acao.uid || null;
+      if (acao.tipoAcao === 'treinador' && acao.carta) {
+        batalha.treinadorPendente = { id: acao.carta,
+          idx: acao.treinadorIdx, jogador: 1 };
+      }
+      const fila = [];
+      let posicao = acao.precisaEscolha.escolhaIdx ?? 0;
+      const executar = (c) => {
+        // Resposta na posição da escolha na ação: escolhas
+        // automáticas da IA antes dela não consomem a resposta.
+        if (c && 'escolha' in c) fila[posicao] = c.escolha;
+        const extra = c && !('escolha' in c) ? c : {};
+        const r = acao.retomar([...fila], extra);
+        if (r.precisaEscolha) posicao = r.precisaEscolha.escolhaIdx ?? fila.length;
+        return r;
+      };
+      abrirEscolhaUI(acao.precisaEscolha, executar);
+      telaBatalha();
+      return;
+    }
     aiResolvePending(state);
     batalha.destaqueUid = acao?.uid || null;
     telaBatalha();
@@ -4983,15 +5098,56 @@ function escolhaObrigatoria() {
   const { state } = batalha;
   // Promoção só aparece depois que a animação de nocaute termina.
   if (state.pendente && state.pendente.jogador === 0 && !aguardandoAnimacao()) {
-    const tipo = state.pendente.tipo;
+    const pend = state.pendente;
+    const tipo = pend.tipo;
+    // Pendente em modal (busca ao KO / Energia do Powerglass):
+    // mesmo modal de grade das buscas, título com a carta.
+    if (TIPOS_PENDENTE_MODAL.includes(tipo)) {
+      return { tipo, uids: [],
+        texto: textoEscolhaModal(escolhaModalAtual()) };
+    }
+    let texto;
+    if (tipo === 'moverEnergiaKO') {
+      const params = { energia: nomeCarta(pend.energias?.[0]),
+        n: pend.energias?.length || 0 };
+      texto = pend.carta
+        ? tr('escolhaMoverEnergiaKO', { ...params, carta: nomeCarta(pend.carta) })
+        : tr('escolhaMoverEnergiaKOGen', params);
+    } else if (tipo === 'powerglass') {
+      texto = tr('escolhaPowerglass', { carta: nomeCarta(pend.carta) });
+    } else if (tipo === 'gatilhoHabilidade') {
+      // Identifica habilidade e carta (auditoria 1.11), inclusive
+      // nos gatilhos ao mover Ativo/Banco.
+      const inst = [state.jogadores[0].ativo,
+        ...state.jogadores[0].banco].filter(Boolean)
+        .find((x) => x.uid === pend.uid);
+      const cartaId = pend.carta || inst?.id;
+      const habilidade = cartaId
+        ? cartaLocalizada(cartaId)?.card.abilities?.[pend.habIndex]?.name
+        : null;
+      texto = habilidade && cartaId
+        ? tr('escolhaUsarHabilidadeNome',
+            { habilidade, carta: nomeCarta(cartaId) })
+        : tr('escolhaUsarHabilidade');
+    } else if (tipo === 'trocarAtivo') {
+      texto = tr('trocarAtivoTitulo');
+    } else if (tipo === 'descartarBancoExcedente') {
+      texto = tr('descartarBancoTitulo');
+    } else if (tipo === 'promover') {
+      texto = tr('escolhaNovoAtivo');
+    } else {
+      // Pendente de tipo desconhecido (auditoria seção 2): faixa
+      // genérica bloqueando a vez, nunca título de promoção com
+      // clique que não resolve. Desistir continua a saída visível.
+      texto = tr('escolhaDesconhecida');
+    }
     return {
       tipo,
-      uids: state.pendente.opcoes || state.jogadores[0].banco.map((b) => b.uid),
-      texto: tr(tipo === 'trocarAtivo' ? 'trocarAtivoTitulo'
-        : tipo === 'descartarBancoExcedente' ? 'descartarBancoTitulo'
-        : tipo === 'moverEnergiaKO' ? 'escolhaMoverEnergiaKO'
-        : tipo === 'gatilhoHabilidade' ? 'escolhaUsarHabilidade'
-        : 'escolhaNovoAtivo'),
+      uids: ['promover', 'trocarAtivo', 'moverEnergiaKO',
+        'descartarBancoExcedente'].includes(tipo)
+        ? (pend.opcoes || state.jogadores[0].banco.map((b) => b.uid))
+        : [],
+      texto,
     };
   }
   const escolha = batalha.escolhaUI;
@@ -4999,7 +5155,7 @@ function escolhaObrigatoria() {
     return {
       tipo: escolha.tipo,
       uids: escolha.opcoes.map((o) => o.uid),
-      texto: tr('escolhaAlvoBanco'),
+      texto: textoAlvoPokemon(escolha),
       // Alvo opcional (v0.15.9): sem "quer usar?" antes; o botão
       // Pular expressa a recusa.
       opcional: Boolean(escolha.opcional),
@@ -5017,14 +5173,111 @@ function escolhaObrigatoria() {
       texto: textoSimNaoEscolha(escolha),
     };
   }
+  if (escolha?.tipo === 'escolhaOpcoes') {
+    if (!escolha.opcoes?.length) {
+      return { tipo: 'escolhaDesconhecida', uids: [],
+        texto: tr('escolhaDesconhecida'), opcoes: [] };
+    }
+    return {
+      tipo: escolha.tipo, uids: [],
+      texto: trSeguro(escolha.textoChave, escolha, 'escolhaOpcoesTitulo'),
+      opcoes: escolha.opcoes || [],
+    };
+  }
+  if (escolha) {
+    // Tipo desconhecido (auditoria seção 2): nunca órfão jogável.
+    // Com opções respondíveis, abre o modal genérico de opções
+    // (botão por valor/índice/uid); sem opções, faixa bloqueante.
+    const respondiveis = (escolha.opcoes || []).filter((o) =>
+      o && (o.valor !== undefined || o.indice !== undefined ||
+        o.uid !== undefined));
+    if (respondiveis.length) {
+      return { tipo: 'escolhaOpcoes', tipoOriginal: escolha.tipo,
+        uids: [], texto: trSeguro(escolha.textoChave, escolha,
+          'escolhaDesconhecida'), opcoes: respondiveis };
+    }
+    return { tipo: 'escolhaDesconhecida', tipoOriginal: escolha.tipo,
+      uids: [], texto: tr('escolhaDesconhecida'), opcoes: [] };
+  }
   return null;
+}
+// Tradução segura p/ escolha: chave ausente em todas as línguas cai
+// no título genérico (nunca a chave crua no botão/título) e
+// parâmetro ausente não fica "{n}" literal na tela.
+function trSeguro(chave, params, chaveReserva) {
+  const existe = chave && (STRINGS[lang()]?.[chave] ??
+    STRINGS['pt-BR']?.[chave] ?? STRINGS.en?.[chave]);
+  if (!existe && chaveReserva === '') return '';
+  const texto = existe ? tr(chave, params || {})
+    : tr(chaveReserva || 'escolhaDesconhecida', params || {});
+  return texto.replace(/\s*\{\w+\}/g, '').replace(/\s{2,}/g, ' ')
+    .trim() || (chaveReserva
+      ? tr(chaveReserva, params || {}) : '');
 }
 // 'cartasDescarte'/'buscarDeck' entram na v0.15.9: o motor já
 // emitia esses tipos (Max Rod, Dialga, Stoutland...) e a interface
 // não abria modal nenhum p/ eles — escolha sem tela.
 const TIPOS_ESCOLHA_MODAL = ['buscarNoDeck', 'olharTopo', 'cartasMao',
   'alvoPokemonMulti', 'descartarEnergiaSi', 'copiarAtaque',
-  'cartasDescarte', 'buscarDeck'];
+  'cartasDescarte', 'buscarDeck',
+  // Pendentes em modal (auditoria 1.9): busca ao ser nocauteado e
+  // Energia do Powerglass usam o mesmo modal de grade.
+  'buscarAoNocaute', 'powerglassEnergia',
+  // Maçarico (auditoria 1.5): Ferramenta/Energia Especial/Estádio
+  // carta a carta no modal — clicar no Pokémon não distinguia.
+  'descartarCartaEmJogo',
+  // Heavy Baton (auditoria 1.7): quais Energias (e a ordem) antes
+  // de distribuir p/ o Banco.
+  'moverEnergiaKOEscolha'];
+const TIPOS_PENDENTE_MODAL = ['buscarAoNocaute', 'powerglassEnergia',
+  'moverEnergiaKOEscolha'];
+
+// Título do alvo pelo lado/posição reais das opções (auditoria
+// 1.11): nem todo alvo é "no Banco" — pode ser Ativo ou próprio.
+function textoAlvoPokemon(escolha) {
+  const { state } = batalha;
+  const opcoes = escolha?.opcoes || [];
+  const donos = [...new Set(opcoes.map((o) => o.dono))];
+  const posicoes = [...new Set(opcoes.map((o) =>
+    state.jogadores[o.dono]?.ativo?.uid === o.uid ? 'ativo' : 'banco'))];
+  if (donos.length !== 1) return tr('escolhaAlvo');
+  const seu = donos[0] === (escolha.jogador ?? 0);
+  if (posicoes.length === 1 && posicoes[0] === 'banco') {
+    return tr(seu ? 'escolhaAlvoBancoSeu' : 'escolhaAlvoBancoOponente');
+  }
+  if (posicoes.length === 1 && posicoes[0] === 'ativo') {
+    return tr(seu ? 'escolhaAlvoAtivoSeu' : 'escolhaAlvoAtivoOponente');
+  }
+  return tr(seu ? 'escolhaAlvoSeu' : 'escolhaAlvoOponente');
+}
+
+// Escolha em modal vigente: a da ação (escolhaUI) ou a de um
+// pendente do motor (busca ao KO / Powerglass), com seleções
+// guardadas enquanto o pendente for o mesmo objeto.
+function escolhaModalAtual() {
+  if (!batalha) return null;
+  if (batalha.escolhaUI &&
+      TIPOS_ESCOLHA_MODAL.includes(batalha.escolhaUI.tipo)) {
+    return batalha.escolhaUI;
+  }
+  const pend = batalha.state.pendente;
+  if (!pend || pend.jogador !== 0 ||
+      !TIPOS_PENDENTE_MODAL.includes(pend.tipo)) return null;
+  if (batalha.escolhaPendenteUI?.pendenteRef !== pend) {
+    batalha.escolhaPendenteUI = {
+      tipo: pend.tipo, pendente: true, pendenteRef: pend,
+      opcoes: pend.opcoes || [], max: pend.max || 1, min: 0,
+      cartaId: pend.carta,
+      textoChave: pend.tipo === 'buscarAoNocaute'
+        ? 'escolhaBuscarAoNocaute'
+        : pend.tipo === 'moverEnergiaKOEscolha'
+          ? 'escolhaMoverEnergiaKOEscolha' : 'escolhaPowerglassEnergia',
+      ordem: pend.tipo === 'moverEnergiaKOEscolha',
+      selecionados: [],
+    };
+  }
+  return batalha.escolhaPendenteUI;
+}
 
 // Texto da escolha pela AÇÃO (v0.11.2): descartar não é "pegar"
 // (Espírito de Luta da Iris), revelar e pôr no deck não é descartar
@@ -5034,10 +5287,16 @@ const TIPOS_ESCOLHA_MODAL = ['buscarNoDeck', 'olharTopo', 'cartasMao',
 // = pegar, cartas da mão e energia para descartar = descartar, o
 // resto fica genérico.
 function textoEscolhaModal(escolha) {
-  const max = maxBusca();
+  const max = escolha?.max ?? escolha?.opcoes?.length ?? maxBusca();
   // Texto próprio da carta (Brock: 2 Básicos ou 1 Evolução; Rede
   // Grande de Arrasto: embaralhar no deck).
-  if (escolha?.textoChave) return tr(escolha.textoChave, { max });
+  if (escolha?.textoChave) {
+    return trSeguro(escolha.textoChave, { max, n: escolha.n ?? max,
+      posicao: escolha.posicao, total: escolha.total,
+      carta: escolha.objetoCarta ? nomeCarta(escolha.objetoCarta)
+        : escolha.cartaId ? nomeCarta(escolha.cartaId) : '' },
+    'escolhaGenerica');
+  }
   // Grupos independentes: título curto, limites nos contadores
   // por grupo (o total não é um limite só).
   if (escolha?.modoGrupos === 'independentes') {
@@ -5052,6 +5311,8 @@ function textoEscolhaModal(escolha) {
       escolha?.tipo === 'buscarDeck' ? 'escolhaBusca'
     : escolha?.tipo === 'cartasMao' ||
       escolha?.tipo === 'descartarEnergiaSi' ? 'escolhaDescartar'
+    : escolha?.tipo === 'copiarAtaque' ? 'escolhaCopiarAtaque'
+    : escolha?.tipo === 'alvoPokemonMulti' ? 'escolhaAlvosMulti'
     : 'escolhaGenerica');
   return tr(chave, { max });
 }
@@ -5060,10 +5321,42 @@ function textoEscolhaModal(escolha) {
 // {n}" (acao:'comprar', com o n real da escolha) usa esse texto; os
 // outros efeitos opcionais perguntam genericamente, em vez de
 // mostrarem o texto de comprar até 6.
+// Rótulo real da opção (Kieran: trocar ou +30 contra ex/V), nunca
+// Sim/Não genérico quando as opções são efeitos diferentes.
+function rotuloOpcaoEscolha(opcao, indice = 0) {
+  if (opcao?.rotuloChave) {
+    const rotulo = trSeguro(opcao.rotuloChave, opcao, '');
+    if (rotulo && rotulo !== tr('escolhaDesconhecida')) return rotulo;
+  }
+  if (opcao?.rotulo) return String(opcao.rotulo);
+  if (opcao?.nome) return opcao.carta
+    ? `${nomeCarta(opcao.carta)} — ${opcao.nome}` : opcao.nome;
+  if (opcao?.carta) return nomeCarta(opcao.carta);
+  // Nunca o valor interno cru ('trocar') no botão.
+  return tr('escolhaOpcaoGenerica', { n: indice + 1 });
+}
 function textoSimNaoEscolha(escolha) {
   if (escolha?.tipo === 'revirarMoedas') return tr('escolhaRevirarMoedas');
   if (escolha?.acao === 'comprar') {
     return tr('escolhaSimNao', { n: escolha.n });
+  }
+  // Objeto do loop identificado (auditoria 1.8): carta/Prêmio/tipo
+  // no texto; sem objeto, a carta-fonte do efeito entre parênteses.
+  if (escolha?.textoChave) {
+    return trSeguro(escolha.textoChave, {
+      carta: escolha.objetoCarta ? nomeCarta(escolha.objetoCarta) : '',
+      premio: escolha.objetoPremio ? nomeCarta(escolha.objetoPremio) : '',
+      tipo: escolha.objetoTipo
+        ? trSeguro(`tipo_${escolha.objetoTipo}`, {}, '') ||
+          escolha.objetoTipo : '',
+      n: escolha.n,
+    }, 'escolhaSimNaoGenerica');
+  }
+  if (escolha?.objetoCarta) {
+    return `${tr('escolhaSimNaoGenerica')} (${nomeCarta(escolha.objetoCarta)})`;
+  }
+  if (escolha?.cartaId) {
+    return `${tr('escolhaSimNaoGenerica')} (${nomeCarta(escolha.cartaId)})`;
   }
   return tr('escolhaSimNaoGenerica');
 }
@@ -5072,7 +5365,11 @@ function textoSimNaoEscolha(escolha) {
 // (v0.11.2): custo exato (min = max) não confirma com menos; escolha
 // opcional (min:0) confirma com zero.
 function confirmarEscolhaHabilitado(escolha, nSelecionados) {
-  return nSelecionados >= (escolha?.min ?? 0);
+  if (Array.isArray(escolha?.opcoes) && !escolha.opcoes.length) {
+    return true;
+  }
+  return nSelecionados >= Math.min(escolha?.min ?? 0,
+    escolha?.opcoes?.length ?? (escolha?.min ?? 0));
 }
 
 // Busca com alternativas de quantidade (Brock, v0.14.5): a escolha
@@ -5251,8 +5548,53 @@ function alvosValidos(maoIndex) {
 // giro) e, quando a ação fecha e a mesma moeda entra no registro, a
 // animação duplicada é suprimida via moedasSuprimirLog (fila dos
 // resultados já mostrados, consumida na ordem em animarMudancasBatalha).
+// Revelação deve aparecer p/ o humano? Mesma regra da fila de
+// animação: espectador ignora (mãos visíveis), olhar privado da IA
+// não mostra, já visto no modal não repete, mão do próprio jogador
+// ele já conhece.
+function revelacaoDeveMostrar(ev) {
+  if (!batalha || batalha.espectador) return false;
+  const dono = batalha.state.jogadores[ev.jogador];
+  const ator = batalha.state.jogadores[ev.ator];
+  if (!dono || !ator) return false;
+  if (ev.publico === false && ator.ia) return false;
+  if (ev.vistoNaEscolha && !ator.ia) return false;
+  if (ev.vistoAntesEscolha) return false;
+  if ((ev.zona === 'mao' || ev.zona === 'maoAleatoria') &&
+      !dono.ia) return false;
+  return true;
+}
 function abrirEscolhaUI(precisaEscolha, executar) {
   batalha.escolhaUI = { ...precisaEscolha, executar };
+  // Revelações de antes da escolha (revelarAntes, parte 2): pop-up
+  // da mão inteira/topo ANTES de o modal da escolha filtrada abrir
+  // — antes aparecia só depois de confirmar. O modal/banner fica
+  // suprimido enquanto revelarAntesPendentes > 0 (igual às moedas);
+  // na repetição o motor marca vistoAntesEscolha p/ não repetir.
+  const revelarAntes = (precisaEscolha.revelarAntes || [])
+    .filter(revelacaoDeveMostrar);
+  if (revelarAntes.length) {
+    const batalhaDaEscolha = batalha;
+    const geracao = batalha.geracao;
+    batalha.revelarAntesPendentes =
+      (batalha.revelarAntesPendentes || 0) + revelarAntes.length;
+    (async () => {
+      // Moeda de antes da mesma escolha gira primeiro.
+      while (batalha === batalhaDaEscolha &&
+          batalha.moedasAntesPendentes) await dormir(120);
+      for (const ev of revelarAntes) {
+        const dono = batalhaDaEscolha.state.jogadores[ev.jogador];
+        await mostrarCartasReveladas(ev.ids || [],
+          tr(ev.tituloChave || 'revelarCartasTitulo',
+            { nome: dono?.nome || '' }), geracao);
+        batalhaDaEscolha.revelarAntesPendentes = Math.max(0,
+          (batalhaDaEscolha.revelarAntesPendentes || 0) - 1);
+      }
+      if (batalha === batalhaDaEscolha &&
+          !batalha.revelarAntesPendentes &&
+          telaAtual === 'batalha') telaBatalha();
+    })();
+  }
   const moedasAntes = precisaEscolha.moedasAntes || [];
   if (!moedasAntes.length) return;
   const batalhaDaEscolha = batalha;
@@ -5311,10 +5653,16 @@ function moedasNovasSemSupressao(novosLogs) {
 // desfaz tudo enquanto faltar escolha, nada fica pela metade).
 async function executarComEscolhas(fn, choicesBase = {}) {
   const fila = [...(choicesBase.fila || [])];
+  let posicao = fila.length;
   const executar = (c) => {
-    if (c && 'escolha' in c) fila.push(c.escolha);
+    // Resposta na posição (escolhaIdx) em que foi pedida: escolha
+    // automática da IA no meio da ação não consome a resposta do
+    // jogador ao refazer a ação.
+    if (c && 'escolha' in c) fila[posicao] = c.escolha;
     const extra = c && !('escolha' in c) ? c : {};
-    return fn({ ...choicesBase, ...extra, fila: [...fila] });
+    const r = fn({ ...choicesBase, ...extra, fila: [...fila] });
+    if (r.precisaEscolha) posicao = r.precisaEscolha.escolhaIdx ?? fila.length;
+    return r;
   };
   const r = executar(null);
   if (r.precisaEscolha) {
@@ -5351,7 +5699,8 @@ async function executarCartaMao(maoIndex, alvoUid = null, zona = null) {
   if (habilidadesDef(state, id).some((h) => h.tipo === 'naMao')) {
     r = useAbilityFromHand(state, 0, maoIndex);
   } else if (isBasicEnergyId(id) || def?.category === 'Energy') {
-    r = attachEnergy(state, 0, maoIndex, alvoUid);
+    await executarComEscolhas((c) => attachEnergy(state, 0, maoIndex, alvoUid, c));
+    return;
   } else if (def?.category === 'Pokemon') {
     await executarComEscolhas((c) => evolve(state, 0, maoIndex, alvoUid, c));
     return;
@@ -5382,11 +5731,18 @@ async function executarEstadio() {
   const { state } = batalha;
   await executarComEscolhas((c) => useStadium(state, 0, c));
 }
+// Recuo pode pedir quais Energias pagam o custo (auditoria 1.7):
+// mesmo fluxo de escolhas das outras ações.
+async function executarRecuo(uid) {
+  const { state } = batalha;
+  batalha.modoAlvo = null;
+  await executarComEscolhas((c) => retreat(state, 0, uid, c));
+}
 
 // Limite da escolha de busca em aberto (vem do efeito, ex.: Arão = 3).
 function maxBusca() {
-  const escolha = batalha?.escolhaUI;
-  if (!escolha || !TIPOS_ESCOLHA_MODAL.includes(escolha.tipo)) return 0;
+  const escolha = escolhaModalAtual();
+  if (!escolha) return 0;
   return escolha.max ?? escolha.opcoes.length;
 }
 function valorOpcao(o) {
@@ -5395,23 +5751,89 @@ function valorOpcao(o) {
   return o.indice ?? o.uid;
 }
 function selecaoBusca() {
-  const escolha = batalha.escolhaUI;
+  const escolha = escolhaModalAtual();
   if (!Array.isArray(escolha.selecionados)) escolha.selecionados = [];
   return escolha.selecionados;
 }
 // Escolha minimizada para ver a mesa: a escolha continua pendente e as
 // seleções ficam guardadas; só a leitura das cartas é liberada.
 function escolhaMinimizada() {
-  return Boolean(batalha?.escolhaUI &&
-    TIPOS_ESCOLHA_MODAL.includes(batalha.escolhaUI.tipo) &&
-    batalha.escolhaUI.minimizada);
+  return Boolean(escolhaModalAtual()?.minimizada);
+}
+
+// Pop-up central de escolha entre efeitos (Kieran e afins), no
+// estilo da escolha de ataque: aparece só ao usar a carta. Quando
+// os tópicos da carta são as opções, cada botão traz o texto
+// inteiro do tópico e fora dos botões fica só o restante do texto
+// (sem duplicar); nos demais casos, o texto completo fica fora e
+// os botões trazem o rótulo real — nunca Sim/Não genérico.
+// Texto fora dos botões de tópico (Kiran): intro antes do 1º
+// tópico fica; linha de tópico E sua continuação quebrada (es/fr/it
+// quebram a 2ª opção sem começar com • — auditoria 1.10) saem,
+// porque o tópico inteiro já está no botão. Parágrafo novo depois
+// de linha em branco volta a aparecer.
+function textoForaDosTopicos(textoCompleto) {
+  const fora = [];
+  let viuTopico = false;
+  let anteriorVazia = false;
+  for (const linha of String(textoCompleto || '').split('\n')) {
+    if (/^\s*[•·]\s?/.test(linha) || /^\s*-\s/.test(linha)) {
+      viuTopico = true;
+    } else if (!viuTopico || anteriorVazia) {
+      fora.push(linha);
+      if (linha.trim()) viuTopico = false;
+    }
+    anteriorVazia = !linha.trim();
+  }
+  return fora.join('\n').trim();
+}
+function modalOpcoesHtml() {
+  const escolha = batalha.escolhaUI;
+  const obrigatoria = escolhaObrigatoria();
+  if (!escolha || obrigatoria?.tipo !== 'escolhaOpcoes') return '';
+  if (batalha.moedasAntesPendentes || batalha.revelarAntesPendentes) return '';
+  const loc = escolha.cartaId ? cartaLocalizada(escolha.cartaId)?.card : null;
+  const img = loc ? imagemCarta(loc, 'high') : '';
+  const textoCompleto = loc?.effect || (escolha.cartaId
+    ? textoTreinador(escolha.cartaId) : '');
+  // Tópicos nos botões sem nenhum bullet no texto (alemão futuro
+  // com quebra de linha): o texto inteiro duplicaria as opções —
+  // fica só título + botões, como no alemão de linha única.
+  const semTopicos = escolha.topicosNosBotoes &&
+    !/^\s*[•·]\s?/m.test(textoCompleto) &&
+    !/^\s*-\s/m.test(textoCompleto);
+  const textoEfeito = escolha.topicosNosBotoes
+    ? (semTopicos ? '' : textoForaDosTopicos(textoCompleto))
+    : textoCompleto;
+  const mostrarTextoEfeito = Boolean(textoEfeito);
+  const habilidades = (loc?.abilities || []).map((a) =>
+    `<li>${a.type ? `<span class="habilidade-tipo">${esc(a.type)}</span> ` : ''}<strong>${esc(a.name)}</strong>${a.effect ? `<br>${renderCardText(a.effect)}` : ''}</li>`).join('');
+  const ataques = (loc?.attacks || []).map((a) =>
+    `<li>${energyCostHtml(a.cost)}<strong>${esc(a.name)}</strong>${a.damage ? ` — ${esc(a.damage)}` : ''}${a.effect ? `<br>${renderCardText(a.effect)}` : ''}</li>`).join('');
+  return `<div class="modal-escolha"><div class="modal-escolha-caixa modal-opcoes-caixa" role="dialog" aria-modal="true" aria-label="${esc(trSeguro(escolha.textoChave, escolha, 'escolhaOpcoesTitulo'))}">
+    ${img ? `<span class="carta-imagem-wrap"><img class="carta-imagem" src="${esc(img)}" alt="${esc(loc.name)}"></span>` : ''}
+    <div class="detalhes">
+      ${loc ? `<h2>${esc(loc.name)}</h2>` : ''}
+      ${habilidades ? `<h3>${esc(tr('abilities'))}</h3><ul class="popup-lista">${habilidades}</ul>` : ''}
+      ${mostrarTextoEfeito ? `<h3>${esc(tr('efeitoDaCarta'))}</h3><p class="popup-efeito">${renderCardText(textoEfeito)}</p>` : ''}
+      ${ataques ? `<h3>${esc(tr('attacks'))}</h3><ul class="popup-lista">${ataques}</ul>` : ''}
+      ${escolha.topicosNosBotoes && mostrarTextoEfeito ? ''
+        : `<p class="acoes-rotulo">${esc(trSeguro(escolha.textoChave, escolha, 'escolhaOpcoesTitulo'))}</p>`}
+      <div class="acoes-popup">${(obrigatoria.opcoes || []).map((o, idx) =>
+        `<button class="botao acao-popup ataque-popup${escolha.topicosNosBotoes ? ' topico-popup' : ''}" data-escolha-valor="${esc(o.valor ?? o.indice ?? o.uid)}">${escolha.topicosNosBotoes ? '• ' : ''}<span>${esc(rotuloOpcaoEscolha(o, idx))}</span></button>`).join('')}</div>
+    </div>
+  </div></div>`;
 }
 
 function modalBuscaHtml() {
-  const escolha = batalha.escolhaUI;
-  if (!escolha || !TIPOS_ESCOLHA_MODAL.includes(escolha.tipo)) return '';
-  // Moedas de antes da escolha ainda girando: o modal só abre depois.
-  if (batalha.moedasAntesPendentes) return '';
+  const escolha = escolhaModalAtual();
+  if (!escolha) return '';
+  // Moedas/revelação de antes da escolha ainda na tela: o modal
+  // só abre depois (mão inteira antes da escolha filtrada).
+  if (batalha.moedasAntesPendentes || batalha.revelarAntesPendentes) return '';
+  // Pendente de KO só abre depois da animação do nocaute, como a
+  // faixa de promoção.
+  if (escolha.pendente && aguardandoAnimacao()) return '';
   const max = maxBusca();
   const selecionados = selecaoBusca();
   if (escolha.minimizada) {
@@ -5427,7 +5849,7 @@ function modalBuscaHtml() {
     </div>`;
   }
   const noLimite = limiteBuscaAtingido(escolha, selecionados);
-  return `<div class="modal-escolha"><div class="modal-escolha-caixa">
+  return `<div class="modal-escolha"><div class="modal-escolha-caixa" role="dialog" aria-modal="true" aria-label="${esc(textoEscolhaModal(escolha))}">
     <div class="busca-cabecalho">
       <h3>${esc(textoEscolhaModal(escolha))}</h3>
       <span class="busca-contador ${noLimite ? 'no-limite' : ''}" id="busca-contador">
@@ -5440,15 +5862,20 @@ function modalBuscaHtml() {
       const marcada = selecionados.includes(valor);
       const bloqueada = opcaoBuscaBloqueada(escolha, valor, selecionados);
       const rotulo = o.nome
-        ? `${nomeCarta(o.carta)} — ${o.nome}` : nomeCarta(o.carta);
+        ? (o.carta ? `${nomeCarta(o.carta)} — ${o.nome}` : o.nome)
+        : nomeCarta(o.carta);
+      // Ordem (auditoria 1.6): o selo mostra a posição clicada
+      // (1 = topo), não só um check.
+      const posicao = marcada ? selecionados.indexOf(valor) + 1 : 0;
       return `<div class="busca-opcao ${marcada ? 'selecionada' : ''} ${bloqueada ? 'bloqueada' : ''}"
           data-busca-opcao="${esc(String(valor))}" role="checkbox" aria-checked="${marcada}"
           aria-disabled="${bloqueada}" tabindex="0" title="${esc(rotulo)}">
-        <span class="busca-check" aria-hidden="true">${marcada ? iconeHtml('check') : ''}</span>
+        <span class="busca-check" aria-hidden="true">${marcada
+          ? (escolha.ordem ? posicao : iconeHtml('check')) : ''}</span>
         ${img ? `<img src="${esc(img)}" alt="${esc(rotulo)}" draggable="false">` : ''}
         <span class="busca-nome">${esc(rotulo)}</span>
-        <button type="button" class="botao mini busca-ler" data-busca-ler="${esc(o.carta)}">
-          ${iconeHtml('lupa')} ${esc(tr('lerCarta'))}</button>
+        ${o.carta ? `<button type="button" class="botao mini busca-ler" data-busca-ler="${esc(o.carta)}">
+          ${iconeHtml('lupa')} ${esc(tr('lerCarta'))}</button>` : ''}
       </div>`;
     }).join('')}</div>
     <div class="busca-rodape">
@@ -5459,11 +5886,41 @@ function modalBuscaHtml() {
   </div></div>`;
 }
 
+// Armadilha de foco (auditoria seção 2): com modal aberto, Tab
+// circula dentro dele — nunca alcança Desistir/Encerrar atrás do
+// modal de escolha. Só age no Tab; nenhum botão ganha foco sozinho
+// ao abrir (decisão aprovada), o primeiro Tab foca o primeiro item.
+function prenderFocoModal(e) {
+  if (e.key !== 'Tab') return;
+  const caixa = document.getElementById('modal-venda') ||
+    document.getElementById('modal-sair-editor') ||
+    (!document.getElementById('modal')?.classList.contains('oculto')
+      ? document.getElementById('modal-caixa') : null) ||
+    document.querySelector('.modal-escolha-caixa');
+  if (!caixa) return;
+  const focaveis = [...caixa.querySelectorAll(
+    'button:not([disabled]), [href], input:not([disabled]), ' +
+    'select:not([disabled]), textarea:not([disabled]), ' +
+    '[tabindex="0"]')]
+    .filter((el) => el.offsetParent !== null || el === document.activeElement);
+  if (!focaveis.length) { e.preventDefault(); return; }
+  const atual = focaveis.indexOf(document.activeElement);
+  if (atual === -1) {
+    e.preventDefault();
+    (e.shiftKey ? focaveis[focaveis.length - 1] : focaveis[0]).focus();
+  } else if (!e.shiftKey && atual === focaveis.length - 1) {
+    e.preventDefault(); focaveis[0].focus();
+  } else if (e.shiftKey && atual === 0) {
+    e.preventDefault(); focaveis[focaveis.length - 1].focus();
+  }
+}
+document.addEventListener('keydown', prenderFocoModal, true);
+
 // Atualiza contador/destaques da busca sem redesenhar a tela (preserva
 // rolagem e foco) e sem nunca passar do máximo do efeito.
 function atualizarBuscaUI() {
-  const escolha = batalha.escolhaUI;
-  if (!escolha || !TIPOS_ESCOLHA_MODAL.includes(escolha.tipo)) return;
+  const escolha = escolhaModalAtual();
+  if (!escolha) return;
   const max = maxBusca();
   const selecionados = selecaoBusca();
   const noLimite = limiteBuscaAtingido(escolha, selecionados);
@@ -5489,12 +5946,20 @@ function atualizarBuscaUI() {
     el.setAttribute('aria-checked', String(marcada));
     el.setAttribute('aria-disabled', String(bloqueada));
     const check = el.querySelector('.busca-check');
-    if (check) check.innerHTML = marcada ? iconeHtml('check') : '';
+    if (check) {
+      check.innerHTML = marcada
+        ? (escolha.ordem
+            ? String(selecionados.findIndex(
+                (v) => String(v) === el.dataset.buscaOpcao) + 1)
+            : iconeHtml('check'))
+        : '';
+    }
   });
 }
 
 function alternarSelecaoBusca(valorBruto) {
-  const escolha = batalha.escolhaUI;
+  const escolha = escolhaModalAtual();
+  if (!escolha) return;
   const opcao = escolha.opcoes.find((o) => String(valorOpcao(o)) === String(valorBruto));
   if (!opcao) return;
   if (escolha.candidatos && !escolha.candidatos.includes(opcao.indice)) return;
@@ -5724,39 +6189,19 @@ function prepararAnimacao() {
   // foi reservado ao começar; não estender a cada etapa.
   const temMoeda = !batalha.apresentacaoMoedas &&
     moedasNovasSemSupressao(novosLogs).length > 0;
-  // Pokémon que acabou de entrar (Básico arrastado da mão p/ Banco/
-  // Ativo): não estava no snapshot, então voa do ponto da soltura
-  // até o lugar reservado, em vez de aparecer já no destino.
-  if (batalha.origemArrasto?.tipo === 'mao' && !reduzMovimento()) {
-    for (const [uid, agora] of atual.pokemons) {
-      if (anterior.pokemons.has(uid) || agora.dono !== 0 ||
-          agora.id !== batalha.origemArrasto.id) continue;
-      const el = app.querySelector(`.poke[data-uid="${CSS.escape(uid)}"]`);
-      const origem = batalha.origemArrasto.rect;
-      if (!el || !origem) break;
-      const destino = el.getBoundingClientRect();
-      const dx = origem.left - destino.left;
-      const dy = origem.top - destino.top;
-      const escala = destino.height ? origem.height / destino.height : 1;
-      if (Math.abs(dx) >= 4 || Math.abs(dy) >= 4 ||
-          Math.abs(escala - 1) >= 0.02) {
-        el.classList.add('trocando-posicao');
-        el.style.transition = 'none';
-        el.style.transformOrigin = 'top left';
-        el.style.transform =
-          `translate(${dx}px, ${dy}px) scale(${escala.toFixed(3)})`;
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          el.style.transition = 'transform .45s cubic-bezier(.3,.7,.3,1)';
-          el.style.transform = '';
-          setTimeout(() => {
-            el.classList.remove('trocando-posicao');
-            el.style.transition = '';
-            el.style.transformOrigin = '';
-          }, 500);
-        }));
-      }
-      break;
-    }
+  // Pokémon que acabou de entrar arrastado da mão (preparação:
+  // Ativo/Banco; jogando: Banco): reserva o tempo da viagem do
+  // ponto da soltura até o lugar reservado, como na troca
+  // Banco↔Ativo. O FLIP em si roda DEPOIS do redesenho, em
+  // animarMudancasBatalha — aqui a tela ainda é a de antes da
+  // ação e o Pokémon novo nem existe no DOM (era por isso que na
+  // preparação ele aparecia já no destino, sem animar).
+  if (batalha.origemArrasto?.tipo === 'mao' &&
+      !batalha.origemArrasto.cancelado && !reduzMovimento() &&
+      [...atual.pokemons].some(([uid, agora]) =>
+        !anterior.pokemons.has(uid) && agora.dono === 0 &&
+        agora.id === batalha.origemArrasto.id)) {
+    duracao = Math.max(duracao, 500);
   }
   for (const [uid, antes] of anterior.pokemons) {
     const agora = atual.pokemons.get(uid);
@@ -5879,35 +6324,57 @@ function animarMudancasBatalha(rectsAntes) {
   // soltura p/ o lugar dela, em vez de reaparecer lá de repente.
   const voltouDoArrasto = batalha.origemArrasto?.tipo === 'poke' &&
     batalha.origemArrasto.cancelado;
+  // FLIP de um Pokémon em campo: nasce deslocado/escalado no
+  // retângulo de origem e o transition leva até o lugar reservado
+  // no redesenho (mesma viagem da troca Banco↔Ativo aprovada).
+  const flipPokemonDe = (el, origem) => {
+    if (!el || !origem) return;
+    const destino = el.getBoundingClientRect();
+    const dx = origem.left - destino.left;
+    const dy = origem.top - destino.top;
+    const escala = destino.height ? origem.height / destino.height : 1;
+    if (Math.abs(dx) < 4 && Math.abs(dy) < 4 &&
+        Math.abs(escala - 1) < 0.02) return;
+    el.classList.add('trocando-posicao');
+    el.style.transition = 'none';
+    el.style.transformOrigin = 'top left';
+    el.style.transform =
+      `translate(${dx}px, ${dy}px) scale(${escala.toFixed(3)})`;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      el.style.transition =
+        'transform .45s cubic-bezier(.3,.7,.3,1)';
+      el.style.transform = '';
+      setTimeout(() => {
+        el.classList.remove('trocando-posicao');
+        el.style.transition = '';
+        el.style.transformOrigin = '';
+      }, 500);
+    }));
+  };
   if ((trocouPosicao || voltouDoArrasto) && !reduzMovimento()) {
     for (const [uid] of anterior.pokemons) {
       if (!atual.pokemons.has(uid)) continue;
       if (voltouDoArrasto && !trocouPosicao &&
           uid !== batalha.origemArrasto.uid) continue;
-      const el = app.querySelector(`.poke[data-uid="${CSS.escape(uid)}"]`);
-      const origem = rectsAntes?.get(uid);
-      if (!el || !origem) continue;
-      const destino = el.getBoundingClientRect();
-      const dx = origem.left - destino.left;
-      const dy = origem.top - destino.top;
-      const escala = destino.height ? origem.height / destino.height : 1;
-      if (Math.abs(dx) < 4 && Math.abs(dy) < 4 &&
-          Math.abs(escala - 1) < 0.02) continue;
-      el.classList.add('trocando-posicao');
-      el.style.transition = 'none';
-      el.style.transformOrigin = 'top left';
-      el.style.transform =
-        `translate(${dx}px, ${dy}px) scale(${escala.toFixed(3)})`;
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        el.style.transition =
-          'transform .45s cubic-bezier(.3,.7,.3,1)';
-        el.style.transform = '';
-        setTimeout(() => {
-          el.classList.remove('trocando-posicao');
-          el.style.transition = '';
-          el.style.transformOrigin = '';
-        }, 500);
-      }));
+      flipPokemonDe(
+        app.querySelector(`.poke[data-uid="${CSS.escape(uid)}"]`),
+        rectsAntes?.get(uid));
+    }
+  }
+  // Pokémon que acabou de entrar arrastado da mão (preparação:
+  // Ativo/Banco; jogando: Banco): não estava no snapshot, então
+  // voa do ponto da soltura até o lugar reservado, como os demais
+  // arrastos, em vez de aparecer já no destino. Roda aqui, depois
+  // do redesenho, quando o elemento novo já existe na tela.
+  if (batalha.origemArrasto?.tipo === 'mao' &&
+      !batalha.origemArrasto.cancelado && !reduzMovimento()) {
+    for (const [uid, agora] of atual.pokemons) {
+      if (anterior.pokemons.has(uid) || agora.dono !== 0 ||
+          agora.id !== batalha.origemArrasto.id) continue;
+      flipPokemonDe(
+        app.querySelector(`.poke[data-uid="${CSS.escape(uid)}"]`),
+        batalha.origemArrasto.rect);
+      break;
     }
   }
   for (const [uid, antes] of anterior.pokemons) {
@@ -6067,6 +6534,9 @@ function ajustesAnimCartas() {
   const aj = {
     maoOcultas: [0, 0], maoEntrando: [[], []], deckExtra: [0, 0],
     deckMenos: [0, 0], descarteMenos: [0, 0], premiosExtra: [0, 0],
+    // Cartas da pilha que já começaram a viajar (cascata): só
+    // contam p/ a pilha zerada sumir no início da última viagem.
+    deckIniciadas: [0, 0], premiosIniciadas: [0, 0],
     treinadorEntrando: [false, false],
   };
   if (!batalha) return aj;
@@ -6074,14 +6544,47 @@ function ajustesAnimCartas() {
     ...(batalha.filaAnimCartas || [])].filter(Boolean);
   for (const ev of pendentes) {
     const n = Math.max(1, ev.ids?.length || 0);
-    if (ev.tipo === 'comprar') { aj.maoOcultas[ev.jogador] += n; aj.maoEntrando[ev.jogador].push(...(ev.ids || [])); aj.deckExtra[ev.jogador] += n; }
-    else if (ev.tipo === 'premio') { aj.maoOcultas[ev.jogador] += n; aj.maoEntrando[ev.jogador].push(...(ev.ids || [])); aj.premiosExtra[ev.jogador] += n; }
+    if (ev.tipo === 'comprar') { aj.maoOcultas[ev.jogador] += n; aj.maoEntrando[ev.jogador].push(...(ev.ids || [])); aj.deckExtra[ev.jogador] += n; aj.deckIniciadas[ev.jogador] += Math.min(n, ev._iniciadas || 0); }
+    else if (ev.tipo === 'premio') { aj.maoOcultas[ev.jogador] += n; aj.maoEntrando[ev.jogador].push(...(ev.ids || [])); aj.premiosExtra[ev.jogador] += n; aj.premiosIniciadas[ev.jogador] += Math.min(n, ev._iniciadas || 0); }
     else if (ev.tipo === 'mao') { aj.maoOcultas[ev.jogador] += n; aj.maoEntrando[ev.jogador].push(...(ev.ids || [])); }
     else if (ev.tipo === 'treinadorZona') { aj.treinadorEntrando[ev.jogador] = true; }
     else if (ev.tipo === 'descarte') { aj.descarteMenos[ev.jogador] += n; }
     else if (ev.tipo === 'voltarDeck') { aj.deckMenos[ev.jogador] += n; }
   }
   return aj;
+}
+// Carta saindo do deck/Prêmios começou a viajar: se era a última,
+// a pilha some já neste quadro (contador 0, carta invisível
+// mantendo o lugar), p/ parecer a última carta se movendo — sem
+// duplicar pilha + carta voando. Sem redesenhar a tela: só o
+// contador/classe da pilha, igual ao que pilhasHtml/premiosHtml
+// desenham num redesenho no meio da viagem. Outros destinos da
+// última carta não duplicam: p/ o descarte (mill) e p/ a mão via
+// busca a pilha de origem já atualiza no redesenho anterior à
+// viagem (sem ajuste "extra"), e os destinos pilha (descarte/deck)
+// já esperam o pouso via descarteMenos/deckMenos.
+function atualizarPilhaOrigemAnimacao(ev) {
+  if (!batalha || (ev.tipo !== 'comprar' && ev.tipo !== 'premio')) return;
+  const lado = ev.jogador === 0 ? 'jogador' : 'oponente';
+  const nome = ev.tipo === 'comprar' ? `deck-${lado}` : `premios-${lado}`;
+  const el = app.querySelector(`[data-ancora="${nome}"]`);
+  if (!el) return;
+  const aj = ajustesAnimCartas();
+  const jogador = batalha.state.jogadores[ev.jogador];
+  const n = ev.tipo === 'comprar'
+    ? contadorPilhaOrigemAnimacao(
+        Math.max(0, jogador.deck.length - aj.deckMenos[ev.jogador]),
+        aj.deckExtra[ev.jogador], aj.deckIniciadas[ev.jogador])
+    : contadorPilhaOrigemAnimacao(jogador.premios.length,
+        aj.premiosExtra[ev.jogador], aj.premiosIniciadas[ev.jogador]);
+  el.classList.toggle('pilha-acabada', n === 0);
+  const contador = el.querySelector('.contador');
+  if (contador) contador.textContent = String(n);
+  const caixa = el.closest('.pilha, .premios');
+  if (caixa) {
+    caixa.title = ev.tipo === 'comprar'
+      ? `${tr('deck')}: ${n}` : tr('premiosRestantes', { n });
+  }
 }
 function consumirEventosAnimCartas() {
   const state = batalha?.state;
@@ -6094,7 +6597,26 @@ function consumirEventosAnimCartas() {
       .some((x) => x.chave === 'logTreinador');
   if (!eventos.length && !treinadorNovoNaEtapa) return;
   batalha.state.eventosAnimacao = [];
-  if (reduzMovimento()) return; // sem animação: estado já vale
+  if (reduzMovimento()) {
+    // Sem animação o estado já vale, mas carta revelada continua
+    // precisando ser vista: só os eventos de revelar entram na fila
+    // (pop-up sem viagem, ver rodarFilaAnimCartas).
+    const revelados = eventos.filter((ev) => ev.revelar ||
+      ev.tipo === 'revelarMao' || ev.tipo === 'revelarCartas');
+    if (!revelados.length) return;
+    batalha.filaAnimCartas = [...(batalha.filaAnimCartas || []),
+      ...revelados];
+    if (!batalha.animCartasRodando && !batalha.animCartasAgendado) {
+      batalha.animCartasAgendado = true;
+      const geracao = batalha.geracao;
+      requestAnimationFrame(() => {
+        if (batalha) batalha.animCartasAgendado = false;
+        if (batalha && batalha.geracao === geracao &&
+            telaAtual === 'batalha') rodarFilaAnimCartas();
+      });
+    }
+    return;
+  }
   // Zona de Treinador em uso (v0.11.2): Apoiador/Item jogado entra
   // na zona fixa do lado de quem jogou, o efeito acontece com ele
   // lá, e só no fim ele viaja para o descarte (o evento de descarte
@@ -6128,7 +6650,8 @@ function consumirEventosAnimCartas() {
     if (!final && !batalha.apresentacaoMoedas) continue;
     if (final) final._deZonaTreinador = true;
     batalha.treinadorEmUso = { id: carta, jogador };
-    if (batalha.treinadorPendente?.id === carta && jogador === 0) {
+    if (batalha.treinadorPendente?.id === carta &&
+        batalha.treinadorPendente?.jogador === jogador) {
       batalha.treinadorPendente = null; // já estava na zona
     } else {
       eventos.unshift({ tipo: 'treinadorZona', jogador, ids: [carta],
@@ -6261,11 +6784,18 @@ function capturarOrigensAnim(eventos) {
             .find((el) => !usados.has(el)));
       }
       if (rota.de === 'mao-oponente') {
-        return rectDe([...app.querySelectorAll(
+        const visivel = rectDe([...app.querySelectorAll(
           `.mao-visivel-carta[data-mao-visivel="${CSS.escape(id)}"]`)]
-          .find((el) => !usados.has(el)))
-          || rectDe([...app.querySelectorAll('.mao-oponente-carta')]
-            .find((el) => !usados.has(el)));
+          .find((el) => !usados.has(el)));
+        if (visivel) return visivel;
+        // Mão oculta da IA: a carta sai de um verso qualquer, não
+        // sempre do primeiro — posição na mão não é rastreável
+        // (grupo 5).
+        const versos = [...app.querySelectorAll('.mao-oponente-carta')]
+          .filter((el) => !usados.has(el));
+        return versos.length
+          ? rectDe(versos[Math.floor(Math.random() * versos.length)])
+          : null;
       }
       if (rota.de.startsWith('campo')) {
         return rectDe([...app.querySelectorAll(
@@ -6298,9 +6828,15 @@ function animarViagemCarta(ev, geracao, reivindicados = new Set(), duracaoGrupo 
     if (!rota || !para || !paraCarta || !ev.ids?.length) { resolve(); return; }
     const duracao = duracaoBaseEventoAnim(ev);
     // Treinador em uso é carta aberta dos dois lados (entra e sai da
-  // zona de frente, mesmo sendo da IA).
-  const revela = ev.jogador === 0 || batalha.espectador ||
-    ev.tipo === 'treinadorZona' || ev._deZonaTreinador;
+  // zona de frente, mesmo sendo da IA). Destino público (descarte:
+  // mill, custo da mão, nocaute) e origem pública (descarte/campo/
+  // Estádio, Prêmio virado) também viajam de frente (grupo 5) —
+  // só zona oculta (mão/deck/Prêmio virado p/ baixo da IA) fica
+  // de verso.
+  const revela = ev.jogador === 0 || batalha.espectador || ev.revelar ||
+    ev.tipo === 'treinadorZona' || ev._deZonaTreinador ||
+    ev.tipo === 'descarte' || ev.frentePublica ||
+    ['descarte', 'campo', 'estadio'].includes(ev.origem);
     const destinoMao = rota.para.startsWith('mao');
     const fimPadrao = { x: destinoMao
         ? para.left + para.width - paraCarta.width / 2
@@ -6374,7 +6910,8 @@ function animarViagemCarta(ev, geracao, reivindicados = new Set(), duracaoGrupo 
       const inicio = { x: r.left + r.width / 2, y: r.top + r.height / 2,
         w: r.width, h: r.height };
       const fim = destinosMao[k] || fimPadrao;
-      return { el, inicio, fim, atraso: (ev._atrasoGrupo || 0) + k * DELAY_ENTRE_CARTAS_ANIM };
+      return { el, inicio, fim, iniciada: false,
+        atraso: (ev._atrasoGrupo || 0) + k * DELAY_ENTRE_CARTAS_ANIM };
     }).filter(Boolean);
     if (!cartas.length) { resolve(); return; }
     const total = Math.max(duracaoGrupo,
@@ -6399,7 +6936,15 @@ function animarViagemCarta(ev, geracao, reivindicados = new Set(), duracaoGrupo 
       ultimo = agora;
       if (!batalha.pausado) decorrido += delta; // Pausar congela a fila
       atualizarDestinosMao();
-      for (const { el, inicio, fim, atraso } of cartas) {
+      for (const carta of cartas) {
+        const { el, inicio, fim, atraso } = carta;
+        // Começou a viajar (passou o atraso da cascata): se era a
+        // última da pilha, ela some agora, sem duplicar.
+        if (!carta.iniciada && decorrido >= atraso) {
+          carta.iniciada = true;
+          ev._iniciadas = (ev._iniciadas || 0) + 1;
+          atualizarPilhaOrigemAnimacao(ev);
+        }
         const controle = { x: (inicio.x + fim.x) / 2,
           y: Math.min(inicio.y, fim.y) -
             Math.max(50, Math.abs(fim.y - inicio.y) * 0.35) };
@@ -6510,6 +7055,50 @@ async function rodarFilaAnimCartas() {
         grupo.push(batalha.filaAnimCartas.shift());
       }
       batalha.animCartasAtuais = grupo;
+      // Cartas que o efeito manda revelar: pop-up estilo pilha de
+      // descarte ANTES de viajarem p/ a mão da IA, p/ o jogador ver
+      // o que ela pegou (e conferir se pegou certo). IA vs IA
+      // (espectador, mão dos dois visível) ignora. revelarMao é o
+      // inverso: jogador mandou a IA revelar a mão dela.
+      if (!batalha.espectador) {
+        const pegas = grupo.filter((ev) => ev.revelar &&
+          batalha.state.jogadores[ev.jogador]?.ia &&
+          !batalha.state.jogadores[1 - ev.jogador]?.ia);
+        if (pegas.length) {
+          const ids = pegas.flatMap((ev) =>
+            [...(ev.ids || []), ...(ev.revelarTambem || [])]);
+          const nome = batalha.state.jogadores[pegas[0].jogador].nome;
+          await mostrarCartasReveladas(ids,
+            tr('revelarPegouTitulo', { nome }), geracao);
+          if (!batalha || batalha.geracao !== geracao ||
+              telaAtual !== 'batalha') break;
+        }
+        for (const ev of grupo.filter((e) => e.tipo === 'revelarMao' &&
+            !batalha.state.jogadores[e.jogador]?.ia)) {
+          const nome = batalha.state.jogadores[1 - ev.jogador].nome;
+          await mostrarCartasReveladas(ev.ids || [],
+            tr('revelarMaoTitulo', { nome }), geracao);
+          if (!batalha || batalha.geracao !== geracao ||
+              telaAtual !== 'batalha') break;
+        }
+        // Revelação genérica (revelarCartas): mesmo pop-up, antes
+        // do próximo movimento da fila — a IA espera fechar.
+        // Quem deve ver: olhar privado (publico=false) só quem
+        // olhou; mão do próprio jogador ele já conhece (revelada
+        // p/ a IA, aleatória ou filtrada não precisa pop-up);
+        // quem já viu no modal da escolha não vê de novo.
+        for (const ev of grupo.filter((e) => e.tipo === 'revelarCartas')) {
+          if (!revelacaoDeveMostrar(ev)) continue;
+          const dono = batalha.state.jogadores[ev.jogador];
+          await mostrarCartasReveladas(ev.ids || [],
+            tr(ev.tituloChave || 'revelarCartasTitulo',
+              { nome: dono.nome }), geracao);
+          if (!batalha || batalha.geracao !== geracao ||
+              telaAtual !== 'batalha') break;
+        }
+        if (!batalha || batalha.geracao !== geracao ||
+            telaAtual !== 'batalha') break;
+      }
       // Treinador saindo da zona: some da zona e a cópia viajante
       // parte dela para o descarte (animação aprovada).
       if (grupo.some((ev) => ev._deZonaTreinador)) {
@@ -6522,9 +7111,12 @@ async function rodarFilaAnimCartas() {
         const reivindicados = new Set();
         const durGrupo = duracaoGrupoAnim(grupo);
         await Promise.race([
-          Promise.all(grupo.map((ev) => (ev.tipo === 'embaralhar'
-            ? animarEmbaralhar(ev, geracao)
-            : animarViagemCarta(ev, geracao, reivindicados, durGrupo)))),
+          Promise.all(grupo.map((ev) => (reduzMovimento() ||
+              ev.tipo === 'revelarMao' || ev.tipo === 'revelarCartas'
+            ? Promise.resolve()
+            : ev.tipo === 'embaralhar'
+              ? animarEmbaralhar(ev, geracao)
+              : animarViagemCarta(ev, geracao, reivindicados, durGrupo)))),
           esperarAnim(durGrupo + 5000, geracao),
         ]);
       } catch (e) {
@@ -6739,6 +7331,7 @@ function telaBatalha() {
     // Com moeda girando antes da escolha, nada de destacar os alvos:
     // o destaque entregaria o resultado antes do fim do giro.
     destacado: Boolean(inst && !batalha.moedasAntesPendentes &&
+      !batalha.revelarAntesPendentes &&
       ((obrigatoria && obrigatoria.uids.includes(inst.uid)) ||
       (batalha.modoAlvo && batalha.modoAlvo.uids.includes(inst.uid)))),
     alvoValido: Boolean(inst && alvos.uids.has(inst.uid)),
@@ -6785,6 +7378,7 @@ function telaBatalha() {
   const metaBatalha = batalha.meta || {};
   const desistirDesabilitado = batalha.iaJogando ||
     aguardandoAnimacao() || batalha.moedasAntesPendentes ||
+    batalha.revelarAntesPendentes ||
     state.fase === 'fim';
   const botaoDesistir = `<button class="botao botao-desistir" id="desistir" ${desistirDesabilitado ? 'disabled' : ''}>${esc(tr('desistir'))}</button>`;
   // Começar só depois da moeda inicial revelar (v0.16.2): clicar
@@ -6870,6 +7464,8 @@ function telaBatalha() {
       <button class="botao" id="cancelar-alvo">${esc(tr('cancelar'))}</button>
     </div>`;
   } else if (obrigatoria && !batalha.moedasAntesPendentes &&
+      !batalha.revelarAntesPendentes &&
+      obrigatoria.tipo !== 'escolhaOpcoes' &&
       !TIPOS_ESCOLHA_MODAL.includes(obrigatoria.tipo)) {
     // Faixa da escolha só depois das moedas de antes dela girarem.
     // Título curto da decisão; os alvos destacados são a ação.
@@ -6894,6 +7490,18 @@ function telaBatalha() {
       acoesBatalha = [
         `<button class="botao botao-encerrar" data-escolha-valor="sim">${esc(tr('sim'))}</button>`,
         `<button class="botao botao-desistir positivo" data-escolha-valor="nao">${esc(tr('nao'))}</button>`,
+      ];
+    } else if (obrigatoria.tipo === 'powerglass') {
+      acoesBatalha = [
+        `<button class="botao botao-encerrar" data-pendente-valor="usar">${esc(tr('usarHabilidade'))}</button>`,
+        `<button class="botao botao-desistir positivo" data-pendente-valor="pular">${esc(tr('pular'))}</button>`,
+      ];
+    } else if (obrigatoria.tipo === 'moverEnergiaKO') {
+      // Clicar no Banco move 1 Energia; Pular para/recusa e o
+      // restante vai p/ o descarte (auditoria 1.9).
+      acoesBatalha = [
+        `<button class="botao botao-encerrar" data-pendente-valor="pular">${esc(tr('pular'))}</button>`,
+        null,
       ];
     } else if (obrigatoria.opcional) {
       // Alvo opcional (v0.15.9): clicar no alvo usa; Pular, no
@@ -6976,7 +7584,8 @@ function telaBatalha() {
     })();
     return `<div class="carta-mao ${jogavel ? 'jogavel' : 'apagada'}
         ${entrandoMao.has(idx) ||
-          (batalha.treinadorPendente?.idx === idx &&
+          (batalha.treinadorPendente?.jogador === 0 &&
+           batalha.treinadorPendente?.idx === idx &&
            batalha.treinadorPendente?.id === id) ? 'entrando-mao' : ''}
         ${batalha.selecaoMao === idx ? 'selecionada' : ''}"
         data-mao="${idx}" data-carta-id="${esc(id)}" title="${esc(nomeCarta(id))}${naoSuportado ? ` (${esc(tr('efeitoNaoSuportado'))})` : ''}">
@@ -7057,7 +7666,7 @@ function telaBatalha() {
         ${esc(tr(registroAberto ? 'fecharRegistro' : 'abrirRegistro'))}</button>
       ${acoesBatalha.filter(Boolean).join('')}
     </div>
-    ${modalBuscaHtml()}
+    ${modalBuscaHtml()}${modalOpcoesHtml()}
   </div>`);
 
   ajustarDivisa();
@@ -7103,8 +7712,8 @@ function zonaTreinadorHtml(jogador) {
   const lado = jogador === 0 ? 'jogador' : 'oponente';
   const emUso = batalha.treinadorEmUso?.jogador === jogador
     ? batalha.treinadorEmUso
-    : (jogador === 0 && batalha.treinadorPendente && batalha.escolhaUI
-        ? batalha.treinadorPendente : null);
+    : (batalha.treinadorPendente?.jogador === jogador &&
+        batalha.escolhaUI ? batalha.treinadorPendente : null);
   const entrando = ajustesAnimCartas().treinadorEntrando[jogador];
   const img = emUso
     ? imagemCarta(cartaLocalizada(emUso.id)?.card, 'low') : '';
@@ -7346,7 +7955,15 @@ function ligarEventosBatalha(meuTurno) {
     await aposAcaoBatalha();
   });
   document.getElementById('confirmar-busca')?.addEventListener('click', async () => {
+    const escolhaAtual = escolhaModalAtual();
     const selecao = [...selecaoBusca()].slice(0, maxBusca());
+    if (escolhaAtual?.pendente) {
+      if (!confirmarEscolhaHabilitado(escolhaAtual, selecao.length)) return;
+      batalha.escolhaPendenteUI = null;
+      if (resolvePending(state, selecao).ok) await aposAcaoBatalha();
+      else telaBatalha();
+      return;
+    }
     // Custo exato (min = max) não confirma com menos (v0.11.2).
     if (!confirmarEscolhaHabilitado(batalha.escolhaUI, selecao.length)) return;
     const executar = batalha.escolhaUI.executar;
@@ -7358,14 +7975,20 @@ function ligarEventosBatalha(meuTurno) {
     } else {
       batalha.escolhaUI = null;
       descartarMoedasAntesPendentes();
-      telaBatalha();
+      // aposAcaoBatalha (não só redesenhar): se a escolha era de
+      // uma ação da IA e ela falhou, o turno dela retoma.
+      await aposAcaoBatalha();
     }
   });
   // Escolhas sim/não e rejogar moedas (Backtrack Badge).
   app.querySelectorAll('[data-escolha-valor]').forEach((el) =>
     el.addEventListener('click', async () => {
       const executar = batalha.escolhaUI.executar;
-      const valor = el.dataset.escolhaValor;
+      const bruto = el.dataset.escolhaValor;
+      const opcao = (batalha.escolhaUI.opcoes || []).find((o) =>
+        String(o.valor ?? o.indice ?? o.uid) === bruto);
+      const valor = opcao
+        ? (opcao.valor ?? opcao.indice ?? opcao.uid) : bruto;
       const extra = batalha.escolhaUI.tipo === 'revirarMoedas'
         ? { reflip: valor, avancarMoedas: batalha.escolhaUI.moedas || 0 }
         : { escolha: [valor] };
@@ -7384,8 +8007,16 @@ function ligarEventosBatalha(meuTurno) {
       } else {
         batalha.escolhaUI = null;
         descartarMoedasAntesPendentes();
-        telaBatalha();
+        await aposAcaoBatalha();
       }
+    }));
+  // Pendente de faixa (Powerglass usar/pular, mover Energia KO
+  // pular): resolve direto no motor e segue o fluxo da batalha.
+  app.querySelectorAll('[data-pendente-valor]').forEach((el) =>
+    el.addEventListener('click', async () => {
+      if (resolvePending(state, el.dataset.pendenteValor).ok) {
+        await aposAcaoBatalha();
+      } else telaBatalha();
     }));
   // Gatilho de habilidade ao jogar/evoluir: usar ou pular.
   app.querySelectorAll('[data-gatilho]').forEach((el) =>
@@ -7421,11 +8052,13 @@ function ligarEventosBatalha(meuTurno) {
     // (seleções já ficam no estado; v0.16.1 guarda também o scroll).
     batalha.scrollEscolhaMinimizada = capturarScrolls(
       app.querySelector('.modal-escolha-caixa'));
-    batalha.escolhaUI.minimizada = true;
+    if (batalha.escolhaUI) batalha.escolhaUI.minimizada = true;
+    else if (escolhaModalAtual()) escolhaModalAtual().minimizada = true;
     telaBatalha();
   });
   document.getElementById('voltar-escolha')?.addEventListener('click', () => {
-    batalha.escolhaUI.minimizada = false;
+    if (batalha.escolhaUI) batalha.escolhaUI.minimizada = false;
+    else if (escolhaModalAtual()) escolhaModalAtual().minimizada = false;
     restaurarScrollProximoDesenho(batalha.scrollEscolhaMinimizada);
     batalha.scrollEscolhaMinimizada = null;
     telaBatalha();
@@ -7444,6 +8077,18 @@ function ligarEventosBatalha(meuTurno) {
     el.addEventListener('click', () => {
       if (escolhaObrigatoria() && !leituraLiberada()) return sacudirFaixa();
       abrirDescarte(Number(el.dataset.descarte));
+    }));
+  // Zona Perdida dos dois lados: grade clicável igual ao descarte.
+  app.querySelectorAll('[data-zona-perdida]').forEach((el) =>
+    el.addEventListener('click', () => {
+      if (escolhaObrigatoria() && !leituraLiberada()) return sacudirFaixa();
+      abrirZonaPerdida(Number(el.dataset.zonaPerdida));
+    }));
+  // Prêmio virado para cima: clique lê a carta (dois lados).
+  app.querySelectorAll('[data-premio-virado]').forEach((el) =>
+    el.addEventListener('click', () => {
+      if (escolhaObrigatoria() && !leituraLiberada()) return sacudirFaixa();
+      detalheCarta(el.dataset.premioVirado, null, { tipo: 'campo' });
     }));
   // Estádio em jogo: clique lê a carta.
   app.querySelector('[data-estadio]')?.addEventListener('click', () => {
@@ -7535,13 +8180,12 @@ function ligarEventosBatalha(meuTurno) {
         el.classList.remove('arrastando-origem');
         destacarAlvos(alvos, false);
         if (alvoEl?.dataset.zona === 'ativo') {
-          const r = acaoTroca === 'promover'
-            ? resolvePending(state, uid)
-            : retreat(state, 0, uid);
-          if (r.ok) {
-            batalha.modoAlvo = null;
-            await aposAcaoBatalha();
-          } else telaBatalha();
+          if (acaoTroca === 'promover') {
+            if (resolvePending(state, uid).ok) {
+              batalha.modoAlvo = null;
+              await aposAcaoBatalha();
+            } else telaBatalha();
+          } else await executarRecuo(uid);
         } else telaBatalha(); // soltou fora: cancela sem custo
       };
       document.addEventListener('pointermove', mover);
@@ -7551,17 +8195,17 @@ function ligarEventosBatalha(meuTurno) {
     el.addEventListener('click', async (e) => {
       e.stopPropagation();
       if (batalha.suprimirClique) return;
-      // Moeda girando antes da escolha: clique não resolve a escolha
-      // antes de ela abrir.
-      if (batalha.moedasAntesPendentes) return;
+      // Moeda girando/revelação antes da escolha: clique não
+      // resolve a escolha antes de ela abrir.
+      if (batalha.moedasAntesPendentes ||
+          batalha.revelarAntesPendentes) return;
       const uid = el.dataset.uid;
       if (batalha.modoAlvo) {
         if (!batalha.modoAlvo.uids.includes(uid)) return sacudirFaixa();
         const modo = batalha.modoAlvo;
         batalha.modoAlvo = null;
         if (modo.tipo === 'recuar') {
-          if (retreat(state, 0, uid).ok) await aposAcaoBatalha();
-          else telaBatalha();
+          await executarRecuo(uid);
         } else {
           await executarCartaMao(modo.idx, uid);
         }
@@ -7577,10 +8221,22 @@ function ligarEventosBatalha(meuTurno) {
         else if (r.precisaEscolha) {
           abrirEscolhaUI(r.precisaEscolha, executar);
           telaBatalha();
+        } else {
+          batalha.escolhaUI = null;
+          descartarMoedasAntesPendentes();
+          await aposAcaoBatalha();
         }
         return;
       }
       if (obrigatoria && obrigatoria.tipo === 'moverEnergiaKO') {
+        if (!obrigatoria.uids.includes(uid)) return sacudirFaixa();
+        if (resolvePending(state, uid).ok) await aposAcaoBatalha();
+        return;
+      }
+      // Banco acima do limite (Area Zero saiu/Tera saiu, auditoria
+      // 1.2): clicar no Pokémon do Banco destacado descarta ele;
+      // repete até caber (o motor pede o próximo, se ainda sobrar).
+      if (obrigatoria && obrigatoria.tipo === 'descartarBancoExcedente') {
         if (!obrigatoria.uids.includes(uid)) return sacudirFaixa();
         if (resolvePending(state, uid).ok) await aposAcaoBatalha();
         return;
@@ -7759,15 +8415,13 @@ function abrirModal(html, classe = '', aoFechar = null, opcoes = {}) {
   };
 }
 
-// Grade do descarte de um lado (topo primeiro); clicar numa carta abre
-// a leitura individual, com volta para a grade.
-function abrirDescarte(dono, opcoes = {}) {
-  if (!batalha) return;
-  const jogador = batalha.state.jogadores[dono];
-  const cartas = [...jogador.descarte].reverse();
+// Grade do descarte (e da Zona Perdida) de um lado, topo
+// primeiro; clicar numa carta abre a leitura individual, com
+// volta para a grade.
+function abrirGradeZona(titulo, cartas, tipo, dono, opcoes = {}) {
   abrirModal(`
     <div class="descarte-cabecalho">
-      <h2>${esc(tr('descarteDe', { nome: jogador.nome, n: cartas.length }))}</h2>
+      <h2>${esc(titulo)}</h2>
       <button class="botao" id="fechar-modal">${esc(tr('close'))}</button>
     </div>
     ${cartas.length ? `<div class="descarte-grade">${cartas.map((id) => {
@@ -7786,9 +8440,80 @@ function abrirDescarte(dono, opcoes = {}) {
   document.querySelectorAll('[data-descarte-carta]').forEach((el) =>
     el.addEventListener('click', () =>
       detalheCarta(el.dataset.descarteCarta, null,
-        { tipo: 'descarte', dono,
+        { tipo, dono,
           scrollVolta: capturarScrolls(
             document.getElementById('modal-caixa')) })));
+}
+function abrirDescarte(dono, opcoes = {}) {
+  if (!batalha) return;
+  const jogador = batalha.state.jogadores[dono];
+  const cartas = [...jogador.descarte].reverse();
+  abrirGradeZona(
+    tr('descarteDe', { nome: jogador.nome, n: cartas.length }),
+    cartas, 'descarte', dono, opcoes);
+}
+// Zona Perdida (grupo 3): mesma grade do descarte.
+function abrirZonaPerdida(dono, opcoes = {}) {
+  if (!batalha) return;
+  const jogador = batalha.state.jogadores[dono];
+  const cartas = [...(jogador.zonaPerdida || [])].reverse();
+  abrirGradeZona(
+    tr('zonaPerdidaDe', { nome: jogador.nome, n: cartas.length }),
+    cartas, 'zonaPerdida', dono, opcoes);
+}
+
+// Pop-up das cartas reveladas (busca que manda mostrar ao oponente,
+// ou mão revelada): grade igual à da pilha de descarte, clicar lê a
+// carta e volta p/ a grade; só resolve quando o jogador fecha — a
+// fila de animações (e a IA) espera, como na mesa de verdade.
+function mostrarCartasReveladas(ids, titulo, geracao) {
+  return new Promise((resolve) => {
+    if (!ids.length) { resolve(); return; }
+    let encerrado = false;
+    const encerrar = () => {
+      if (encerrado) return;
+      encerrado = true;
+      resolve();
+    };
+    const abrirGrade = () => {
+      if (encerrado || !batalha || batalha.geracao !== geracao ||
+          telaAtual !== 'batalha') { encerrar(); return; }
+      abrirModal(`
+        <div class="descarte-cabecalho">
+          <h2>${esc(titulo)}</h2>
+          <button class="botao" id="fechar-modal">${esc(tr('close'))}</button>
+        </div>
+        <div class="descarte-grade">${ids.map((id) => {
+          const loc = cartaLocalizada(id)?.card;
+          const img = imagemCarta(loc, 'low');
+          return `<button type="button" class="descarte-carta"
+              data-revelada-carta="${esc(id)}"
+              title="${esc(nomeCarta(id))}">
+            ${img ? `<img src="${esc(img)}" alt="${esc(nomeCarta(id))}" draggable="false">`
+              : `<span>${esc(nomeCarta(id))}</span>`}
+            <span class="descarte-nome">${esc(nomeCarta(id))}</span>
+          </button>`;
+        }).join('')}</div>
+      `, 'popup-descarte popup-reveladas', encerrar);
+      document.getElementById('fechar-modal').onclick = () => fecharModal();
+      document.querySelectorAll('[data-revelada-carta]').forEach((el) =>
+        el.addEventListener('click', () =>
+          detalheCarta(el.dataset.reveladaCarta, null,
+            { tipo: 'reveladas', voltarReveladas: abrirGrade })));
+    };
+    (async () => {
+      // Não atropela leitura aberta pelo jogador: espera fechar.
+      while (batalha && batalha.geracao === geracao &&
+          telaAtual === 'batalha' &&
+          !document.getElementById('modal')
+            ?.classList.contains('oculto')) {
+        await dormir(150);
+      }
+      if (!batalha || batalha.geracao !== geracao ||
+          telaAtual !== 'batalha') { encerrar(); return; }
+      abrirGrade();
+    })();
+  });
 }
 
 // Ações contextuais dentro do pop-up. contexto:
@@ -8076,9 +8801,15 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
       <div class="popup-rodape">
         ${contexto?.tipo === 'descarte'
           ? `<button class="botao" id="voltar-descarte">${esc(tr('voltarAoDescarte'))}</button>` : ''}
+        ${contexto?.tipo === 'zonaPerdida'
+          ? `<button class="botao" id="voltar-zona-perdida">${esc(tr('voltar'))}</button>` : ''}
+        ${contexto?.tipo === 'reveladas'
+          ? `<button class="botao" id="voltar-reveladas">${esc(tr('voltar'))}</button>` : ''}
         <button class="botao" id="fechar-modal">${esc(tr(contexto?.tipo === 'busca' ? 'voltarEscolha' : 'close'))}</button>
       </div>
-    </div>`, 'popup-carta', null, opcoes);
+    </div>`, 'popup-carta',
+    contexto?.tipo === 'reveladas'
+      ? () => contexto.voltarReveladas?.() : null, opcoes);
   if (contexto?.tipo === 'busca') {
     // Leitura SOBRE a escolha obrigatória: a tela de escolha continua
     // aberta atrás, com as seleções intactas; fechar só tira a leitura.
@@ -8105,6 +8836,10 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
         { restaurarScroll: contexto.scrollVolta || null });
       return;
     }
+    if (contexto?.tipo === 'reveladas') {
+      contexto.voltarReveladas?.();
+      return;
+    }
     fecharModal();
     if (contexto?.tipo === 'busca') return; // volta à escolha como estava
     if (batalha && telaAtual === 'batalha') {
@@ -8118,6 +8853,11 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
   document.getElementById('voltar-descarte')?.addEventListener('click', () =>
     abrirDescarte(contexto.dono,
       { restaurarScroll: contexto.scrollVolta || null }));
+  document.getElementById('voltar-zona-perdida')?.addEventListener('click', () =>
+    abrirZonaPerdida(contexto.dono,
+      { restaurarScroll: contexto.scrollVolta || null }));
+  document.getElementById('voltar-reveladas')?.addEventListener('click',
+    () => contexto.voltarReveladas?.());
   document.querySelectorAll('[data-popup-acao]').forEach((b) =>
     b.addEventListener('click', async () => {
       const acao = b.dataset.popupAcao;
@@ -8129,7 +8869,7 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
         const alvos = alvosValidos(contexto.idx);
         batalha.modoAlvo = {
           tipo: 'mao', idx: contexto.idx, uids: [...alvos.uids],
-          titulo: nomeCarta(id),
+          titulo: tr('escolhaAlvoCarta', { carta: nomeCarta(id) }),
           texto: tr('escolhaAlvoCarta', { carta: nomeCarta(id) }),
         };
         batalha.selecaoMao = null;
@@ -8139,7 +8879,7 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
         batalha.modoAlvo = {
           tipo: 'recuar',
           uids: batalha.state.jogadores[0].banco.map((b) => b.uid),
-          titulo: tr('recuar'),
+          titulo: tr('escolhaRecuar'),
           texto: tr('escolhaRecuar'),
         };
         fecharModal();
@@ -8158,8 +8898,8 @@ function detalheCarta(idBruto, inst = null, contexto = null, opcoes = {}) {
         else { fecharModal(); telaBatalha(); }
       }
       else if (acao === 'recuar') {
-        if (retreat(batalha.state, 0, valor).ok) await aposAcaoBatalha();
-        else { fecharModal(); telaBatalha(); }
+        fecharModal();
+        await executarRecuo(valor);
       }
     }));
 }

@@ -223,7 +223,10 @@ test('Nitro Fire volta para a mão ao descartar no próprio ataque', () => {
   const rotom = porId(state, 0, 'me06-023', ['Fire', 'Fire', 'Colorless']);
   rotom.energias[0] = { id: 'me06-134', tipo: 'Fire' };
   porId(state, 1, 'me06-008');
-  assert.equal(attack(state, 0, 1, {}).ok, true); // Strong Flare descarta 2
+  // 1.7: escolhe quais 2 descarta (a Nitro + 1 Fogo).
+  const rNitro = attack(state, 0, 1, {});
+  assert.equal(rNitro.precisaEscolha?.tipo, 'descartarEnergiaSi');
+  assert.equal(attack(state, 0, 1, { fila: [[0, 1]] }).ok, true);
   assert.ok(eu.mao.includes('me06-134'));
 });
 
@@ -378,7 +381,7 @@ test('strings v0.5 nas 6 línguas, mesmo número de chaves', () => {
   const linguas = Object.keys(STRINGS);
   const base = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of linguas) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, base, lingua);
     assert.ok(STRINGS[lingua].usarHabilidade, lingua);
     assert.ok(STRINGS[lingua].logHabilidade, lingua);

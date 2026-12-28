@@ -129,7 +129,7 @@ test('loja: Cartas avulsas no topo, Pacotes acima dos pacotes, sem moedas', () =
   for (const [lingua, [avulsas, pacotes]] of Object.entries(esperado)) {
     assert.equal(STRINGS[lingua].lojaAvulsasTitulo, avulsas, lingua);
     assert.equal(STRINGS[lingua].pacotesTitulo, pacotes, lingua);
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.ok(STRINGS[lingua].rivalAtualizandoDeck.length > 3, lingua);
   }
   const tela = mainJs.slice(mainJs.indexOf('function telaPacotes()'),
@@ -143,7 +143,7 @@ test('loja: Cartas avulsas no topo, Pacotes acima dos pacotes, sem moedas', () =
     'nenhum título geral da página');
   assert.ok(!tela.includes("tr('coins')"),
     'sem linha de moedas na página (já ficam no topo)');
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
 });
 
 test('pendência: ação marca sem reavaliar; reavaliar limpa', () => {

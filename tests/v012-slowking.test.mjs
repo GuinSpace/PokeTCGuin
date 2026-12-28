@@ -108,8 +108,12 @@ test('Academy com Seek Inspiration pagável: põe o alvo e copia o ataque', () =
   b.mao = [];
   b.deck = Array(20).fill('mee-001');
   aiTakeTurn(state, 0);
-  assert.deepEqual(usosTopo(state).map((l) => l.params.carta),
-    [ANNIHILAPE], 'a carta escolhida p/ o topo é o Annihilape da mão');
+  // Log não nomeia a carta posta no topo (zona oculta, auditoria
+  // revelar 2026-12-27): prova pelo estado, não pelo Registro.
+  assert.equal(usosTopo(state).length, 1, 'Academy pôs 1 carta no topo');
+  assert.ok(usosTopo(state).every((l) => !l.params.carta));
+  assert.ok([...a.deck, ...a.descarte].includes(ANNIHILAPE),
+    'a carta escolhida p/ o topo é o Annihilape da mão');
   assert.ok(state.log.some((l) => l.chave === 'logCopiouAtaque'),
     'Seek Inspiration copiou o ataque do topo');
   assert.equal(b.ativo.dano, 100, 'Ghostly Blow acertou o Ativo');

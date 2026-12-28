@@ -127,7 +127,7 @@ test('promoção: ver qualquer carta, arrastar ou botão no pop-up', () => {
   assert.match(mainJs, /acao === 'promover'/);
   // Arrastar do Banco até o slot do Ativo promove.
   assert.match(mainJs, /zonas: new Set\(\['ativo'\]\)/);
-  assert.match(mainJs, /acaoTroca === 'promover'\s*\? resolvePending\(state, uid\)/);
+  assert.match(mainJs, /acaoTroca === 'promover'\) \{\s*if \(resolvePending\(state, uid\)\.ok\)/);
   // Leitura liberada (mão/descarte/estádio/ferramenta) sem cancelar.
   assert.match(mainJs, /const leituraLiberada = \(\) =>/);
   // v0.15.2: sem parágrafo de dica no pop-up de promoção —
@@ -174,7 +174,7 @@ test('strings v0.4.2 nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.16.7', lingua);
+    assert.equal(strings.version, 'v0.16.8', lingua);
     assert.ok(strings.ataqueParcialDano && strings.ataqueParcialSemDano &&
       strings.logAtaqueParcial && strings.escolhaPromoverDica, lingua);
   }

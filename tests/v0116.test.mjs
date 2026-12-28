@@ -221,11 +221,11 @@ test('item 7: tooltip "Deck salvo" acima do Salvar, some sozinho', () => {
 // ---------- Versão, línguas, save, coroa ----------
 test('v0.11.6: versão, textos novos nas 6 línguas, schema 5, coroa intacta', () => {
   assert.equal(SCHEMA_VERSION, 5);
-  assert.ok(indexHtml.includes('v0.16.7'));
+  assert.ok(indexHtml.includes('v0.16.8'));
   const chaves = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(chaves.every((n) => n === chaves[0]), chaves.join(','));
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     for (const chave of ['danoPrevisto', 'danoPrevistoBanco',
       'danoDependeEscolha', 'recompensaRival', 'semRecompensa']) {
       assert.ok(STRINGS[lingua][chave], `${lingua}:${chave}`);

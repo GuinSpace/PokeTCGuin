@@ -18,7 +18,7 @@ import {
   useAbilityFromHand, useStadium, stadiumUsable, estimarDanoAtaque,
   attackBlockReason, retreatCost, isMegaEx, habilidadesDef, allPokemon,
   ataquesDisponiveis, ferramentasDe, ataqueDef, limiteBanco, temMarcador,
-  beneficioAnexarEnergiaDescarte, autoNocauteValeAPena, hasRuleBox,
+  beneficioAnexarEnergiaDescarte, autoNocauteValeAPena, hasRuleBox, isEx,
   candidatosAlternativas, treinadorSemAlvoEvolucao,
   treinadorSemAlvoDescarte, treinadorSemAlvoCura, ehPokemonForaDeJogo,
 } from './battle.js';
@@ -316,6 +316,54 @@ function attackScore(state, i, inst, ataqueIndex) {
         valor += allPokemon(opp).some((b) => b.dano >= 30) ? 120 : 0; break;
       case 'condicoesOponente': valor += 45; break;
       case 'moedaCondicao': valor += 16; break;
+      case 'moedaEscolherCondicao':
+      case 'moedaEscolherCondicaoEntre':
+      case 'moedasEnergiaDefensorEscolherCondicao': {
+        // A IA escolhe a Condição que o Defensor ainda não tem
+        // (motor): vale pela melhor disponível, não pela fixa.
+        const lista = acao.tipo === 'moedaEscolherCondicaoEntre'
+          ? acao.condicoes
+          : acao.tipo === 'moedasEnergiaDefensorEscolherCondicao'
+            ? ['adormecido', 'confuso', 'envenenado']
+            : ['envenenado', 'queimado', 'adormecido', 'paralisado',
+              'confuso'];
+        const valores = { paralisado: 35, confuso: 20, adormecido: 30,
+          queimado: 18, envenenado: 12 };
+        const melhor = Math.max(0, ...lista
+          .filter((c) => !opp.ativo?.condicoes?.[c])
+          .map((c) => valores[c] ?? 10));
+        const chance = acao.tipo ===
+            'moedasEnergiaDefensorEscolherCondicao'
+          ? (opp.ativo?.energias.length
+            ? 1 - 0.5 ** opp.ativo.energias.length : 0)
+          : 0.5;
+        valor += melhor * chance;
+        break;
+      }
+      case 'opcionalContadoresSiDano': {
+        // Onda Ando: dano pelo que a IA de fato coloca (teto sem
+        // se nocautear, só o necessário p/ KO), custo em HP próprio.
+        const seguro = Math.max(0,
+          Math.floor((remainingHp(state, inst) - 1) / 10));
+        const necessario = opp.ativo && acao.porCarta
+          ? Math.ceil(remainingHp(state, opp.ativo) / acao.porCarta)
+          : acao.max;
+        const colocados = Math.min(acao.max, seguro,
+          necessario <= seguro ? necessario : seguro);
+        if (!colocados) return INUTIL;
+        dano = colocados * acao.porCarta;
+        valor -= colocados * 10 * 0.5;
+        break;
+      }
+      case 'descartarBasicasTipoOuTipoDano': {
+        const contagens = acao.tipos.map((t) => inst.energias
+          .filter((e) => isBasicEnergyId(e.id) && e.tipo === t).length);
+        const descartadas = Math.max(0, ...contagens);
+        if (!descartadas) return INUTIL;
+        dano = descartadas * acao.porCarta;
+        valor -= descartadas * 14;
+        break;
+      }
       case 'impedirAtaqueDefensor': valor += 55; break;
       case 'impedirRecuoDefensor': valor += 18; break;
       case 'efeitoDefensivoSi': case 'moedaEfeitoDefensivoSi':
@@ -935,6 +983,19 @@ function avaliarTreinador(state, i, id) {
         prioridade += 10;
         break;
       case 'efeitoJogador': prioridade += 16; break;
+      case 'escolhaTrocarOuDanoExtraExV': {
+        // Kiran: +dano só vale contra ex/V; trocar só se quem entra
+        // ataca melhor/salva o Ativo. Sem nenhum dos dois (e sem
+        // Banco p/ trocar), não gasta o Apoiador.
+        const oppExV = opp.ativo && (isEx(state, opp.ativo.id) ||
+          /\bV(MAX|STAR|UNION)?$/.test(
+            cardDef(state, opp.ativo.id)?.name || ''));
+        const troca = melhorTrocaBanco(state, i);
+        if (!oppExV && !troca?.vale) return { util: false };
+        prioridade += oppExV ? 18 : 22;
+        if (troca?.vale && !oppExV) trocaParaAtacar = troca.paraAtacar;
+        break;
+      }
       case 'descartarEnergiaPokemonOponente':
       case 'moedaDescartarEnergiaPokemonOponente':
         if (!allPokemon(opp).some((x) => x.energias.length)) return { util: false };
@@ -1284,6 +1345,9 @@ function recuoPermitido(state, i, piloto, rng) {
 // descrevendo a ação (uid = Pokémon afetado, para destacar na tela), ou
 // null quando não é a vez dela / a partida espera escolha do humano / acabou.
 export function aiNextAction(state, i, opcoes = {}) {
+  // Defesa em profundidade (auditoria seção 2): nunca joga o turno
+  // de quem não é IA, mesmo se um chamador passar o índice errado.
+  if (!state?.jogadores?.[i]?.ia) return null;
   try {
     return aiNextActionInterna(state, i, opcoes);
   } catch (e) {
@@ -1298,6 +1362,39 @@ export function aiNextAction(state, i, opcoes = {}) {
     } catch { /* nem passar a vez deu: a interface tem watchdog */ }
     return { tipo: 'fimTurno', erro: true };
   }
+}
+// Ação da IA que pede escolha ao oponente humano (auditoria 1.3:
+// Tomila, Barganha, Ortega, ataques/habilidades idem): o motor
+// desfaz a ação e devolve precisaEscolha do humano. Em vez de
+// descartar (carta morta na mão da IA), aiNextAction devolve
+// { tipo: 'precisaEscolha', precisaEscolha, retomar } e a interface
+// abre a escolha; retomar(fila, extra) refaz a MESMA ação com as
+// respostas coletadas (fila na ordem pedida) e devolve de novo
+// precisaEscolha se houver outra, ou { ok: true, tipo, uid, carta }.
+// Junta a fila pré-semeada da IA (alvo escolhido) com as respostas
+// do humano nas posições (escolhaIdx) em que foram pedidas.
+function mesclarFila(base, humana) {
+  const fila = [...(base || [])];
+  (humana || []).forEach((v, idx) => { if (v !== undefined) fila[idx] = v; });
+  return fila;
+}
+function acaoComEscolhaHumano(info, chamar) {
+  const { aoFalhar, ...publico } = info;
+  const executar = (fila = [], extra = {}) => {
+    const r = chamar(fila, extra);
+    if (r.ok) {
+      return { ok: true, tipo: publico.tipoAcao, uid: publico.uid,
+        carta: publico.carta };
+    }
+    if (r.precisaEscolha) {
+      return { ok: false, tipo: 'precisaEscolha',
+        precisaEscolha: r.precisaEscolha, retomar: executar, ...publico };
+    }
+    aoFalhar?.();
+    return { ok: false, tipo: publico.tipoAcao, uid: publico.uid,
+      carta: publico.carta };
+  };
+  return executar;
 }
 function aiNextActionInterna(state, i, opcoes = {}) {
   const piloto = pilotagemDe(opcoes);
@@ -1318,9 +1415,17 @@ function aiNextActionInterna(state, i, opcoes = {}) {
       const valor = potencial(state, i, pseudo);
       if (valor > melhorValor) { melhorValor = valor; melhorIdx = idx; }
     });
-    if (melhorIdx >= 0 && playBasic(state, i, melhorIdx).ok) {
-      const novo = p.banco[p.banco.length - 1];
-      return { tipo: 'baixou', uid: novo.uid, carta: novo.id };
+    if (melhorIdx >= 0) {
+      const cartaBaixar = p.mao[melhorIdx];
+      const r = acaoComEscolhaHumano(
+        { tipoAcao: 'baixou', carta: cartaBaixar },
+        (fila, extra) => playBasic(state, i, melhorIdx,
+          { ...extra, fila }))();
+      if (r.precisaEscolha) return r;
+      if (r.ok) {
+        const novo = p.banco[p.banco.length - 1];
+        return { tipo: 'baixou', uid: novo.uid, carta: novo.id };
+      }
     }
   }
   // 2) Evoluir quem puder, no alvo que mais ganha (nunca para uma
@@ -1337,8 +1442,15 @@ function aiNextActionInterna(state, i, opcoes = {}) {
         if (!melhor || ganho > melhor.ganho) melhor = { k, alvo, ganho };
       }
     });
-    if (melhor && evolve(state, i, melhor.k, melhor.alvo.uid).ok) {
-      return { tipo: 'evoluiu', uid: melhor.alvo.uid, carta: melhor.alvo.id };
+    if (melhor) {
+      const r = acaoComEscolhaHumano(
+        { tipoAcao: 'evoluiu', uid: melhor.alvo.uid, carta: p.mao[melhor.k] },
+        (fila, extra) => evolve(state, i, melhor.k, melhor.alvo.uid,
+          { ...extra, fila }))();
+      if (r.precisaEscolha) return r;
+      if (r.ok) {
+        return { tipo: 'evoluiu', uid: melhor.alvo.uid, carta: melhor.alvo.id };
+      }
     }
   }
   // 2b) Habilidades ativadas úteis, habilidade na mão e Estádio ativável.
@@ -1371,17 +1483,28 @@ function aiNextActionInterna(state, i, opcoes = {}) {
             if (troca) choices = { fila: [[troca.banco.uid]] };
           }
         }
-        if (useAbility(state, i, inst.uid, h, choices).ok) {
+        const rHab = acaoComEscolhaHumano(
+          { tipoAcao: 'habilidade', uid: inst.uid, carta: inst.id },
+          (fila, extra) => useAbility(state, i, inst.uid, h,
+            { ...choices, ...extra, fila: mesclarFila(choices.fila, fila) }))();
+        if (rHab.precisaEscolha) return rHab;
+        if (rHab.ok) {
           return { tipo: 'habilidade', uid: inst.uid, carta: inst.id };
         }
       }
     }
     const idxMao = p.mao.findIndex((id) =>
       habilidadesDef(state, id).some((h) => h.tipo === 'naMao'));
-    if (idxMao >= 0 && p.banco.length < limiteBanco(state, i) &&
-        useAbilityFromHand(state, i, idxMao, {}).ok) {
-      const novo = p.banco[p.banco.length - 1];
-      return { tipo: 'baixou', uid: novo.uid, carta: novo.id };
+    if (idxMao >= 0 && p.banco.length < limiteBanco(state, i)) {
+      const rMao = acaoComEscolhaHumano(
+        { tipoAcao: 'baixou', carta: p.mao[idxMao] },
+        (fila, extra) => useAbilityFromHand(state, i, idxMao,
+          { ...extra, fila }))();
+      if (rMao.precisaEscolha) return rMao;
+      if (rMao.ok) {
+        const novo = p.banco[p.banco.length - 1];
+        return { tipo: 'baixou', uid: novo.uid, carta: novo.id };
+      }
     }
     const effEstadio = state.estadio &&
       effectDef(state, state.estadio)?.treinador;
@@ -1404,10 +1527,18 @@ function aiNextActionInterna(state, i, opcoes = {}) {
     const trocaEstadio = estadioTroca ? melhorTrocaBanco(state, i) : null;
     if (!estadioEncerraTurno && !estadioTopo &&
         (!estadioTroca || trocaEstadio?.vale) &&
-        stadiumUsable(state, i) &&
-        useStadium(state, i, trocaEstadio
-          ? { fila: [[trocaEstadio.banco.uid]] } : {}).ok) {
-      return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
+        stadiumUsable(state, i)) {
+      const baseEstadio = trocaEstadio
+        ? { fila: [[trocaEstadio.banco.uid]] } : {};
+      const rEst = acaoComEscolhaHumano(
+        { tipoAcao: 'estadio', uid: p.ativo?.uid, carta: state.estadio },
+        (fila, extra) => useStadium(state, i,
+          { ...baseEstadio, ...extra,
+            fila: mesclarFila(baseEstadio.fila, fila) }))();
+      if (rEst.precisaEscolha) return rEst;
+      if (rEst.ok) {
+        return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
+      }
     }
   }
   // 3) Um Treinador útil, na ordem de prioridade.
@@ -1430,7 +1561,22 @@ function aiNextActionInterna(state, i, opcoes = {}) {
           erroRecuoNesteTurno(state, i, piloto, rng)) continue;
       const choices = cand.alvo ? { alvo: cand.alvo }
         : cand.alvoBanco ? { fila: [[cand.alvoBanco]] } : {};
-      if (playTrainer(state, i, cand.k, choices).ok) {
+      const rTreinador = acaoComEscolhaHumano(
+        { tipoAcao: 'treinador', uid: cand.alvo || p.ativo?.uid,
+          carta: cand.id, treinadorIdx: cand.k,
+          // Falha de verdade (inclusive ao retomar depois da
+          // escolha do humano) não tenta de novo neste turno.
+          aoFalhar: () => {
+            state._aiTreinadorFalho = state._aiTreinadorFalho || new Set();
+            state._aiTreinadorFalho.add(`${state.turno}:${cand.id}`);
+          } },
+        (fila, extra) => playTrainer(state, i, cand.k,
+          { ...choices, ...extra,
+            fila: mesclarFila(choices.fila, fila) }))();
+      // Escolha do humano em aberto: NÃO é falha do Treinador —
+      // propaga p/ a interface abrir e retomar (auditoria 1.3).
+      if (rTreinador.precisaEscolha) return rTreinador;
+      if (rTreinador.ok) {
         return { tipo: 'treinador', uid: cand.alvo || p.ativo?.uid, carta: cand.id };
       }
       // Treinador que falhou não é tentado de novo neste turno.
@@ -1450,8 +1596,15 @@ function aiNextActionInterna(state, i, opcoes = {}) {
   }
   // 5) Anexar a Energia do plano (pode ser nenhuma: Ativo e banco já
   //    prontos não recebem Energia à toa).
-  if (plano && attachEnergy(state, i, plano.energiaIdx, plano.inst.uid).ok) {
-    return { tipo: 'energia', uid: plano.inst.uid, carta: plano.inst.id };
+  if (plano) {
+    const rEnergia = acaoComEscolhaHumano(
+      { tipoAcao: 'energia', uid: plano.inst.uid, carta: plano.inst.id },
+      (fila, extra) => attachEnergy(state, i, plano.energiaIdx,
+        plano.inst.uid, { ...extra, fila }))();
+    if (rEnergia.precisaEscolha) return rEnergia;
+    if (rEnergia.ok) {
+      return { tipo: 'energia', uid: plano.inst.uid, carta: plano.inst.id };
+    }
   }
   // 6) Recuar se a Energia anexada destravou o recuo.
   const recuo2 = recuoPermitido(state, i, piloto, rng);
@@ -1463,11 +1616,18 @@ function aiNextActionInterna(state, i, opcoes = {}) {
   // conhecido p/ o attackScore valorar o ataque que a copia.
   if (piloto.habilidade && stadiumUsable(state, i)) {
     const planoTopo = planoEstadioTopo(state, i);
-    if (planoTopo && useStadium(state, i, { fila: [[planoTopo.idx]] }).ok) {
-      state._aiTopoConhecido = {
-        jogador: i, carta: planoTopo.carta, contagem: state.contagemTurnos,
-      };
-      return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
+    if (planoTopo) {
+      const rTopo = acaoComEscolhaHumano(
+        { tipoAcao: 'estadio', uid: p.ativo?.uid, carta: state.estadio },
+        (fila, extra) => useStadium(state, i,
+          { ...extra, fila: mesclarFila([[planoTopo.idx]], fila) }))();
+      if (rTopo.precisaEscolha) return rTopo;
+      if (rTopo.ok) {
+        state._aiTopoConhecido = {
+          jogador: i, carta: planoTopo.carta, contagem: state.contagemTurnos,
+        };
+        return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
+      }
     }
   }
   // 6c) Estádio que encerra o turno (Lumiose City): só agora, se
@@ -1481,9 +1641,14 @@ function aiNextActionInterna(state, i, opcoes = {}) {
     if (effEstadio?.terminaTurno && !ataqueVale &&
         p.banco.length < limiteBanco(state, i) &&
         (effEstadio.acoes || []).some((a) => a.tipo === 'buscarNoDeck' &&
-          searchCandidates(state, i, a.filtro || {}, null).length) &&
-        useStadium(state, i, {}).ok) {
-      return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
+          searchCandidates(state, i, a.filtro || {}, null).length)) {
+      const rFim = acaoComEscolhaHumano(
+        { tipoAcao: 'estadio', uid: p.ativo?.uid, carta: state.estadio },
+        (fila, extra) => useStadium(state, i, { ...extra, fila }))();
+      if (rFim.precisaEscolha) return rFim;
+      if (rFim.ok) {
+        return { tipo: 'estadio', uid: p.ativo?.uid, carta: state.estadio };
+      }
     }
   }
   // 7) Atacar com o melhor ataque pagável que valha a pena, senão passar.
@@ -1500,7 +1665,13 @@ function aiNextActionInterna(state, i, opcoes = {}) {
       !p.ativo.condicoes?.adormecido && !p.ativo.condicoes?.paralisado) {
     const atacanteUid = p.ativo.uid;
     const atacanteId = p.ativo.id;
-    const r = attack(state, i, melhor.idx, {});
+    const r = acaoComEscolhaHumano(
+      { tipoAcao: 'ataque', uid: atacanteUid, carta: atacanteId },
+      (fila, extra) => attack(state, i, melhor.idx,
+        { ...extra, fila }))();
+    // Ataque que pede escolha ao humano não vira fim de turno:
+    // propaga e retoma com a resposta (auditoria 1.3).
+    if (r.precisaEscolha) return r;
     if (r.ok || state.pendente || state.fase !== 'jogando') {
       return { tipo: 'ataque', uid: atacanteUid, carta: atacanteId };
     }
@@ -1515,8 +1686,13 @@ export function aiTakeTurn(state, i, opcoes = {}) {
   let guard = 0;
   while (state.fase === 'jogando' && state.jogadorAtual === i &&
          !state.pendente && guard++ < 60) {
-    if (!aiNextAction(state, i, opcoes)) break;
+    const acao = aiNextAction(state, i, opcoes);
+    if (!acao) break;
+    // Escolha do humano em aberto: para aqui e devolve a ação
+    // (precisaEscolha + retomar) p/ quem chamou abrir a escolha.
+    if (acao.tipo === 'precisaEscolha') return acao;
   }
+  return null;
 }
 
 // Promove/troca para o melhor substituto do banco: ataque pronto (com
@@ -1529,7 +1705,39 @@ export function aiResolvePending(state) {
   const p = state.jogadores[i];
   const opp = state.jogadores[1 - i];
   if (pend.tipo === 'gatilhoHabilidade') {
-    resolvePending(state, 'usar', {});
+    // Avalia custo/benefício como habilidade ativada, em vez de
+    // sempre usar; sem inst/hab identificável, pular é o seguro.
+    const inst = allPokemon(p).find((x) => x.uid === pend.uid);
+    const hab = inst && habilidadesDef(state, inst.id)[pend.habIndex];
+    resolvePending(state,
+      inst && hab && habilidadeUtil(state, i, inst, hab)
+        ? 'usar' : 'pular', {});
+    return;
+  }
+  // Pendentes de KO/Powerglass (auditoria 1.9): a IA normalmente
+  // resolve no motor, mas nunca cai no bloco de promoção abaixo.
+  if (['moverEnergiaKO', 'buscarAoNocaute', 'powerglass',
+    'powerglassEnergia'].includes(pend.tipo)) {
+    for (let k = 0; k < 12; k++) {
+      const atual = state.pendente;
+      if (!atual || atual.jogador !== i ||
+          !['moverEnergiaKO', 'buscarAoNocaute', 'powerglass',
+            'powerglassEnergia'].includes(atual.tipo)) break;
+      if (atual.tipo === 'moverEnergiaKO') {
+        const alvo = [...p.banco]
+          .filter((b) => !atual.opcoes || atual.opcoes.includes(b.uid))
+          .sort((a, b) => b.energias.length - a.energias.length)[0];
+        resolvePending(state, alvo ? alvo.uid : 'pular');
+      } else if (atual.tipo === 'buscarAoNocaute') {
+        resolvePending(state,
+          (atual.opcoes || []).slice(0, atual.max || 1).map((o) => o.indice));
+      } else if (atual.tipo === 'powerglass') {
+        resolvePending(state, 'usar');
+      } else {
+        resolvePending(state,
+          atual.opcoes?.length ? [atual.opcoes[0].indice] : []);
+      }
+    }
     return;
   }
   if (pend.tipo === 'descartarBancoExcedente') {
@@ -1538,6 +1746,10 @@ export function aiResolvePending(state) {
     if (pior) resolvePending(state, pior.uid);
     return;
   }
+  // Tipo desconhecido não cai no bloco de promoção: resolver com
+  // uid do Banco um pendente que espera outra coisa travaria/
+  // corromperia a partida. Só promover/trocarAtivo chegam aqui.
+  if (!['promover', 'trocarAtivo'].includes(pend.tipo)) return;
   const opcoes = p.banco.filter((b) => !pend.opcoes || pend.opcoes.includes(b.uid));
   if (!opcoes.length) return;
   const tipoOpp = opp.ativo ? tipoDoPokemon(cardDef(state, opp.ativo.id)) : null;

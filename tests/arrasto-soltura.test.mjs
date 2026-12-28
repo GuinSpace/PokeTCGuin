@@ -19,8 +19,11 @@ test('troca Banco/Ativo voa do ponto da soltura, não do Banco', () => {
 });
 
 test('Básico arrastado da mão voa da soltura até Banco/Ativo', () => {
-  assert.match(mainJs, /Pokémon que acabou de entrar \(Básico arrastado da mão/);
+  // Preparação (Ativo/Banco) e jogando (Banco): FLIP depois do
+  // redesenho, do retângulo da soltura (animacao-ultima-carta).
+  assert.match(mainJs, /Pokémon que acabou de entrar arrastado da mão \(preparação:/);
   assert.match(mainJs, /agora\.id !== batalha\.origemArrasto\.id/);
+  assert.match(mainJs, /batalha\.origemArrasto\.rect\)/);
 });
 
 test('Treinador arrastado viaja da soltura p/ a zona/descarte', () => {

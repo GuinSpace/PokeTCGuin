@@ -363,11 +363,14 @@ test('Glass Trumpet: 2º anexo é alvo opcional (Pular), sem sim/não', () => {
   const r1 = playTrainer(state, 0, 0, {});
   assert.equal(r1.precisaEscolha.tipo, 'alvoPokemon');
   assert.ok(!r1.precisaEscolha.opcional, '1º anexo obrigatório');
-  const r2 = playTrainer(state, 0, 0, { fila: [[c1.uid]] });
+  // 1.7: entre alvo e alvo, escolhe qual Energia Básica anexar.
+  const rE = playTrainer(state, 0, 0, { fila: [[c1.uid]] });
+  assert.equal(rE.precisaEscolha.tipo, 'descartarEnergiaSi');
+  const r2 = playTrainer(state, 0, 0, { fila: [[c1.uid], [0]] });
   assert.equal(r2.precisaEscolha.tipo, 'alvoPokemon');
   assert.equal(r2.precisaEscolha.opcional, true, '2º com Pular');
   const r3 = playTrainer(state, 0, 0,
-    { fila: [[c1.uid], ['pular']] });
+    { fila: [[c1.uid], [0], ['pular']] });
   assert.equal(r3.ok, true, JSON.stringify(r3));
   assert.equal(c1.energias.length, 1);
   assert.equal(c2.energias.length, 0, 'pulou o 2º');
@@ -394,7 +397,7 @@ test('interface: contadores por grupo, Pular, tipos de modal', () => {
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.7', l);
+    assert.equal(STRINGS[l].version, 'v0.16.8', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
     for (const chave of ['escolhaGruposTitulo',
@@ -403,9 +406,9 @@ test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
       assert.ok(STRINGS[l][chave], `${l}:${chave}`);
     }
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
   assert.ok(texto('../jogo/sw.js')
-    .includes("const CACHE = 'poketcguin-v0.16.7';"));
+    .includes("const CACHE = 'poketcguin-v0.16.8';"));
   const coroa = readFileSync(
     new URL('../jogo/img/moeda-coroa.png', import.meta.url));
   assert.equal(createHash('md5').update(coroa).digest('hex'),

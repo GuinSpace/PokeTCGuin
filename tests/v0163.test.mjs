@@ -14,16 +14,16 @@ const mainJs = texto('../jogo/js/main.js');
 const css = texto('../jogo/css/app.css');
 const LINGUAS = ['pt-BR', 'en', 'es', 'fr', 'de', 'it'];
 
-test('versão v0.16.7 nas 6 línguas, schema 5, coroa intocada', () => {
+test('versão v0.16.8 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.7', l);
+    assert.equal(STRINGS[l].version, 'v0.16.8', l);
     assert.ok(STRINGS[l].escolhaPendente, l);
     assert.ok(STRINGS[l].voltarEscolha, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.7';"));
+    "const CACHE = 'poketcguin-v0.16.8';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),

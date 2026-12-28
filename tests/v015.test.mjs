@@ -26,12 +26,12 @@ test('nome PokéTCGuin e versão v0.15.0 nas 6 línguas, schema 5', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
     assert.equal(STRINGS[l].appTitle, 'PokéTCGuin', l);
-    assert.equal(STRINGS[l].version, 'v0.16.7', l);
+    assert.equal(STRINGS[l].version, 'v0.16.8', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
   }
   assert.ok(indexHtml.includes('<title>PokéTCGuin</title>'));
-  assert.ok(indexHtml.includes('>v0.16.7<'));
+  assert.ok(indexHtml.includes('>v0.16.8<'));
   assert.ok(indexHtml.includes('img/logo-poketcguin.svg'));
 });
 

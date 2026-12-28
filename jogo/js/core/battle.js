@@ -140,23 +140,27 @@ function shuffle(state, arr) {
 // acontecem no motor. A interface consome e anima um por vez
 // (comprar/embaralhar/descarte/voltar ao deck/Prêmio p/ mão).
 // Snapshot/restaurar inclui a fila: escolha faltando desfaz os eventos.
-export function emitAnim(state, tipo, jogador, ids, origem = null, uid = null) {
+export function emitAnim(state, tipo, jogador, ids, origem = null, uid = null,
+    forcarPreparacao = false, extra = null) {
   if (!state.eventosAnimacao) state.eventosAnimacao = [];
-  if (state.fase === 'preparacao') return;
+  // Na preparação nada anima (mulligan, mão inicial) — exceção só
+  // quem força: trocar o Ativo já posicionado, p/ o antigo voar
+  // de volta p/ a mão como nos demais arrastos.
+  if (state.fase === 'preparacao' && !forcarPreparacao) return;
   state.eventosAnimacao.push({
     tipo, jogador, ids: (Array.isArray(ids) ? ids : [ids]).filter(Boolean),
-    origem, ...(uid ? { uid } : {}),
+    origem, ...(uid ? { uid } : {}), ...(extra || {}),
   });
 }
 // Push numa zona (mao/descarte/deck) registrando o movimento p/ animar.
-function pushAnim(state, jogadorObj, zona, ids, tipo = null, origem = null, uid = null) {
+function pushAnim(state, jogadorObj, zona, ids, tipo = null, origem = null, uid = null, extra = null) {
   const lista = (Array.isArray(ids) ? ids : [ids]).filter(Boolean);
   jogadorObj[zona].push(...lista);
   const dono = state.jogadores ? state.jogadores.indexOf(jogadorObj) : -1;
   if (dono >= 0 && lista.length && tipo !== 'semAnim') {
     emitAnim(state, tipo || (zona === 'mao' ? 'mao'
       : zona === 'descarte' ? 'descarte' : 'voltarDeck'),
-    dono, lista, origem, uid);
+    dono, lista, origem, uid, false, extra);
   }
   // Passiva: descartado do deck no turno do oponente -> descarta topo dele.
   if (zona === 'descarte' && origem === 'deck' && dono >= 0 &&
@@ -174,6 +178,124 @@ function pushAnim(state, jogadorObj, zona, ids, tipo = null, origem = null, uid 
     }
   }
   return lista.length;
+}
+
+// Busca que o texto manda revelar ("revele-a e coloque na mão"):
+// filtro restrito = revela; busca de qualquer carta (filtro vazio:
+// Talon Hunt, Cassiopeia, Hassel...) é secreta. Conferido contra o
+// texto en do catálogo: 171 textos reveal->mão, todos com filtro;
+// 26 buscas secretas, todas sem filtro. Banco/anexar é destino
+// público, não precisa revelar; descarte também é público.
+function buscaRevela(acao) {
+  return Boolean(acao?.filtro && Object.keys(acao.filtro).length);
+}
+// Carta buscada entrando na mão: se o efeito manda revelar, o evento
+// de animação leva revelar+fonte p/ a tela mostrar o pop-up das
+// cartas pegas antes da viagem p/ a mão da IA (espectador ignora).
+// Busca secreta nem o registro nomeia a carta.
+function pegarBuscadaParaMao(state, p, i, id, revelar, ctx, extra = null) {
+  pushAnim(state, p, 'mao', [id], null, null, null,
+    revelar ? { revelar: true, fonte: ctx?.cartaId || null, ...(extra || {}) }
+      : null);
+  if (revelar) log(state, 'logBuscou', { jogador: i, carta: id });
+  else log(state, 'logBuscouSecreto', { jogador: i });
+}
+
+// Revelação genérica (auditoria revelar 2026-12-27, grupos 1 e 2):
+// carta(s) que o texto manda revelar (ou olhar, quando publico=false)
+// viram evento p/ a tela mostrar no pop-up aprovado
+// (mostrarCartasReveladas, grade clicável p/ ler) antes do próximo
+// movimento da fila. jogador = dono das cartas; ator = quem causou
+// a revelação; zona/tituloChave dizem o que é; publico=false é olhar
+// privado (só quem olhou vê — a tela filtra). IA vs IA ignora e
+// movimento reduzido mantém (informação, não animação), igual ao
+// revelarMao/revelar das buscas.
+//
+// Parte 2 (ordem): revelação ANTES de uma escolha filtrada (mão
+// inteira da Eri, topo 10 do Persian) tem que aparecer ANTES do
+// modal da escolha, não depois de confirmar. Como a escolha desfaz
+// a ação (snapshot), a revelação viaja em precisaEscolha.revelarAntes
+// (mesmo mecanismo das moedasAntes): pedirEscolha drena esta fila
+// transitória ao interromper p/ o humano; na repetição com a
+// resposta, as revelações refeitas antes da escolha já foram vistas
+// no pop-up pré-modal e ganham vistoAntesEscolha p/ a fila de
+// animação não mostrar de novo. Escolha automática (IA/sem opções)
+// NÃO drena: a revelação continua valendo p/ a próxima escolha
+// humana da mesma ação ou p/ o pop-up da fila ao fechar a ação.
+function revelarCartas(state, ator, dono, ids, ctx, extra = {}) {
+  const lista = [...(ids || [])].filter(Boolean);
+  if (!lista.length) return;
+  const { forcarPreparacao, naoEnfileirarAntes, ...resto } = extra;
+  if (state.fase === 'preparacao' && !forcarPreparacao) return;
+  if (!state.eventosAnimacao) state.eventosAnimacao = [];
+  const ev = {
+    tipo: 'revelarCartas', jogador: dono, ids: lista, origem: null,
+    ator, fonte: ctx?.cartaId || null,
+    tituloChave: 'revelarCartasTitulo', zona: 'cartas', publico: true,
+    ...resto,
+  };
+  state.eventosAnimacao.push(ev);
+  if (!naoEnfileirarAntes) {
+    state._revelarAntesEscolha =
+      [...(state._revelarAntesEscolha || []), ev];
+  }
+}
+// Consome as revelações desde a última escolha humana (ver acima).
+function drenarRevelarAntes(state) {
+  const revelacoes = state._revelarAntesEscolha || [];
+  state._revelarAntesEscolha = [];
+  return revelacoes;
+}
+// Pegar 1 Prêmio (KO, Umbreon, Barganha...): sai o de cima
+// (premios[0]) e os índices dos Prêmios virados p/ cima acompanham
+// — o virado que saiu some da lista, os demais descem 1. Sem isto
+// o Prêmio virado renderizado apontava p/ a carta errada depois
+// do primeiro Prêmio pego.
+function pegarPremio(state, jogadorObj) {
+  if (!jogadorObj.premios.length) return null;
+  const estavaVirado = (jogadorObj.premiosVirados || []).includes(0);
+  const id = jogadorObj.premios.shift();
+  if (jogadorObj.premiosVirados?.length) {
+    jogadorObj.premiosVirados = jogadorObj.premiosVirados
+      .filter((k) => k > 0).map((k) => k - 1);
+  }
+  // Prêmio que estava virado p/ cima viaja de frente (já era
+  // público na mesa), sem pop-up de revelação duplicado.
+  pushAnim(state, jogadorObj, 'mao', [id], 'premio', 'premios', null,
+    estavaVirado ? { frentePublica: true } : null);
+  return id;
+}
+// Valor simples de uma carta no topo do deck p/ a IA reordenar
+// (heurística do grupo 4): Apoiador e Pokémon com Caixa de Regras/
+// Evolução valem mais p/ quem vai comprar; Energia Básica, menos.
+// No próprio deck a IA põe o maior valor primeiro; no do oponente,
+// o menor (enterra o que ele mais quer comprar).
+function valorCartaTopo(state, id) {
+  if (isBasicEnergyId(id)) return 1;
+  const def = cardDefForaDeJogo(state, id);
+  if (!def) return 2;
+  if (def.category === 'Pokemon') {
+    return 3 + (hasRuleBox(state, id) ? 3 : 0) +
+      (def.stage && def.stage !== 'Basic' ? 2 : 0);
+  }
+  if (def.category === 'Energy') return 2;
+  if (def.trainerType === 'Supporter') return 6;
+  if (def.trainerType === 'Item') return 4;
+  return 2;
+}
+function ordemTopoIA(state, ids, melhorPrimeiro) {
+  return ids.map((id, idx) => ({ idx, valor: valorCartaTopo(state, id) }))
+    .sort((a, b) => (melhorPrimeiro ? b.valor - a.valor
+      : a.valor - b.valor) || a.idx - b.idx)
+    .map(({ idx }) => idx);
+}
+// Mão inteira do oponente revelada (sem escolha ou antes da escolha
+// filtrada, que só lista os candidatos).
+function revelarMaoInteira(state, i, ctx) {
+  const opp = state.jogadores[1 - i];
+  revelarCartas(state, i, 1 - i, [...opp.mao], ctx,
+    { zona: 'mao', tituloChave: 'revelarMaoTitulo' });
+  log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
 }
 
 function log(state, chave, params = {}) {
@@ -281,9 +403,19 @@ export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, 
       p.mao = p.deck.splice(0, tamanhoMao);
       if (p.mao.some((id) => isBasicPokemon(state, id))) break;
       mulligans[i]++;
+      // Mulligan revela a mão sem Básico antes de embaralhar de
+      // volta (regra oficial; grupo 5): pop-up p/ a mão da IA, a do
+      // jogador ele já conhece e o espectador ignora — a tela
+      // filtra igual às outras revelações de mão. Força na
+      // preparação (emitAnim normal é suprimido nela) e fora da
+      // fila revelarAntes (não é revelação de uma ação/escolha).
+      revelarCartas(state, i, i, [...p.mao], null, {
+        zona: 'mao', tituloChave: 'revelarMaoTitulo',
+        forcarPreparacao: true, naoEnfileirarAntes: true,
+      });
+      log(state, 'logMulligan', { jogador: i, n: p.mao.length });
       pushAnim(state, p, 'deck', [...p.mao], null, 'mao'); p.mao = [];
       shuffle(state, p.deck);
-      log(state, 'logMulligan', { jogador: i });
       if (mulligans[i] > 20) break;
     }
   });
@@ -562,7 +694,14 @@ export function setupChooseActive(state, jogador, maoIndex) {
   const setupOk = isBasicPokemon(state, id) ||
     (effectDef(state, id)?.habilidades || []).some((h) => h.passiva === 'setupAtivo');
   if (state.fase !== 'preparacao' || !setupOk) return fail('setupInvalido');
-  if (p.ativo) pushAnim(state, p, 'mao', [p.ativo.id]);
+  if (p.ativo) {
+    // Ativo trocado na preparação volta p/ a mão voando do campo
+    // (origem 'campo' + uid dele), cruzando com o novo que entra
+    // do ponto da soltura; sem isto ele só aparecia na mão.
+    const antigo = p.ativo;
+    p.mao.push(antigo.id);
+    emitAnim(state, 'mao', jogador, [antigo.id], 'campo', antigo.uid, true);
+  }
   p.mao.splice(maoIndex, 1);
   p.ativo = makePokemon(state, id);
   return ok();
@@ -647,6 +786,10 @@ function restaurar(state, snap) {
 // precisaEscolha (nada fica aplicado pela metade).
 function comEscolhas(state, fn) {
   const snap = snapshot(state);
+  // Revelação residual de fora de uma ação (pendente de KO etc.) não
+  // pode vazar p/ o revelarAntes da próxima ação: a fila só vale
+  // dentro da ação mais externa que a emitiu.
+  if (!state._profundidadeEscolha) drenarRevelarAntes(state);
   // Profundidade: só a ação mais externa limpa as moedas pendentes de
   // exibição (moeda() aninhada continua valendo p/ a escolha seguinte).
   state._profundidadeEscolha = (state._profundidadeEscolha || 0) + 1;
@@ -654,7 +797,11 @@ function comEscolhas(state, fn) {
     const r = fn();
     // Falha no meio (ex.: custo não pago por completo) também desfaz
     // tudo: carta jogada não some da mão sem o efeito acontecer.
-    if (r && r.ok === false && !r.precisaEscolha) restaurar(state, snap);
+    // r.manter: falha que consome algo de propósito (moeda do recuo
+    // que falhou consome o recuo) não é desfeita.
+    if (r && r.ok === false && !r.precisaEscolha && !r.manter) {
+      restaurar(state, snap);
+    }
     return r;
   } catch (e) {
     if (e instanceof EscolhaNecessaria) {
@@ -664,7 +811,10 @@ function comEscolhas(state, fn) {
     throw e;
   } finally {
     state._profundidadeEscolha--;
-    if (!state._profundidadeEscolha) drenarMoedasAntes(state);
+    if (!state._profundidadeEscolha) {
+      drenarMoedasAntes(state);
+      drenarRevelarAntes(state);
+    }
   }
 }
 // Pede uma escolha: consome choices.fila[ctx.escolhaIdx] se houver;
@@ -674,16 +824,115 @@ function comEscolhas(state, fn) {
 // 'voltarDeck' | 'fundoDeck'), min (mínimo a selecionar; = max quando a
 // escolha é obrigatória) e opcional (pode selecionar 0/recusar).
 // Moedas jogadas antes desta escolha vão em moedasAntes (ver moeda()).
+// Valores que uma resposta pode trazer p/ estas opções (valor de
+// escolhaOpcoes/simNao, índice de modal, uid de alvo, uid:ataque de
+// copiarAtaque). candidatos, quando presente, restringe os índices.
+function valoresValidosEscolha(opcoes, extra) {
+  if (Array.isArray(extra?.candidatos)) return new Set(extra.candidatos);
+  const valores = new Set();
+  for (const o of opcoes || []) {
+    if (o == null) continue;
+    if (typeof o !== 'object') { valores.add(o); continue; }
+    if (o.valor !== undefined) valores.add(o.valor);
+    if (o.indice !== undefined) valores.add(o.indice);
+    if (o.uid !== undefined) valores.add(o.uid);
+    if (o.uid !== undefined && o.ataque !== undefined) {
+      valores.add(`${o.uid}:${o.ataque}`);
+    }
+  }
+  return valores;
+}
+// Resposta coletada só traz valores das opções, sem repetir?
+// (auditoria seção 2: fila consumida sem validar, inválida caindo
+// em opcoes[0]). Abaixo do mínimo/acima do máximo/grupo fora da
+// regra continua o saneamento documentado de cada efeito (Rede
+// falha, recuperação obrigatória completa, grupos saneiam) — a
+// interface já bloqueia confirmar fora de min/max/grupos.
+// 'pular'/[] só vale se opcional.
+function respostaEscolhaValida(resposta, opcoes, extra) {
+  const lista = Array.isArray(resposta) ? resposta : [resposta];
+  if (extra?.opcional &&
+      (lista.length === 0 || (lista.length === 1 && lista[0] === 'pular'))) {
+    return true;
+  }
+  const validos = valoresValidosEscolha(opcoes, extra);
+  if (lista.some((v) => !validos.has(v))) return false;
+  if (new Set(lista).size !== lista.length) return false;
+  return true;
+}
+// Auto da IA saneado: nunca devolve valor fora das opções nem abaixo
+// do mínimo (auto velho/bugado não trava nem inventa alvo).
+function sanearAutoEscolha(resposta, opcoes, extra, min, max) {
+  const validos = valoresValidosEscolha(opcoes, extra);
+  const lista = [...new Set(Array.isArray(resposta) ? resposta : [resposta])]
+    .filter((v) => validos.has(v)).slice(0, max);
+  for (const v of validos) {
+    if (lista.length >= min) break;
+    if (!lista.includes(v)) lista.push(v);
+  }
+  return lista;
+}
+// Melhor Condição p/ a IA aplicar: a mais forte que o alvo ainda não
+// tem (Cradily não repete queimado, Celebi não repete envenenado).
+function melhorCondicaoAuto(alvo, condicoes) {
+  const preferencia = ['paralisado', 'confuso', 'adormecido',
+    'queimado', 'envenenado'];
+  return preferencia.find((c) => condicoes.includes(c) &&
+    !alvo?.condicoes?.[c]) ||
+    preferencia.find((c) => condicoes.includes(c)) || condicoes[0];
+}
 function pedirEscolha(state, i, choices, ctx, tipo, opcoes, extra, auto) {
   ctx.escolhaIdx = ctx.escolhaIdx || 0;
   const fila = choices.fila || [];
-  if (ctx.escolhaIdx < fila.length) {
-    // Escolha já coletada: as moedas anteriores já foram exibidas na
-    // rodada em que a escolha foi pedida; não reportar de novo.
+  // Defaults explícitos (auditoria seção 2): escolha de 1 entre
+  // opções é obrigatória (min 1) salvo opcional; busca/modal sem min
+  // é "até max" (min 0, recusar/falhar a busca é válido). max sem
+  // marca é o nº de opções. A interface recebe min/max sempre.
+  const opcoesLista = Array.isArray(opcoes) ? opcoes : [];
+  const max = extra?.max ?? opcoesLista.length;
+  const min = extra?.min ?? (extra?.opcional ? 0
+    : ['simNao', 'escolhaOpcoes', 'alvoPokemon', 'copiarAtaque']
+      .includes(tipo) ? Math.min(1, max) : 0);
+  const extraNorm = { ...extra, min, max };
+  // Sem opção nenhuma não há o que perguntar: modal vazio
+  // confirmável vira efeito sem escolha (ex.: dano no Banco com o
+  // Banco vazio), sem prender o jogador numa tela sem saída.
+  if (!opcoesLista.length) {
     drenarMoedasAntes(state);
-    return fila[ctx.escolhaIdx++];
+    ctx.escolhaIdx++;
+    return [];
   }
-  if (state.jogadores[i].ia) {
+  // fila é indexada pela posição da escolha na ação (escolhaIdx):
+  // posição undefined = escolha automática da IA antes da do humano
+  // (ex.: Tomila da IA escolhe o Pokémon, humano adivinha o HP) —
+  // não consome a resposta do humano na escolha errada ao retomar.
+  if (ctx.escolhaIdx < fila.length && fila[ctx.escolhaIdx] !== undefined) {
+    const resposta = fila[ctx.escolhaIdx];
+    if (respostaEscolhaValida(resposta, opcoesLista, extraNorm)) {
+      // Escolha já coletada: as moedas anteriores já foram exibidas
+      // na rodada em que a escolha foi pedida; não reportar de novo.
+      // Idem revelações: o pop-up pré-modal (revelarAntes) já
+      // mostrou as refeitas antes desta escolha — marca p/ a fila
+      // de animação não repetir depois de confirmar.
+      drenarMoedasAntes(state);
+      for (const ev of drenarRevelarAntes(state)) {
+        ev.vistoAntesEscolha = true;
+      }
+      ctx.escolhaIdx++;
+      return resposta;
+    }
+    if (state.jogadores[i].ia) {
+      // Pré-semeada da pilotagem ficou inválida: a IA resolve pelo
+      // auto saneado, nunca pelo primeiro da lista às cegas.
+      drenarMoedasAntes(state);
+      ctx.escolhaIdx++;
+      return sanearAutoEscolha(auto ? auto() : [], opcoesLista,
+        extraNorm, min, max);
+    }
+    // Resposta humana com valor fora das opções: recusa e pergunta
+    // de novo na mesma posição (a interface sobrescreve a fila),
+    // em vez de completar com opcoes[0] sem o jogador escolher.
+  } else if (state.jogadores[i].ia) {
     drenarMoedasAntes(state);
     ctx.escolhaIdx++;
     // Prévia de dano (v0.11.6): alvo forçado p/ medir quanto cada
@@ -691,15 +940,23 @@ function pedirEscolha(state, i, choices, ctx, tipo, opcoes, extra, auto) {
     // Só existe no clone da prévia.
     if (state._alvoForcadoUid &&
         (tipo === 'alvoPokemon' || tipo === 'alvoPokemonMulti') &&
-        Array.isArray(opcoes) &&
-        opcoes.some((o) => o.uid === state._alvoForcadoUid)) {
+        opcoesLista.some((o) => o.uid === state._alvoForcadoUid)) {
       return [state._alvoForcadoUid];
     }
-    return auto ? auto() : [];
+    return sanearAutoEscolha(auto ? auto() : [], opcoesLista,
+      extraNorm, min, max);
   }
   const moedasAntes = drenarMoedasAntes(state);
-  throw new EscolhaNecessaria({ tipo, jogador: i, opcoes, ...extra,
-    ...(moedasAntes.length ? { moedasAntes } : {}) });
+  // Revelações desde a última escolha humana vão junto: a tela
+  // mostra o pop-up ANTES de abrir o modal/banner desta escolha
+  // (mão inteira antes da filtrada, topo antes de copiar ataque).
+  const revelarAntes = drenarRevelarAntes(state);
+  throw new EscolhaNecessaria({ tipo, jogador: i, opcoes: opcoesLista,
+    ...extraNorm,
+    escolhaIdx: ctx.escolhaIdx,
+    ...(ctx.cartaId ? { cartaId: ctx.cartaId } : {}),
+    ...(moedasAntes.length ? { moedasAntes } : {}),
+    ...(revelarAntes.length ? { revelarAntes } : {}) });
 }
 // Descarte automático da IA ao pagar custo: cartas menos úteis
 // primeiro (Energia Básica e Treinador repetido/sem uso antes de
@@ -1308,10 +1565,10 @@ function gatilhoAoMoverAtivo(state, i, inst) {
     usarHabilidadeInterna(state, i, inst, habIndex, {});
   } else if (!state.pendente) {
     state.pendente = { tipo: 'gatilhoHabilidade', jogador: i,
-      uid: inst.uid, habIndex };
+      uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] };
   } else {
     state.filaPendentes.push({ tipo: 'gatilhoHabilidade', jogador: i,
-      uid: inst.uid, habIndex });
+      uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] });
   }
 }
 
@@ -1342,10 +1599,10 @@ function gatilhoAoMoverBanco(state, i, inst) {
     usarHabilidadeInterna(state, i, inst, habIndex, {});
   } else if (!state.pendente) {
     state.pendente = { tipo: 'gatilhoHabilidade', jogador: i,
-      uid: inst.uid, habIndex };
+      uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] };
   } else {
     state.filaPendentes.push({ tipo: 'gatilhoHabilidade', jogador: i,
-      uid: inst.uid, habIndex });
+      uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] });
   }
 }
 
@@ -1413,7 +1670,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
       aplicarDano(state, {
         atacante: alvo, atacanteDono: 1 - i, defensor: alvo, defensorDono: i,
         dano: contadoresAnexar.n * 10, contadores: true,
-        ctx: { danoBase: 0, danoExtra: 0, escolhaIdx: 0 },
+        ctx: { danoBase: 0, danoExtra: 0, escolhaIdx: 0, choices },
       });
       const fim = afterAction(state, i, {});
       if (state.fase === 'fim' || state.pendente) return fim;
@@ -1423,7 +1680,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
     if (passivaAnexar && !habilidadesSuprimidas(state, alvo) &&
         cardDef(state, id)?.name ===
           passivaAnexar.passiva.split(':').slice(1).join(':')) {
-      const ctxTroca = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 };
+      const ctxTroca = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, choices };
       const rTroca = runActions(state, i, alvo,
         [{ tipo: 'trocarBancoOponente' }], choices, ctxTroca);
       if (!rTroca.ok) return rTroca;
@@ -1433,7 +1690,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
     const eff = effectDef(state, id)?.energia;
     if (eff?.aoAnexarMao && (eff.aoAnexarSemRestricaoTipo ||
         tiposDe(state, alvo).includes(eff.tipo))) {
-      const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 };
+      const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, choices };
       const r = runActions(state, i, alvo, eff.aoAnexarMao.acoes,
         choices, ctx);
       if (!r.ok) return r;
@@ -1447,7 +1704,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
       e.expiraContagem === state.contagemTurnos);
     if (daydream) {
       alvo.efeitos = alvo.efeitos.filter((e) => e !== daydream);
-      log(state, 'logTurnoTerminouEfeito', { jogador: i, carta: alvo.id });
+      log(state, 'logTurnoTerminouEfeito', { jogador: i });
       return finishTurn(state, i);
     }
     return ok();
@@ -2598,7 +2855,10 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
   }
   if (temPassiva(state, defensor, 'contraDescartarEnergiaAtacante') &&
       atacante.energias.length) {
-    descartarEnergiaDe(state, atacanteDono, atacante, 0, ctx);
+    descartarEnergiasEscolhidas(state, atacanteDono, atacante,
+      escolherEnergiasAnexadas(state, defensorDono, ctx?.choices || {},
+        ctx || { escolhaIdx: 0 }, atacante, 1,
+        { modo: 'descartarOponente' }), ctx);
   }
   for (const holder of allPokemon(state.jogadores[defensorDono])) {
     const contraTipo = habilidadesDef(state, holder.id)
@@ -2641,9 +2901,13 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
     if (fc?.contraComprar) comprarCartas(state, defensorDono, fc.contraComprar);
     if (fc?.contraMoverEnergiaAtacanteBanco && atacante.energias.length &&
         state.jogadores[atacanteDono].banco.length) {
-      const [movida] = atacante.energias.splice(0, 1);
-      anexarEnergia(state, atacanteDono,
-        state.jogadores[atacanteDono].banco[0], movida.id);
+      const destino = state.jogadores[atacanteDono].banco[0];
+      const [idx] = escolherEnergiasAnexadas(state, defensorDono,
+        ctx?.choices || {}, ctx || { escolhaIdx: 0 }, atacante, 1,
+        { modo: 'moverOponente', destino,
+          textoChave: 'escolhaEnergiaMover' });
+      const [movida] = atacante.energias.splice(idx, 1);
+      anexarEnergia(state, atacanteDono, destino, movida.id);
       log(state, 'logMoveuEnergia', { jogador: atacanteDono, carta: atacante.id });
     }
   }
@@ -2897,7 +3161,7 @@ function escolherAlvo(state, i, choices, ctx, opcoes, auto) {
   const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemon', opcoes, { max: 1 },
     () => [auto(opcoes).uid]);
   const uid = Array.isArray(sel) ? sel[0] : sel;
-  return opcoes.find((o) => o.uid === uid) || opcoes[0];
+  return opcoes.find((o) => o.uid === uid) || null;
 }
 // Alvo opcional em campo (v0.15.9): em vez de perguntar "quer usar
 // este efeito?" antes da escolha de alvo (informação pública),
@@ -2912,6 +3176,169 @@ function escolherAlvoOpcional(state, i, choices, ctx, opcoes, auto) {
 }
 function opcoesDe(instancias, dono) {
   return instancias.map((inst) => ({ uid: inst.uid, carta: inst.id, dono }));
+}
+
+// ---- Qual Energia (auditoria 1.7) ----
+// "Discard/move/attach an Energy" é escolha de quem resolve o
+// efeito quando as Energias candidatas são distintas (tipo,
+// Especial vs. Básica): reusando o modal de Energias
+// ('descartarEnergiaSi', carta a carta). Candidatas idênticas
+// (mesma Básica do mesmo tipo; mesma Especial) não geram pergunta
+// desnecessária, nem quando todas as candidatas são tomadas.
+// IA resolve sozinha por uma ordem sensata (modo): descartar a
+// própria poupa Especial/dupla e o tipo do Pokémon; descartar/
+// tirar do oponente mira Especial/dupla e o tipo dele; mover/
+// anexar prefere o tipo que destrava o destino.
+function identidadeEnergiaCarta(id) {
+  return isBasicEnergyId(id) ? `basica:${BASIC_ENERGY[id]}`
+    : `especial:${id}`;
+}
+function identidadeEnergiaAnexada(e) {
+  return isBasicEnergyId(e.id) ? `basica:${e.tipo}`
+    : `especial:${e.id}:${e.tipo}:${e.quantidade || 1}:` +
+      `${(e.tiposFlexiveis || []).join('/')}`;
+}
+function pontosEnergiaAuto(state, cand, { modo, inst, destino }) {
+  const tipo = cand.energia?.tipo || energyTypeOf(state, cand.carta);
+  const basica = isBasicEnergyId(cand.carta);
+  const quantidade = cand.energia?.quantidade || 1;
+  const tiposInst = inst ? tiposDe(state, inst) : [];
+  const tiposDestino = destino ? tiposDe(state, destino) : [];
+  let pontos = 0;
+  if (modo === 'descartarPropria' || modo === 'recuo') {
+    if (basica) pontos += 30;
+    if (!tiposInst.includes(tipo)) pontos += 20;
+    if (quantidade > 1) pontos -= 25;
+    pontos += Math.min(cand.repetidas || 0, 3) * 4;
+  } else if (modo === 'descartarOponente' || modo === 'paraMaoOponente') {
+    if (!basica) pontos += 30;
+    if (tiposInst.includes(tipo)) pontos += 20;
+    if (quantidade > 1) pontos += 25;
+  } else if (modo === 'moverOponente') {
+    if (tiposInst.includes(tipo)) pontos += 20;
+    if (!tiposDestino.includes(tipo)) pontos += 20;
+    if (!basica) pontos += 10;
+  } else if (modo === 'paraMaoPropria') {
+    if (!basica) pontos += 20;
+    if (tiposInst.includes(tipo)) pontos += 10;
+    if (quantidade > 1) pontos += 15;
+  } else if (modo === 'anexarOponente') {
+    if (!tiposDestino.includes(tipo)) pontos += 20;
+    if (basica) pontos += 10;
+  } else { // moverPropria / anexar: serve ao destino
+    if (destino) {
+      const atuais = destino.energias
+        .flatMap((e) => Array(e.quantidade || 1).fill(e.tipo));
+      const antes = menorFaltaAtaque(state, destino, atuais);
+      if (antes && antes !== Infinity) {
+        const depois = menorFaltaAtaque(state, destino,
+          [...atuais, ...Array(quantidade).fill(tipo)]);
+        pontos += Math.max(0, antes - depois) * 40;
+      }
+    }
+    if (tiposDestino.includes(tipo)) pontos += 20;
+    if (!basica) pontos += 5;
+    if (quantidade > 1) pontos += 10;
+  }
+  return pontos;
+}
+// candidatos: [{ indice, carta, identidade, energia?, repetidas? }]
+// Retorna os índices escolhidos (n deles, ou menos se não houver).
+function escolherEnergias(state, jogador, choices, ctx, candidatos, n,
+  { textoChave = 'escolhaEnergiaDescartar', modo = 'descartarPropria',
+    inst = null, destino = null } = {}) {
+  const total = Math.min(n, candidatos.length);
+  if (total <= 0) return [];
+  const ordenados = [...candidatos].sort((a, b) =>
+    pontosEnergiaAuto(state, b, { modo, inst, destino }) -
+    pontosEnergiaAuto(state, a, { modo, inst, destino }) ||
+    a.indice - b.indice);
+  const auto = ordenados.slice(0, total).map((c) => c.indice);
+  // Todas tomadas ou todas idênticas: não há o que perguntar.
+  if (total >= candidatos.length ||
+      new Set(candidatos.map((c) => c.identidade)).size === 1) {
+    return auto;
+  }
+  // 1 Energia: cópias idênticas aparecem uma vez só no modal.
+  let opcoes = candidatos;
+  if (total === 1) {
+    const vistos = new Set();
+    opcoes = candidatos.filter((c) => {
+      if (vistos.has(c.identidade)) return false;
+      vistos.add(c.identidade);
+      return true;
+    });
+  }
+  const sel = pedirEscolha(state, jogador, choices, ctx,
+    'descartarEnergiaSi',
+    opcoes.map((c) => ({ indice: c.indice, carta: c.carta })),
+    { max: total, min: total, textoChave }, () => auto);
+  const validos = new Set(candidatos.map((c) => c.indice));
+  const escolhidos = [...new Set(Array.isArray(sel) ? sel : [sel])]
+    .filter((idx) => validos.has(idx)).slice(0, total);
+  for (const idx of auto) {
+    if (escolhidos.length >= total) break;
+    if (!escolhidos.includes(idx)) escolhidos.push(idx);
+  }
+  return escolhidos;
+}
+function candidatosEnergiasAnexadas(inst, filtro = () => true) {
+  const contagem = {};
+  for (const e of inst.energias) {
+    const idt = identidadeEnergiaAnexada(e);
+    contagem[idt] = (contagem[idt] || 0) + 1;
+  }
+  return inst.energias.map((e, idx) => ({ e, idx }))
+    .filter(({ e }) => filtro(e))
+    .map(({ e, idx }) => ({
+      indice: idx, carta: e.id, energia: e,
+      identidade: identidadeEnergiaAnexada(e),
+      repetidas: contagem[identidadeEnergiaAnexada(e)] - 1,
+    }));
+}
+// Índices das Energias anexadas em inst que o jogador escolhe.
+function escolherEnergiasAnexadas(state, jogador, choices, ctx, inst, n,
+  opts = {}) {
+  const { filtro, ...resto } = opts;
+  return escolherEnergias(state, jogador, choices, ctx,
+    candidatosEnergiasAnexadas(inst, filtro), n,
+    { inst, ...resto });
+}
+function descartarEnergiasEscolhidas(state, dono, inst, indices, ctx) {
+  let descartadas = 0;
+  for (const idx of [...indices].sort((a, b) => b - a)) {
+    if (descartarEnergiaDe(state, dono, inst, idx, ctx)) descartadas++;
+  }
+  return descartadas;
+}
+// Índices numa lista de cartas (mão/descarte/deck) que combinam.
+function escolherEnergiasCartas(state, jogador, choices, ctx, lista, n,
+  { filtro = () => true, ...opts } = {}) {
+  const candidatos = lista.map((id, idx) => ({ id, idx }))
+    .filter(({ id }) => filtro(id))
+    .map(({ id, idx }) => ({
+      indice: idx, carta: id, identidade: identidadeEnergiaCarta(id),
+    }));
+  return escolherEnergias(state, jogador, choices, ctx, candidatos, n,
+    { textoChave: 'escolhaEnergiaAnexar', modo: 'anexar', ...opts });
+}
+// Auto da IA p/ opções "uid:indice" (descartar de vários seus).
+function autoOpcoesEnergiaUid(state, p, opcoes, maximo) {
+  return [...opcoes].sort((a, b) => {
+    const pontos = (o) => {
+      const [uid, idx] = String(o.indice).split(':');
+      const inst = findPokemon(p, uid);
+      return pontosEnergiaAuto(state,
+        { carta: o.carta, energia: inst?.energias[Number(idx)] },
+        { modo: 'descartarPropria', inst });
+    };
+    return pontos(b) - pontos(a);
+  }).slice(0, maximo).map((o) => o.indice);
+}
+function escolherEnergiaCarta(state, jogador, choices, ctx, lista, opts) {
+  const [idx] = escolherEnergiasCartas(state, jogador, choices, ctx,
+    lista, 1, opts);
+  return idx ?? -1;
 }
 function instPorUid(state, uid) {
   for (let d = 0; d < 2; d++) {
@@ -3446,8 +3873,7 @@ function buscaGruposIndependentes(state, i, origem, grupoAcoes, choices, ctx) {
   const cartas = [...escolhidos].sort((a, b) => b - a)
     .map((idx) => p.deck.splice(idx, 1)[0]);
   for (const id of cartas.reverse()) {
-    pushAnim(state, p, 'mao', [id]);
-    log(state, 'logBuscou', { jogador: i, carta: id });
+    pegarBuscadaParaMao(state, p, i, id, true, ctx);
   }
   shuffle(state, p.deck);
 }
@@ -3459,6 +3885,7 @@ function buscaAgrupavel(acao) {
       ['tipo', 'max', 'filtro', 'destino'].includes(k));
 }
 function runActions(state, i, origem, acoes, choices, ctx) {
+  if (!ctx.cartaId && origem?.id) ctx.cartaId = origem.id;
   const p = state.jogadores[i];
   const opp = state.jogadores[1 - i];
   for (let ai = 0; ai < acoes.length; ai++) {
@@ -3540,8 +3967,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             p.banco.push(makePokemon(state, id));
             log(state, 'logBaixou', { jogador: i, carta: id });
           } else {
-            pushAnim(state, p, 'mao', [id]);
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            // Alternativas sempre têm filtro (Brock: revela p/ a
+            // mão); destino público (Banco) que falhou e caiu na
+            // mão também revela + nomeia, em vez de entrar secreta
+            // (grupo 5).
+            pegarBuscadaParaMao(state, p, i, id, true, ctx);
           }
         }
         shuffle(state, p.deck);
@@ -3594,8 +4024,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
                   defensorDono: i, dano: acao.contadoresNoAlvo * 10,
                   contadores: true, ctx,
                 });
-              } else pushAnim(state, p, 'mao', [id]);
-            } else pushAnim(state, p, 'mao', [id]);
+              } else pegarBuscadaParaMao(state, p, i, id, true, ctx);
+            } else pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else if (acao.destino === 'anexarBancoEscolhido' && p.banco.length) {
             const op = escolherAlvo(state, i, choices, ctx, opcoesDe(p.banco, i),
               (ops) => ops[0]);
@@ -3603,7 +4033,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             if (alvo) {
               anexarEnergia(state, i, alvo, id);
               log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
-            } else pushAnim(state, p, 'mao', [id]);
+            } else pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else if (acao.destino === 'banco' && (isBasicPokemon(state, id) || acao.bancoQualquer) && p.banco.length < limiteBanco(state, i)) {
             const inst = makePokemon(state, id);
             p.banco.push(inst);
@@ -3615,8 +4045,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             anexarEnergia(state, i, alvoAnexar, id);
             log(state, 'logAnexouEnergia', { jogador: i, carta: alvoAnexar.id, energia: energyTypeOf(state, id) });
           } else {
-            pushAnim(state, p, 'mao', [id]);
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            // Sem alvo/Banco cheio p/ destino público: cai na mão
+            // revelada + log (grupo 5); destino mão, regra normal.
+            pegarBuscadaParaMao(state, p, i, id,
+              acao.destino === 'mao' || acao.destino === undefined
+                ? buscaRevela(acao) : true, ctx);
           }
         }
         shuffle(state, p.deck);
@@ -3679,10 +4112,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             if (alvo) {
               anexarEnergia(state, i, alvo, id);
               log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
-            } else pushAnim(state, p, 'mao', [id]);
+            } else pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else {
-            pushAnim(state, p, 'mao', [id]);
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            pegarBuscadaParaMao(state, p, i, id,
+              acao.destino === 'mao' || acao.destino === undefined
+                ? buscaRevela(acao) : true, ctx);
           }
         });
         p.deck.splice(0, topo.length);
@@ -3697,7 +4131,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'revelarTopoOponenteBanco': {
         // Sableye Lure Out: básicos do topo do deck do oponente p/ banco dele.
+        // Revela o topo inteiro: jogador usando vê no modal da
+        // escolha (vistoNaEscolha); IA usando, o jogador vê no
+        // pop-up antes de embaralhar o resto de volta.
         const topo = opp.deck.slice(0, acao.n);
+        revelarCartas(state, i, 1 - i, topo, ctx,
+          { zona: 'topoDeck', tituloChave: 'revelarTopoDeckTitulo',
+            vistoNaEscolha: Boolean(!p.ia &&
+              topo.some((id) => ehBasicoForaDeJogo(state, id)) &&
+              limiteBanco(state, 1 - i) - opp.banco.length > 0) });
         const candidatos = topo.map((id, idx) => ({ id, idx }))
           .filter(({ id }) => ehBasicoForaDeJogo(state, id)).map(({ idx }) => idx);
         let escolhidos = [];
@@ -3724,6 +4166,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'revelarFundoDano': {
         const reveladas = p.deck.splice(Math.max(0, p.deck.length - acao.cartas), acao.cartas);
+        revelarCartas(state, i, i, reveladas, ctx,
+          { zona: 'fundoDeck', tituloChave: 'revelarFundoDeckTitulo' });
         let achados = 0;
         const voltar = [];
         for (const id of reveladas) {
@@ -3921,7 +4365,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!condicaoVerdadeira(state, i, origem, acao.condicao)) break;
         const alvos = allPokemon(opp);
         const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemonMulti',
-          opcoesDe(alvos, 1 - i), { max: Math.min(2, alvos.length) },
+          opcoesDe(alvos, 1 - i),
+          { max: Math.min(2, alvos.length), min: 0,
+            textoChave: 'escolhaAlvosContadores' },
           () => [...alvos].sort((a, b) => b.dano - a.dano).slice(0, 2).map((x) => x.uid));
         for (const uid of (Array.isArray(sel) ? sel : [sel])) {
           const alvo = findPokemon(opp, uid);
@@ -3939,17 +4385,21 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!origem) break;
         let qtd = acao.todos ? origem.energias.length : (acao.n || 1);
         if (acao.escolherQtd) {
-          const basicas = origem.energias
-            .map((e, idx) => ({ e, idx })).filter(({ e }) =>
-              (acao.qualquerEnergia || isBasicEnergyId(e.id)) &&
-              (!acao.tipoEnergia || e.tipo === acao.tipoEnergia));
+          const basicas = candidatosEnergiasAnexadas(origem, (e) =>
+            (acao.qualquerEnergia || isBasicEnergyId(e.id)) &&
+            (!acao.tipoEnergia || e.tipo === acao.tipoEnergia));
           const maximo = Math.min(basicas.length, acao.max ?? basicas.length);
           const sel = pedirEscolha(state, i, choices, ctx, 'descartarEnergiaSi',
-            basicas.map(({ e, idx }) => ({ indice: idx, carta: e.id })),
-            { max: maximo },
-            () => basicas.slice(0, maximo).map(({ idx }) => idx));
+            basicas.map(({ indice, carta }) => ({ indice, carta })),
+            { max: maximo, textoChave: 'escolhaEnergiaDescartar' },
+            () => [...basicas].sort((a, b) =>
+              pontosEnergiaAuto(state, b,
+                { modo: 'descartarPropria', inst: origem }) -
+              pontosEnergiaAuto(state, a,
+                { modo: 'descartarPropria', inst: origem }))
+              .slice(0, maximo).map(({ indice }) => indice));
           const indices = (Array.isArray(sel) ? sel : [sel])
-            .filter((idx) => basicas.some((b) => b.idx === idx))
+            .filter((idx) => basicas.some((b) => b.indice === idx))
             .sort((a, b) => b - a).slice(0, maximo);
           for (const idx of indices) descartarEnergiaDe(state, i, origem, idx, ctx);
           ctx.danoExtra += indices.length * (acao.danoPor || 0) - ctx.danoBase;
@@ -3957,20 +4407,27 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           break;
         }
         qtd = Math.min(qtd, origem.energias.length);
-        for (let k = 0; k < qtd; k++) descartarEnergiaDe(state, i, origem, 0, ctx);
-        if (qtd) log(state, 'logDescartouEnergiaSi', { jogador: i, carta: origem.id, n: qtd });
+        const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+          origem, qtd);
+        descartarEnergiasEscolhidas(state, i, origem, indices, ctx);
+        if (indices.length) log(state, 'logDescartouEnergiaSi',
+          { jogador: i, carta: origem.id, n: indices.length });
         break;
       }
       case 'descartarEnergiaDefensor':
         if (opp.ativo?.energias.length && !previneEfeitos(state, opp.ativo)) {
-          descartarEnergiaDe(state, 1 - i, opp.ativo, 0, ctx);
+          descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
+              { modo: 'descartarOponente' }), ctx);
           log(state, 'logDescartouEnergiaOponente', { jogador: i, carta: opp.ativo.id });
         }
         break;
       case 'moedaDescartarEnergiaOponente':
         if (moeda(state, i, ctx) && opp.ativo?.energias.length &&
             !previneEfeitos(state, opp.ativo)) {
-          descartarEnergiaDe(state, 1 - i, opp.ativo, 0, ctx);
+          descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
+              { modo: 'descartarOponente' }), ctx);
           log(state, 'logDescartouEnergiaOponente', { jogador: i, carta: opp.ativo.id });
         }
         break;
@@ -3981,7 +4438,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (alvo && !previneEfeitos(state, alvo)) {
-          descartarEnergiaDe(state, 1 - i, alvo, 0, ctx);
+          descartarEnergiasEscolhidas(state, 1 - i, alvo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1,
+              { modo: 'descartarOponente' }), ctx);
           log(state, 'logDescartouEnergiaOponente', { jogador: i, carta: alvo.id });
         }
         break;
@@ -4006,7 +4465,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const destino = opD && findPokemon(p, opD.uid);
         if (!destino) break;
-        const idx = fonte.energias.findIndex((e) => isBasicEnergyId(e.id));
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          fonte, 1, { filtro: (e) => isBasicEnergyId(e.id),
+            modo: 'moverPropria', destino,
+            textoChave: 'escolhaEnergiaMover' });
         const [movida] = fonte.energias.splice(idx, 1);
         anexarEnergia(state, i, destino, movida.id);
         log(state, 'logMoveuEnergia', { jogador: i, carta: destino.id });
@@ -4105,7 +4567,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         p.banco.push(antigo);
         p.ativo = novo;
         if (antigo.energias.length) {
-          const [movida] = antigo.energias.splice(0, 1);
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            antigo, 1, { modo: 'moverPropria', destino: novo,
+              textoChave: 'escolhaEnergiaMover' });
+          const [movida] = antigo.energias.splice(idx, 1);
           anexarEnergia(state, i, novo, movida.id);
         }
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
@@ -4293,10 +4758,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           candidatos.map((idx) => ({ indice: idx, carta: p.mao[idx] })),
           { max: candidatos.length }, () => candidatos);
         const tipos = new Set();
+        const reveladasTipos = [];
         for (const idx of (Array.isArray(sel) ? sel : [sel])) {
           if (!candidatos.includes(idx)) continue;
+          reveladasTipos.push(p.mao[idx]);
           for (const t of cardDef(state, p.mao[idx])?.types || []) tipos.add(t);
         }
+        revelarCartas(state, i, i, reveladasTipos, ctx,
+          { zona: 'mao', tituloChave: 'revelarMaoTitulo' });
         ctx.danoExtra += tipos.size * acao.n - ctx.danoBase;
         log(state, 'logRevelouMao', { jogador: i, n: tipos.size });
         break;
@@ -4392,8 +4861,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         // Giacomo: 1 Energia Especial de cada Pokémon do oponente.
         for (const alvo of allPokemon(opp)) {
           if (previneEfeitos(state, alvo)) continue;
-          const k = alvo.energias.findIndex((e) => !isBasicEnergyId(e.id));
-          if (k >= 0) descartarEnergiaDe(state, 1 - i, alvo, k, ctx);
+          descartarEnergiasEscolhidas(state, 1 - i, alvo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1,
+              { filtro: (e) => !isBasicEnergyId(e.id),
+                modo: 'descartarOponente' }), ctx);
         }
         break;
       case 'embaralharDescarte': {
@@ -4423,10 +4894,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'anexarEnergiaDescarteBanco': {
         const jaEscolhidos = new Set();
         for (let k = 0; k < (acao.max || 1); k++) {
-          const idx = p.descarte.findIndex((id) =>
+          const temEnergia = p.descarte.some((id) =>
             acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
               : isBasicEnergyId(id));
-          if (idx < 0 || !p.banco.length) break;
+          if (!temEnergia || !p.banco.length) break;
           let alvos = acao.tipoPokemon
             ? p.banco.filter((x) => tiposDe(state, x).includes(acao.tipoPokemon))
             : p.banco;
@@ -4445,6 +4916,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const alvo = op && findPokemon(p, op.uid);
           if (!alvo) break;
           jaEscolhidos.add(alvo.uid);
+          const idx = escolherEnergiaCarta(state, i, choices, ctx,
+            p.descarte, { destino: alvo, filtro: (id) =>
+              acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
+                : isBasicEnergyId(id) });
           const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -4470,7 +4945,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'descartarCartaAleatoriaMaoOponente2':
         if (opp.mao.length) {
           const idx = Math.floor(rng(state) * opp.mao.length);
-          pushAnim(state, opp, 'descarte', [opp.mao.splice(idx, 1)[0]]);
+          const [id] = opp.mao.splice(idx, 1);
+          pushAnim(state, opp, 'descarte', [id]);
+          // Descarte é público: Registro nomeia (grupo 5).
+          log(state, 'logDescartouMaoOponente', { jogador: i, carta: id });
         }
         break;
       case 'descartarFerramentaDefensor':
@@ -4485,10 +4963,12 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const destino = op && findPokemon(p, op.uid);
         if (destino) {
-          for (let k = 0; k < (acao.n || 1); k++) {
-            const idxE = origem.energias.findIndex((e) =>
-              !acao.basica || isBasicEnergyId(e.id));
-            if (idxE < 0) break;
+          const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+            origem, acao.n || 1,
+            { filtro: (e) => !acao.basica || isBasicEnergyId(e.id),
+              modo: 'moverPropria', destino,
+              textoChave: 'escolhaEnergiaMover' });
+          for (const idxE of indices.sort((a, b) => b - a)) {
             const [movida] = origem.energias.splice(idxE, 1);
             anexarEnergia(state, i, destino, movida.id);
           }
@@ -4566,7 +5046,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         for (const idx of indices) {
           const [id] = p.descarte.splice(idx, 1);
           pushAnim(state, p, 'mao', [id], null, 'descarte');
-          log(state, 'logBuscou', { jogador: i, carta: id });
+          // Zona certa no Registro: recuperou do descarte, não
+          // pegou do deck (grupo 5).
+          log(state, 'logRecuperouDescarte', { jogador: i, carta: id });
         }
         break;
       }
@@ -4671,14 +5153,17 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       case 'energiaParaMaoSi': {
         if (!origem?.energias.length) break;
-        const idx = acao.tipoEnergia
-          ? origem.energias.findIndex((e) => e.tipo === acao.tipoEnergia) : 0;
-        if (idx < 0) break;
+        if (acao.tipoEnergia && !origem.energias
+            .some((e) => e.tipo === acao.tipoEnergia)) break;
         if (acao.opcional && !p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         }
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          origem, 1,
+          { filtro: (e) => !acao.tipoEnergia || e.tipo === acao.tipoEnergia,
+            modo: 'paraMaoPropria', textoChave: 'escolhaEnergiaParaMao' });
         const [movida] = origem.energias.splice(idx, 1);
         pushAnim(state, p, 'mao', [movida.id], null, 'campo', origem.uid);
         if (acao.danoExtra) ctx.danoExtra += acao.danoExtra;
@@ -4686,15 +5171,20 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'revelarMaoOponente':
+        // Quem mandou revelar vê a mão: evento p/ pop-up quando é o
+        // jogador humano revelando a mão da IA (IA revelando a mão
+        // do humano não precisa pop-up, ele já conhece a própria).
+        emitAnim(state, 'revelarMao', i, [...opp.mao], null, null, false,
+          { fonte: ctx.cartaId || null });
         log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
         break;
       case 'anexarEnergiaDescarteSi': {
         if (!origem) break;
-        for (let k = 0; k < (acao.max || 1); k++) {
-          const idx = p.descarte.findIndex((id) =>
+        const indices = escolherEnergiasCartas(state, i, choices, ctx,
+          p.descarte, acao.max || 1, { destino: origem, filtro: (id) =>
             acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
-              : isBasicEnergyId(id));
-          if (idx < 0) break;
+              : isBasicEnergyId(id) });
+        for (const idx of indices.sort((a, b) => b - a)) {
           const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, origem, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: energyTypeOf(state, id) });
@@ -4703,14 +5193,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEnergiaSiTipo': {
         if (!origem) break;
-        let qtd = acao.todos ? origem.energias.length : (acao.n || 1);
-        while (qtd > 0) {
-          const idx = origem.energias.findIndex((e) =>
-            !acao.tipoEnergia || e.tipo === acao.tipoEnergia);
-          if (idx < 0) break;
-          descartarEnergiaDe(state, i, origem, idx, ctx);
-          qtd--;
-        }
+        const qtd = acao.todos ? origem.energias.length : (acao.n || 1);
+        descartarEnergiasEscolhidas(state, i, origem,
+          escolherEnergiasAnexadas(state, i, choices, ctx, origem, qtd,
+            { filtro: (e) => !acao.tipoEnergia ||
+                e.tipo === acao.tipoEnergia }), ctx);
         break;
       }
       case 'opcionalDescartarEnergiaDanoExtra': {
@@ -4753,7 +5240,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const alvos = allPokemon(opp);
         if (!alvos.length) { ctx.semDanoPrincipal = true; break; }
         const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemonMulti',
-          opcoesDe(alvos, 1 - i), { max: Math.min(acao.quantidade || 2, alvos.length) },
+          opcoesDe(alvos, 1 - i),
+          { max: Math.min(acao.quantidade || 2, alvos.length), min: 0,
+            textoChave: 'escolhaAlvosDano' },
           () => [...alvos].sort((a, b) =>
             remainingHp(state, a) - remainingHp(state, b))
             .slice(0, acao.quantidade || 2).map((x) => x.uid));
@@ -4799,7 +5288,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               opcoesDe(opp.banco, 1 - i), (ops) => ops[0]);
         const destino = op && findPokemon(opp, op.uid);
         if (destino) {
-          const [movida] = opp.ativo.energias.splice(0, 1);
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            opp.ativo, 1, { modo: 'moverOponente', destino,
+              textoChave: 'escolhaEnergiaMover' });
+          const [movida] = opp.ativo.energias.splice(idx, 1);
           anexarEnergia(state, 1 - i, destino, movida.id);
           log(state, 'logMoveuEnergia', { jogador: i, carta: destino.id });
         }
@@ -4852,14 +5344,17 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         // uma escolha de alvo por Energia (humano pode parar via
         // escolha vazia; IA anexa todas no Ativo/banco mais carregado).
         for (;;) {
-          const idx = p.mao.findIndex((id) => isBasicEnergyId(id) &&
+          const temEnergia = p.mao.some((id) => isBasicEnergyId(id) &&
             (!acao.tipoEnergia || BASIC_ENERGY[id] === acao.tipoEnergia));
-          if (idx < 0 || !allPokemon(p).length) break;
+          if (!temEnergia || !allPokemon(p).length) break;
           // Alvo opcional (Pular para parar), sem "quer usar?".
           const op = escolherAlvoOpcional(state, i, choices, ctx,
             opcoesDe(allPokemon(p), i), (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
           if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx, p.mao,
+            { destino: alvo, filtro: (id) => isBasicEnergyId(id) &&
+              (!acao.tipoEnergia || BASIC_ENERGY[id] === acao.tipoEnergia) });
           const [id] = p.mao.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -4870,7 +5365,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (opp.mao.length) {
           const idx = Math.floor(rng(state) * opp.mao.length);
           const [id] = opp.mao.splice(idx, 1);
-          log(state, 'logRevelouMaoOponente', { jogador: i, n: 1 });
+          revelarCartas(state, i, 1 - i, [id], ctx,
+            { zona: 'maoAleatoria' });
+          log(state, 'logRevelouCartaMaoOponente', { jogador: i, n: 1 });
           pushAnim(state, opp, 'deck', [id], 'voltarDeck', 'mao');
           shuffle(state, opp.deck);
         }
@@ -4889,7 +5386,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         for (let k = 0; k < acao.moedas; k++) {
           if (moeda(state, i, ctx) && opp.ativo?.energias.length &&
               !previneEfeitos(state, opp.ativo)) {
-            descartarEnergiaDe(state, 1 - i, opp.ativo, 0, ctx);
+            descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+              escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
+                { modo: 'descartarOponente' }), ctx);
           }
         }
         break;
@@ -4956,7 +5455,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const [id] = p.deck.splice(idx, 1);
         shuffle(state, p.deck);
         p.deck.unshift(id);
-        log(state, 'logBuscou', { jogador: i, carta: id });
+        log(state, 'logBuscouSecreto', { jogador: i });
         break;
       }
       case 'moverContadoresBancoParaAtivoOponente': {
@@ -4999,7 +5498,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'revelarMaoComprarPorPokemon': {
         const n = opp.mao.filter((id) =>
           ehPokemonForaDeJogo(state, id)).length;
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         comprarCartas(state, i, n);
         break;
       }
@@ -5163,12 +5662,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         for (const d of [1 - i, i]) {
           const pl = state.jogadores[d];
           for (let k = 0; k < acao.max; k++) {
-            const idx = pl.mao.findIndex((id) => isBasicEnergyId(id));
-            if (idx < 0 || !allPokemon(pl).length) break;
+            if (!pl.mao.some((id) => isBasicEnergyId(id)) ||
+                !allPokemon(pl).length) break;
             const op = escolherAlvoOpcional(state, d, choices, ctx,
               opcoesDe(allPokemon(pl), d), (ops) => ops[0]);
             const alvo = op && findPokemon(pl, op.uid);
             if (!alvo) break;
+            const idx = escolherEnergiaCarta(state, d, choices, ctx,
+              pl.mao, { destino: alvo,
+                filtro: (id) => isBasicEnergyId(id) });
             const [id] = pl.mao.splice(idx, 1);
             anexarEnergia(state, d, alvo, id);
             log(state, 'logAnexouEnergia', { jogador: d, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -5282,7 +5784,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'moedaDescartarAleatoriaMaoOponente':
         if (moeda(state, i, ctx) && opp.mao.length) {
           const idx = Math.floor(rng(state) * opp.mao.length);
-          pushAnim(state, opp, 'descarte', [opp.mao.splice(idx, 1)[0]], null, 'mao');
+          const [id] = opp.mao.splice(idx, 1);
+          pushAnim(state, opp, 'descarte', [id], null, 'mao');
+          log(state, 'logDescartouMaoOponente', { jogador: i, carta: id });
         }
         break;
       case 'anexarEnergiaDescarteEstagio': {
@@ -5293,9 +5797,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
-        for (let k = 0; k < acao.max; k++) {
-          const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
-          if (idx < 0) break;
+        const indices = escolherEnergiasCartas(state, i, choices, ctx,
+          p.descarte, acao.max, { destino: alvo,
+            filtro: (id) => isBasicEnergyId(id) });
+        for (const idx of indices.sort((a, b) => b - a)) {
           const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -5365,9 +5870,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const sel = pedirEscolha(state, i, choices, ctx, 'cartasMao',
           candidatos.map((idx) => ({ indice: idx, carta: p.mao[idx] })),
           { max: candidatos.length }, () => candidatos);
-        const reveladas = [...new Set(Array.isArray(sel) ? sel : [sel])]
-          .filter((idx) => candidatos.includes(idx)).length;
-        ctx.danoExtra += reveladas * acao.n - ctx.danoBase;
+        const indicesRevelados = [...new Set(Array.isArray(sel) ? sel : [sel])]
+          .filter((idx) => candidatos.includes(idx));
+        revelarCartas(state, i, i,
+          indicesRevelados.map((idx) => p.mao[idx]), ctx,
+          { zona: 'mao', tituloChave: 'revelarMaoTitulo' });
+        log(state, 'logRevelouCartasMao',
+          { jogador: i, n: indicesRevelados.length });
+        ctx.danoExtra += indicesRevelados.length * acao.n - ctx.danoBase;
         break;
       }
       case 'descartarQualquerComprarAte': {
@@ -5394,7 +5904,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const fonte = op && findPokemon(p, op.uid);
         if (!fonte) break;
-        const k = fonte.energias.findIndex((e) => e.tipo === acao.tipoEnergia);
+        const [k] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          fonte, 1, { filtro: (e) => e.tipo === acao.tipoEnergia,
+            modo: 'moverPropria', destino: p.ativo,
+            textoChave: 'escolhaEnergiaMover' });
         const [movida] = fonte.energias.splice(k, 1);
         anexarEnergia(state, i, p.ativo, movida.id);
         log(state, 'logMoveuEnergia', { jogador: i, carta: p.ativo.id });
@@ -5449,8 +5962,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const ataques = cardDef(state, opp.ativo.id)?.attacks || [];
         if (!ataques.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'copiarAtaque',
-          ataques.map((a, idx) => ({ indice: idx, nome: a.name })),
-          { max: 1 }, () => [0]);
+          ataques.map((a, idx) => ({ indice: idx, carta: opp.ativo.id,
+            nome: a.name })),
+          { max: 1, min: 1, textoChave: 'escolhaBloquearAtaque' },
+          () => [0]);
         const idx = Array.isArray(sel) ? sel[0] : sel;
         if (idx >= 0 && idx < ataques.length) {
           opp.ativo.naoPodeUsar = { ataque: idx, nome: ataques[idx].name,
@@ -5471,11 +5986,13 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'descartarAleatoriasMaoOponenteAte':
         while (opp.mao.length > acao.n) {
           const idx = Math.floor(rng(state) * opp.mao.length);
-          pushAnim(state, opp, 'descarte', [opp.mao.splice(idx, 1)[0]], null, 'mao');
+          const [id] = opp.mao.splice(idx, 1);
+          pushAnim(state, opp, 'descarte', [id], null, 'mao');
+          log(state, 'logDescartouMaoOponente', { jogador: i, carta: id });
         }
         break;
       case 'escolherCartaMaoOponenteFundo': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         const candidatos = opp.mao.map((id, idx) => ({ id, idx }))
           .filter(({ id }) => cartaCombina(state, id, acao.filtro || {}))
           .map(({ idx }) => idx);
@@ -5511,8 +6028,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!opcoes.length) { ctx.danoExtra -= ctx.danoBase; break; }
         const maximoDesc = Math.min(opcoes.length, acao.max ?? opcoes.length);
         const sel = pedirEscolha(state, i, choices, ctx, 'descartarEnergiaSi',
-          opcoes, { max: maximoDesc },
-          () => opcoes.slice(0, maximoDesc).map((o) => o.indice));
+          opcoes, { max: maximoDesc, textoChave: 'escolhaEnergiaDescartar' },
+          () => autoOpcoesEnergiaUid(state, p, opcoes, maximoDesc));
         const escolhidas = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((v) => opcoes.some((o) => o.indice === v))
           .slice(0, maximoDesc);
@@ -5561,34 +6078,48 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEnergiaSiDanoDoisOponente': {
         if (origem) {
-          for (let k = 0; k < acao.descartar && origem.energias.length; k++) {
-            descartarEnergiaDe(state, i, origem, 0, ctx);
-          }
+          descartarEnergiasEscolhidas(state, i, origem,
+            escolherEnergiasAnexadas(state, i, choices, ctx, origem,
+              acao.descartar), ctx);
         }
         runActions(state, i, origem, [{ tipo: 'danoDoisOponente',
           n: acao.n, quantidade: acao.quantidade || 2 }], choices, ctx);
         break;
       }
       case 'descartarFerramentaOuEnergiaEspecialOuEstadio': {
+        // Modal carta a carta (auditoria 1.5): cada opção tem valor
+        // único (uid:tipo:slot/índice) — o mesmo Pokémon pode ter
+        // Ferramenta E Energia Especial, e o Estádio não é um
+        // Pokémon clicável na mesa. nome = Pokémon dono da carta,
+        // p/ o rótulo do modal distinguir cópias iguais.
         const opcoes = [];
         for (const x of allPokemon(opp)) {
-          for (const fid of ferramentasDe(x)) {
-            opcoes.push({ uid: x.uid, carta: fid, dono: 1 - i, tipo: 'ferramenta' });
+          for (const slot of ['ferramenta', 'ferramenta2']) {
+            if (x[slot]) {
+              opcoes.push({ valor: `${x.uid}:ferramenta:${slot}`,
+                uid: x.uid, carta: x[slot], dono: 1 - i,
+                tipo: 'ferramenta', slot, nome: cardDef(state, x.id)?.name });
+            }
           }
           x.energias.forEach((e, idx) => {
             if (!isBasicEnergyId(e.id)) {
-              opcoes.push({ uid: x.uid, carta: e.id, dono: 1 - i,
-                tipo: 'energia', indice: idx });
+              opcoes.push({ valor: `${x.uid}:energia:${idx}`,
+                uid: x.uid, carta: e.id, dono: 1 - i,
+                tipo: 'energia', indice: idx,
+                nome: cardDef(state, x.id)?.name });
             }
           });
         }
         if (state.estadio) {
-          opcoes.push({ uid: 'estadio', carta: state.estadio, dono: 1 - i, tipo: 'estadio' });
+          opcoes.push({ valor: 'estadio', uid: 'estadio',
+            carta: state.estadio, dono: 1 - i, tipo: 'estadio' });
         }
         if (!opcoes.length) break;
-        const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemon',
-          opcoes, { max: 1 }, () => [opcoes[0].uid]);
-        const escolhido = opcoes.find((o) => o.uid ===
+        const sel = pedirEscolha(state, i, choices, ctx,
+          'descartarCartaEmJogo', opcoes,
+          { max: 1, min: 1, textoChave: 'escolhaDescartarEmJogo' },
+          () => [opcoes[0].valor]);
+        const escolhido = opcoes.find((o) => o.valor ===
           (Array.isArray(sel) ? sel[0] : sel)) || opcoes[0];
         if (escolhido.tipo === 'estadio') {
           pushAnim(state, state.jogadores[state.estadioDono ?? i], 'descarte', [state.estadio]);
@@ -5597,8 +6128,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const alvo = findPokemon(opp, escolhido.uid);
           if (alvo && escolhido.tipo === 'ferramenta') {
             pushAnim(state, opp, 'descarte', [escolhido.carta], null, 'campo', alvo.uid);
-            if (alvo.ferramenta === escolhido.carta) alvo.ferramenta = null;
-            if (alvo.ferramenta2 === escolhido.carta) alvo.ferramenta2 = null;
+            if (escolhido.slot && alvo[escolhido.slot] === escolhido.carta) {
+              alvo[escolhido.slot] = null;
+            } else if (alvo.ferramenta === escolhido.carta) alvo.ferramenta = null;
+            else if (alvo.ferramenta2 === escolhido.carta) alvo.ferramenta2 = null;
           } else if (alvo) {
             descartarEnergiaDe(state, 1 - i, alvo, escolhido.indice, ctx);
           }
@@ -5612,11 +6145,20 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             (cardDef(state, id)?.types || []).includes(acao.tipoPokemon))
           .map(({ idx }) => idx);
         let escolhido = -1;
-        if (candidatos.length && p.banco.length < limiteBanco(state, i)) {
+        if (topo.length) {
+          // Topo inteiro no modal (grupo 4): quem olha vê todas;
+          // só os candidatos do tipo são clicáveis, o resto fica
+          // bloqueado — inclusive sem candidato/vaga (max 0, só
+          // olhar e confirmar).
+          const podeBaixar = candidatos.length &&
+            p.banco.length < limiteBanco(state, i);
           const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
-            candidatos.map((idx) => ({ indice: idx, carta: topo[idx] })),
-            { max: 1 }, () => [candidatos[0]]);
-          escolhido = Array.isArray(sel) ? sel[0] : sel;
+            topo.map((id, idx) => ({ indice: idx, carta: id })),
+            { max: podeBaixar ? 1 : 0, candidatos,
+              textoChave: 'escolhaBaixarTopoBanco' },
+            () => podeBaixar ? [candidatos[0]] : []);
+          const idx = Array.isArray(sel) ? sel[0] : sel;
+          if (podeBaixar && candidatos.includes(idx)) escolhido = idx;
         }
         const resto = [];
         topo.forEach((id, idx) => {
@@ -5686,9 +6228,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEnergiaSiDanoUmOponente': {
         if (origem) {
-          for (let k = 0; k < acao.descartar && origem.energias.length; k++) {
-            descartarEnergiaDe(state, i, origem, 0, ctx);
-          }
+          descartarEnergiasEscolhidas(state, i, origem,
+            escolherEnergiasAnexadas(state, i, choices, ctx, origem,
+              acao.descartar), ctx);
         }
         runActions(state, i, origem,
           [{ tipo: 'danoUmOponente', n: acao.n }], choices, ctx);
@@ -5699,14 +6241,18 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         let caras = 0;
         for (let k = 0; k < acao.moedas; k++) if (moeda(state, i, ctx)) caras++;
         for (let k = 0; k < caras; k++) {
-          const idx = p.descarte.findIndex((id) => acao.tipoEnergia
+          const temEnergia = p.descarte.some((id) => acao.tipoEnergia
             ? BASIC_ENERGY[id] === acao.tipoEnergia
             : isBasicEnergyId(id));
-          if (idx < 0 || !p.banco.length) break;
+          if (!temEnergia || !p.banco.length) break;
           const op = escolherAlvo(state, i, choices, ctx, opcoesDe(p.banco, i),
             (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
           if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx,
+            p.descarte, { destino: alvo, filtro: (id) =>
+              acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
+                : isBasicEnergyId(id) });
           const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -5777,15 +6323,21 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           resposta = opp.premios.length === 1 && p.premios.length > 1
             ? 'sim' : 'nao';
         } else {
-          const sel = pedirEscolha(state, 1 - i, choices, ctx, 'simNao',
-            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['nao']);
+          // escolhaOpcoes (auditoria 1.4): são dois desfechos, não
+          // sim/não — os botões dizem o que cada um faz.
+          const sel = pedirEscolha(state, 1 - i, choices, ctx, 'escolhaOpcoes',
+            [{ valor: 'premio', rotuloChave: 'escolhaBarganhaPremio' },
+              { valor: 'comprar', rotuloChave: 'escolhaBarganhaComprar',
+                n: acao.n }],
+            { max: 1, textoChave: 'escolhaOpcoesTitulo' },
+            () => ['comprar']);
           resposta = Array.isArray(sel) ? sel[0] : sel;
         }
-        if (resposta === 'sim') {
+        if (resposta === 'premio' || resposta === 'sim') {
           for (const d of [i, 1 - i]) {
             const pl = state.jogadores[d];
             if (pl.premios.length) {
-              pushAnim(state, pl, 'mao', [pl.premios.shift()], 'premio', 'premios');
+              pegarPremio(state, pl);
             }
           }
         } else comprarCartas(state, i, acao.n);
@@ -5808,16 +6360,19 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       }
-      case 'anexarEnergiaMaoSiAte':
-        for (let k = 0; k < acao.max; k++) {
-          const idx = p.mao.findIndex((id) => acao.tipoEnergia
-            ? BASIC_ENERGY[id] === acao.tipoEnergia : isBasicEnergyId(id));
-          if (idx < 0 || !origem) break;
+      case 'anexarEnergiaMaoSiAte': {
+        if (!origem) break;
+        const indices = escolherEnergiasCartas(state, i, choices, ctx,
+          p.mao, acao.max, { destino: origem, filtro: (id) =>
+            acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
+              : isBasicEnergyId(id) });
+        for (const idx of indices.sort((a, b) => b - a)) {
           const [id] = p.mao.splice(idx, 1);
           anexarEnergia(state, i, origem, id);
-          log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: acao.tipoEnergia });
+          log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: energyTypeOf(state, id) });
         }
         break;
+      }
       case 'nocauteiaMenorHpRestante': {
         const alvos = [...allPokemon(p), ...allPokemon(opp)]
           .filter((x) => x !== origem);
@@ -5858,10 +6413,18 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'moedasAteCoroaEmbaralharAleatoriasMaoOponente': {
         let caras = 0;
         while (caras < 20 && moeda(state, i, ctx)) caras++;
+        const reveladas = [];
         for (let k = 0; k < caras && opp.mao.length; k++) {
           const idx = Math.floor(rng(state) * opp.mao.length);
-          const [id] = opp.mao.splice(idx, 1);
-          log(state, 'logRevelouMaoOponente', { jogador: i, n: 1 });
+          reveladas.push(opp.mao.splice(idx, 1)[0]);
+        }
+        revelarCartas(state, i, 1 - i, reveladas, ctx,
+          { zona: 'maoAleatoria' });
+        if (reveladas.length) {
+          log(state, 'logRevelouCartaMaoOponente',
+            { jogador: i, n: reveladas.length });
+        }
+        for (const id of reveladas) {
           pushAnim(state, opp, 'deck', [id], 'voltarDeck', 'mao');
         }
         shuffle(state, opp.deck);
@@ -5913,13 +6476,13 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'energiaTipoParaMaoSi': {
         if (!origem) break;
-        let movidas = 0;
-        for (let k = origem.energias.length - 1; k >= 0 && movidas < acao.n; k--) {
-          if (origem.energias[k].tipo === acao.tipoEnergia) {
-            const [movida] = origem.energias.splice(k, 1);
-            pushAnim(state, p, 'mao', [movida.id], null, 'campo', origem.uid);
-            movidas++;
-          }
+        const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+          origem, acao.n,
+          { filtro: (e) => e.tipo === acao.tipoEnergia,
+            modo: 'paraMaoPropria', textoChave: 'escolhaEnergiaParaMao' });
+        for (const idx of indices.sort((a, b) => b - a)) {
+          const [movida] = origem.energias.splice(idx, 1);
+          pushAnim(state, p, 'mao', [movida.id], null, 'campo', origem.uid);
         }
         break;
       }
@@ -5962,15 +6525,23 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           ? allPokemon(p).filter((x) =>
               tiposDe(state, x).includes(acao.tipoPokemonAlvo))
           : allPokemon(p);
-        for (const id of topo) {
-          if (isBasicEnergyId(id) && alvosTopo.length) {
-            if (!p.ia) {
-              const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-                [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
-              if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') {
-                resto.push(id); continue;
-              }
-            }
+        // Topo inteiro no modal (grupo 4): Energias Básicas são os
+        // candidatos clicáveis; o resto aparece bloqueado. Seleção
+        // única de quantas anexar, alvo um a um depois.
+        const candidatos = topo.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => isBasicEnergyId(id)).map(({ idx }) => idx);
+        let anexar = [];
+        if (topo.length) {
+          const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
+            topo.map((id, idx) => ({ indice: idx, carta: id })),
+            { max: alvosTopo.length ? candidatos.length : 0,
+              candidatos, textoChave: 'escolhaAnexarEnergiasTopo' },
+            () => alvosTopo.length ? candidatos : []);
+          anexar = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx));
+        }
+        for (const [idx, id] of topo.entries()) {
+          if (anexar.includes(idx) && alvosTopo.length) {
             const op = escolherAlvo(state, i, choices, ctx,
               opcoesDe(alvosTopo, i), (ops) => ops[0]);
             const alvo = op && findPokemon(p, op.uid);
@@ -5989,8 +6560,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'moedaEscolherCondicao': {
         if (!moeda(state, i, ctx) || !opp.ativo) break;
         const condicoes = ['envenenado', 'queimado', 'adormecido', 'paralisado', 'confuso'];
-        const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-          condicoes.map((c) => ({ valor: c })), { max: 1 }, () => ['paralisado']);
+        const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+          condicoes.map((c) => ({ valor: c, rotuloChave: `cond_${c}` })),
+          { max: 1, textoChave: 'escolhaCondicaoTitulo' },
+          () => [melhorCondicaoAuto(opp.ativo, condicoes)]);
         const condicao = Array.isArray(sel) ? sel[0] : sel;
         if (condicoes.includes(condicao)) {
           aplicarCondicao(state, 1 - i, opp.ativo, condicao, i);
@@ -6057,7 +6630,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const maximo = Math.min(opcoes.length, acao.max);
         if (!maximo) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'descartarEnergiaSi',
-          opcoes, { max: maximo }, () => opcoes.slice(0, maximo).map((o) => o.indice));
+          opcoes, { max: maximo, textoChave: 'escolhaEnergiaDescartar' },
+          () => autoOpcoesEnergiaUid(state, p, opcoes, maximo));
         const escolhidas = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((v) => opcoes.some((o) => o.indice === v)).slice(0, maximo);
         const porUid = {};
@@ -6102,8 +6676,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
-        for (let k = 0; k < acao.n && origem.energias.length; k++) {
-          const movida = origem.energias.shift();
+        const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+          origem, acao.n, { modo: 'moverPropria', destino: alvo,
+            textoChave: 'escolhaEnergiaMover' });
+        for (const idx of indices.sort((a, b) => b - a)) {
+          const [movida] = origem.energias.splice(idx, 1);
           anexarEnergia(state, i, alvo, movida.id);
         }
         log(state, 'logMoveuEnergia', { jogador: i, carta: alvo.id });
@@ -6181,7 +6758,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'anexarEnergiaBasicaDescarteSi': {
         if (!origem) break;
-        const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
+        const idx = escolherEnergiaCarta(state, i, choices, ctx,
+          p.descarte, { destino: origem,
+            filtro: (id) => isBasicEnergyId(id) });
         if (idx < 0) break;
         const [id] = p.descarte.splice(idx, 1);
         anexarEnergia(state, i, origem, id);
@@ -6316,6 +6895,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               log(state, 'logBaixou', { jogador: i, carta: idRec });
             } else {
               pushAnim(state, p, 'mao', [idRec], null, 'descarte');
+              log(state, 'logRecuperouDescarte',
+                { jogador: i, carta: idRec });
             }
           }
           break;
@@ -6333,6 +6914,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             log(state, 'logBaixou', { jogador: i, carta: idRec });
           } else {
             pushAnim(state, p, 'mao', [idRec], null, 'descarte');
+            log(state, 'logRecuperouDescarte',
+              { jogador: i, carta: idRec });
           }
         }
         break;
@@ -6352,8 +6935,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'olharPremioOponente':
+        // Olhar privado: só quem olhou vê (pop-up); o Registro não
+        // nomeia o Prêmio — IA olhando não entrega o Prêmio do
+        // jogador, jogador olhando vê a carta de verdade.
         if (opp.premios.length) {
-          log(state, 'logOlhouPremio', { jogador: i, carta: opp.premios[0] });
+          revelarCartas(state, i, 1 - i, [opp.premios[0]], ctx,
+            { zona: 'premioOponente', tituloChave: 'olharPremioTitulo',
+              publico: false });
+          log(state, 'logOlhouPremio', { jogador: i });
         }
         break;
       case 'comprarFundoDeck':
@@ -6429,19 +7018,31 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'olharTopoOponenteReordenar': {
         const topo = opp.deck.splice(0, acao.n);
-        if (p.ia) { opp.deck.unshift(...topo); break; }
+        if (!topo.length) break;
+        if (p.ia) {
+          // IA reordena de verdade (grupo 4): heurística simples
+          // enterra o que o oponente mais quer comprar (Apoiador/
+          // ex/Evolução no fundo do topo, Energia Básica primeiro).
+          const ordemIA = ordemTopoIA(state, topo, false);
+          opp.deck.unshift(...ordemIA.map((idx) => topo[idx]));
+          log(state, 'logReordenouTopoOponente', { jogador: i });
+          break;
+        }
         const ordem = [];
         const restantes = topo.map((id, idx) => ({ id, idx }));
         while (restantes.length) {
           const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
             restantes.map(({ id, idx }) => ({ indice: idx, carta: id })),
-            { max: 1 }, () => [restantes[0].idx]);
+            { max: 1, min: 1, textoChave: 'escolhaReordenarTopoOponente',
+              posicao: ordem.length + 1, total: topo.length },
+            () => [restantes[0].idx]);
           const idx = Array.isArray(sel) ? sel[0] : sel;
           const pos = restantes.findIndex((r) => r.idx === idx);
           if (pos < 0) break;
           ordem.push(restantes.splice(pos, 1)[0].id);
         }
         opp.deck.unshift(...ordem, ...restantes.map((r) => r.id));
+        log(state, 'logReordenouTopoOponente', { jogador: i });
         break;
       }
       case 'danoBancoComDanoAmbos':
@@ -6460,14 +7061,27 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         let feitos = 0;
         for (const alvo of alvos) {
           if (feitos >= acao.max) break;
+          const evolucoes = p.deck.map((id, idx) => ({ id, idx }))
+            .filter(({ id }) => cardDef(state, id)?.evolveFrom ===
+              cardDef(state, alvo.id)?.name).map(({ idx }) => idx);
+          if (!evolucoes.length) continue;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }],
+              { max: 1, textoChave: 'escolhaEvoluirCarta',
+                objetoCarta: alvo.id }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') continue;
           }
-          const idx = p.deck.findIndex((id) =>
-            cardDef(state, id)?.evolveFrom === cardDef(state, alvo.id)?.name);
-          if (idx < 0) continue;
+          let idx = evolucoes[0];
+          if (!p.ia && evolucoes.length > 1) {
+            const selEvo = pedirEscolha(state, i, choices, ctx,
+              'buscarNoDeck',
+              evolucoes.map((k) => ({ indice: k, carta: p.deck[k] })),
+              { max: 1, min: 1, textoChave: 'escolhaEvolucaoCarta',
+                objetoCarta: alvo.id }, () => [evolucoes[0]]);
+            idx = Array.isArray(selEvo) ? selEvo[0] : selEvo;
+            if (!evolucoes.includes(idx)) continue;
+          }
           const [id] = p.deck.splice(idx, 1);
           alvo.pilha.push(alvo.id);
           alvo.id = id;
@@ -6586,12 +7200,21 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         opp.premiosVirados = opp.premiosVirados || [];
         if (!opp.premiosVirados.includes(0)) opp.premiosVirados.push(0);
         const idx = Math.floor(rng(state) * opp.mao.length);
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: 1 });
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+            [{ valor: 'sim' }, { valor: 'nao' }],
+            { max: 1, textoChave: 'escolhaPremioTrocarMao',
+              objetoCarta: opp.mao[idx], objetoPremio: opp.premios[0] },
+            () => ['sim']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         }
+        // As duas cartas da troca são reveladas (a da mão e o
+        // Prêmio virado): IA usando, o jogador vê qual carta saiu
+        // da mão dele e qual entrou; jogador usando já viu no modal.
+        revelarCartas(state, i, 1 - i, [opp.mao[idx], opp.premios[0]], ctx,
+          { zona: 'trocaPremio', tituloChave: 'revelarTrocaPremioTitulo',
+            vistoNaEscolha: !p.ia });
+        log(state, 'logTrocouPremioMao', { jogador: i });
         const premio = opp.premios[0];
         opp.premios[0] = opp.mao[idx];
         opp.mao[idx] = premio;
@@ -6621,7 +7244,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const idx = p.descarte.findIndex((id) =>
             BASIC_ENERGY[id] === acao.tipoEnergia);
           if (idx < 0) break;
-          pushAnim(state, p, 'mao', [p.descarte.splice(idx, 1)[0]], null, 'descarte');
+          const [idRec] = p.descarte.splice(idx, 1);
+          pushAnim(state, p, 'mao', [idRec], null, 'descarte');
+          log(state, 'logRecuperouDescarte', { jogador: i, carta: idRec });
         }
         break;
       }
@@ -6672,7 +7297,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           expiraContagem: state.contagemTurnos });
         break;
       case 'revelarMaoOponenteBaixarBasicos': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         let baixados = 0;
         for (;;) {
           if (opp.banco.length >= limiteBanco(state, 1 - i)) break;
@@ -6691,9 +7316,16 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           opp.banco.push(makePokemon(state, id));
           baixados++;
           log(state, 'logBaixou', { jogador: 1 - i, carta: id });
+          const restam = opp.mao.some((id) =>
+            ehBasicoForaDeJogo(state, id) &&
+            (!acao.hpMax || (cardDef(state, id)?.hp || 0) <= acao.hpMax));
+          if (!restam || opp.banco.length >= limiteBanco(state, 1 - i) ||
+              (acao.max && baixados >= acao.max)) break;
           if (!p.ia) {
             const sel2 = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }],
+              { max: 1, textoChave: 'escolhaContinuarBaixar' },
+              () => ['sim']);
             if ((Array.isArray(sel2) ? sel2[0] : sel2) !== 'sim') break;
           }
         }
@@ -6724,8 +7356,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         pushAnim(state, opp, 'descarte', [fid], null, 'campo', alvo.uid);
         if (alvo.ferramenta === fid) alvo.ferramenta = null;
         if (alvo.ferramenta2 === fid) alvo.ferramenta2 = null;
-        const k = alvo.energias.findIndex((e) => !isBasicEnergyId(e.id));
-        if (k >= 0) descartarEnergiaDe(state, 1 - i, alvo, k, ctx);
+        descartarEnergiasEscolhidas(state, 1 - i, alvo,
+          escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1,
+            { filtro: (e) => !isBasicEnergyId(e.id),
+              modo: 'descartarOponente' }), ctx);
         break;
       }
       case 'moedasDanoCondicaoSeMinimo': {
@@ -6747,12 +7381,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'anexarEnergiaBasicaDescarteUmSeu': {
-        const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
-        if (idx < 0 || !allPokemon(p).length) break;
+        if (!p.descarte.some((id) => isBasicEnergyId(id)) ||
+            !allPokemon(p).length) break;
         const op = escolherAlvo(state, i, choices, ctx,
           opcoesDe(allPokemon(p), i), (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
+        const idx = escolherEnergiaCarta(state, i, choices, ctx,
+          p.descarte, { destino: alvo,
+            filtro: (id) => isBasicEnergyId(id) });
         const [id] = p.descarte.splice(idx, 1);
         anexarEnergia(state, i, alvo, id);
         log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -6784,8 +7421,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         if (previneEfeitos(state, opp.ativo)) break;
         const qtd = Math.min(acao.n || 1, opp.ativo.energias.length);
-        for (let k = 0; k < qtd; k++) {
-          const [movida] = opp.ativo.energias.splice(0, 1);
+        const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+          opp.ativo, qtd, { modo: 'paraMaoOponente',
+            textoChave: 'escolhaEnergiaParaMao' });
+        for (const idx of indices.sort((a, b) => b - a)) {
+          const [movida] = opp.ativo.energias.splice(idx, 1);
           pushAnim(state, opp, 'mao', [movida.id], null, 'campo', opp.ativo.uid);
         }
         break;
@@ -6863,29 +7503,39 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         ctx.semDanoPrincipal = true;
         break;
       case 'buscarBasicoNomeBancoQualquer': {
-        for (;;) {
-          if (p.banco.length >= limiteBanco(state, i)) break;
-          const idx = p.deck.findIndex((id) => ehBasicoForaDeJogo(state, id) &&
-            (cardDef(state, id)?.name || '').includes(acao.nome));
-          if (idx < 0) break;
-          if (!p.ia) {
-            const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
-            if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
+        // "Any number": modal único com as cartas reais (auditoria
+        // 1.8), não fila cega de sim/não baixando o primeiro.
+        const vagas = limiteBanco(state, i) - p.banco.length;
+        const candidatos = p.deck.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => ehBasicoForaDeJogo(state, id) &&
+            (cardDef(state, id)?.name || '').includes(acao.nome))
+          .map(({ idx }) => idx);
+        if (vagas > 0 && candidatos.length) {
+          const maximo = Math.min(vagas, candidatos.length);
+          const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
+            candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
+            { max: maximo, min: 0, textoChave: 'escolhaBaixarBasicosBanco' },
+            () => candidatos.slice(0, maximo));
+          const indices = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx)).slice(0, maximo);
+          const cartas = indices.sort((a, b) => b - a)
+            .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
+          for (const id of cartas) {
+            p.banco.push(makePokemon(state, id));
+            log(state, 'logBaixou', { jogador: i, carta: id });
           }
-          const [id] = p.deck.splice(idx, 1);
-          p.banco.push(makePokemon(state, id));
-          log(state, 'logBaixou', { jogador: i, carta: id });
         }
         shuffle(state, p.deck);
         break;
       }
       case 'olharTopoDescartarOpcional': {
         if (!p.deck.length) break;
-        log(state, 'logOlhouPremio', { jogador: i, carta: p.deck[0] });
+        log(state, 'logOlhouTopoDeck', { jogador: i });
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['nao']);
+            [{ valor: 'sim' }, { valor: 'nao' }],
+            { max: 1, textoChave: 'escolhaDescartarCartaTopo',
+              objetoCarta: p.deck[0] }, () => ['nao']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         } else break;
         pushAnim(state, p, 'descarte', [p.deck.shift()], null, 'deck');
@@ -6935,8 +7585,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (p.mao.length >= acao.minimo) comprarCartas(state, i, acao.extra);
         break;
       case 'anexarEnergiaBasicaDescarteBancoNome': {
-        const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
-        if (idx < 0) break;
+        if (!p.descarte.some((id) => isBasicEnergyId(id))) break;
         const alvos = p.banco.filter((b) =>
           (cardDef(state, b.id)?.name || '').includes(acao.nome));
         if (!alvos.length) break;
@@ -6944,6 +7593,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
+        const idx = escolherEnergiaCarta(state, i, choices, ctx,
+          p.descarte, { destino: alvo,
+            filtro: (id) => isBasicEnergyId(id) });
         const [id] = p.descarte.splice(idx, 1);
         anexarEnergia(state, i, alvo, id);
         log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -6955,6 +7607,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         p.premios = [];
         shuffle(state, p.deck);
         p.premios = p.deck.splice(0, n);
+        p.premiosVirados = []; // Prêmios novos nascem virados p/ baixo
         break;
       }
       case 'curarUmSeuDescartarEnergia': {
@@ -6966,7 +7619,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!alvo) break;
         const curou = curar(state, i, alvo, acao.n);
         if (curou > 0 && alvo.energias.length) {
-          descartarEnergiaDe(state, i, alvo, 0, ctx);
+          descartarEnergiasEscolhidas(state, i, alvo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1), ctx);
         }
         break;
       }
@@ -7073,11 +7727,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
                 (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
           if (!alvo) break;
-          const escolhida = [...energias].sort((a, b) =>
-            ganhoNoAlvo(alvo, b.id) - ganhoNoAlvo(alvo, a.id) ||
-            (tiposDe(state, alvo).includes(energyTypeOf(state, b.id)) ? 1 : 0) -
-            (tiposDe(state, alvo).includes(energyTypeOf(state, a.id)) ? 1 : 0))[0];
-          const [id] = p.descarte.splice(escolhida.idx, 1);
+          const idx = escolherEnergiaCarta(state, i, choices, ctx,
+            p.descarte, { destino: alvo, filtro: (id) =>
+              acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
+                : isBasicEnergyId(id) });
+          const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
         }
@@ -7114,8 +7768,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const resto = [];
         topo.forEach((id, idx) => {
           if (pegos.has(idx)) {
-            pushAnim(state, p, 'mao', [id]);
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else resto.push(id);
         });
         p.deck.splice(0, topo.length);
@@ -7151,7 +7804,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!candidatos.length) continue;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }],
+              { max: 1, textoChave: 'escolhaEvoluirCarta',
+                objetoCarta: alvo.id }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') continue;
           }
           const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
@@ -7177,7 +7832,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               (ops) => ops[0]);
             const destino = op && findPokemon(p, op.uid);
             if (!destino) break;
-            const [movida] = origem.energias.splice(0, 1);
+            const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+              origem, 1, { modo: 'moverPropria', destino,
+                textoChave: 'escolhaEnergiaMover' });
+            const [movida] = origem.energias.splice(idx, 1);
             anexarEnergia(state, i, destino, movida.id);
           }
         } else {
@@ -7211,16 +7869,18 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (moeda(state, i, ctx) && opp.ativo) {
           aplicarCondicao(state, 1 - i, opp.ativo, acao.condicao, i);
           if (opp.ativo.energias.length && !previneEfeitos(state, opp.ativo)) {
-            descartarEnergiaDe(state, 1 - i, opp.ativo, 0, ctx);
+            descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+              escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
+                { modo: 'descartarOponente' }), ctx);
           }
         }
         break;
       case 'anexarEnergiaMaoTipoSeus': {
         for (let k = 0; k < (acao.max || 1); k++) {
-          const idx = p.mao.findIndex((id) =>
+          const temEnergia = p.mao.some((id) =>
             acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
               : isBasicEnergyId(id));
-          if (idx < 0) break;
+          if (!temEnergia) break;
           const alvos = acao.tipoPokemon
             ? allPokemon(p).filter((x) => tiposDe(state, x).includes(acao.tipoPokemon))
             : allPokemon(p);
@@ -7232,6 +7892,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
                 (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
           if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx, p.mao,
+            { destino: alvo, filtro: (id) =>
+              acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
+                : isBasicEnergyId(id) });
           const [id] = p.mao.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -7351,7 +8015,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!condicaoVerdadeira(state, i, origem, acao.condicao)) break;
         const alvos = [...opp.banco];
         const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemonMulti',
-          opcoesDe(alvos, 1 - i), { max: Math.min(2, alvos.length) },
+          opcoesDe(alvos, 1 - i),
+          { max: Math.min(2, alvos.length), min: 0,
+            textoChave: 'escolhaAlvosDano' },
           () => alvos.slice(0, 2).map((x) => x.uid));
         for (const uid of [...new Set(Array.isArray(sel) ? sel : [sel])].slice(0, 2)) {
           const alvo = findPokemon(opp, uid);
@@ -7376,8 +8042,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'energiasDefensorEstagioParaMao': {
         if (!opp.ativo || estagioDe(state, opp.ativo.id) !== acao.estagio) break;
         if (previneEfeitos(state, opp.ativo)) break;
-        for (let k = 0; k < acao.n && opp.ativo.energias.length; k++) {
-          const [movida] = opp.ativo.energias.splice(0, 1);
+        const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+          opp.ativo, acao.n, { modo: 'paraMaoOponente',
+            textoChave: 'escolhaEnergiaParaMao' });
+        for (const idx of indices.sort((a, b) => b - a)) {
+          const [movida] = opp.ativo.energias.splice(idx, 1);
           pushAnim(state, opp, 'mao', [movida.id], null, 'campo', opp.ativo.uid);
         }
         break;
@@ -7398,7 +8067,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'revelarMaoDescartarItensFerramentas': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         const indices = opp.mao.map((id, idx) => ({ id, idx }))
           .filter(({ id }) => ['Item', 'Tool'].includes(state.cards[id]?.trainerType))
           .map(({ idx }) => idx).sort((a, b) => b - a);
@@ -7430,7 +8099,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const alvos = [...opp.banco];
         if (!alvos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemonMulti',
-          opcoesDe(alvos, 1 - i), { max: Math.min(2, alvos.length) },
+          opcoesDe(alvos, 1 - i),
+          { max: Math.min(2, alvos.length), min: 0,
+            textoChave: 'escolhaAlvosEmbaralhar' },
           () => alvos.slice(0, 2).map((x) => x.uid));
         for (const uid of [...new Set(Array.isArray(sel) ? sel : [sel])].slice(0, 2)) {
           const alvo = findPokemon(opp, uid);
@@ -7480,8 +8151,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       case 'anexarEnergiaQualquerDescarteSi': {
         if (!origem) break;
-        const idx = p.descarte.findIndex((id) =>
-          cardDef(state, id)?.category === 'Energy');
+        const idx = escolherEnergiaCarta(state, i, choices, ctx,
+          p.descarte, { destino: origem, filtro: (id) =>
+            cardDef(state, id)?.category === 'Energy' });
         if (idx < 0) break;
         const [id] = p.descarte.splice(idx, 1);
         anexarEnergia(state, i, origem, id);
@@ -7497,13 +8169,16 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       case 'anexarEnergiaDescarteOponenteParaEle': {
         for (let k = 0; k < (acao.max || 1); k++) {
-          const idx = opp.descarte.findIndex((id) =>
+          const temEnergia = opp.descarte.some((id) =>
             cardDef(state, id)?.category === 'Energy');
-          if (idx < 0 || !allPokemon(opp).length) break;
+          if (!temEnergia || !allPokemon(opp).length) break;
           const op = escolherAlvoOpcional(state, i, choices, ctx,
             opcoesDe(allPokemon(opp), 1 - i), (ops) => ops[0]);
           const alvo = op && findPokemon(opp, op.uid);
           if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx,
+            opp.descarte, { destino: alvo, modo: 'anexarOponente',
+              filtro: (id) => cardDef(state, id)?.category === 'Energy' });
           const [id] = opp.descarte.splice(idx, 1);
           anexarEnergia(state, 1 - i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: 1 - i, carta: alvo.id, energia: energyTypeOf(state, id) });
@@ -7535,7 +8210,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!candidatos.length) break;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1, textoChave: k ? 'escolhaContinuarEfeito' : 'escolhaSimNaoGenerica' }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
           }
           const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
@@ -7563,21 +8238,27 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
           candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
-          { max: Math.min(acao.n, candidatos.length) },
+          { max: Math.min(acao.n, candidatos.length), min: 0,
+            ordem: true, textoChave: 'escolhaOrdenarBuscaTopo' },
           () => candidatos.slice(0, acao.n));
+        // Ordem de clique preservada (auditoria 1.6): a 1ª escolhida
+        // fica no topo — nada de reconstruir a ordem do deck.
         const indices = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((idx) => candidatos.includes(idx)).slice(0, acao.n);
-        const cartas = indices.sort((a, b) => b - a)
-          .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
+        const cartas = indices.map((idx) => p.deck[idx]);
+        for (const idx of [...indices].sort((a, b) => b - a)) {
+          p.deck.splice(idx, 1);
+        }
         shuffle(state, p.deck);
-        // Ordem escolhida: primeira escolhida fica no topo.
         p.deck.unshift(...cartas);
         break;
       }
       case 'descartarEnergiaDefensorEx':
         if (opp.ativo && isEx(state, opp.ativo.id) &&
             opp.ativo.energias.length && !previneEfeitos(state, opp.ativo)) {
-          descartarEnergiaDe(state, 1 - i, opp.ativo, 0, ctx);
+          descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
+              { modo: 'descartarOponente' }), ctx);
         }
         break;
       case 'descartarEstadioSeNaoNada':
@@ -7624,7 +8305,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (!alvo || previneEfeitos(state, alvo)) break;
-        const [movida] = alvo.energias.splice(0, 1);
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          alvo, 1, { modo: 'paraMaoOponente',
+            textoChave: 'escolhaEnergiaParaMao' });
+        const [movida] = alvo.energias.splice(idx, 1);
         pushAnim(state, opp, 'mao', [movida.id], null, 'campo', alvo.uid);
         break;
       }
@@ -7633,14 +8317,24 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!topo.length) break;
         let ordem = topo.map((id, idx) => idx);
         let fundo = false;
+        if (p.ia) ordem = ordemTopoIA(state, topo, true);
         if (!p.ia) {
-          const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['nao']);
-          fundo = (Array.isArray(sel) ? sel[0] : sel) === 'sim';
+          // escolhaOpcoes (auditoria 1.4): reordenar o topo OU
+          // embaralhar p/ o fundo — botões com o desfecho real,
+          // nunca Sim/Não cego.
+          const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+            [{ valor: 'reordenar', rotuloChave: 'escolhaKitReordenar',
+                n: acao.n },
+              { valor: 'fundo', rotuloChave: 'escolhaKitFundo', n: acao.n }],
+            { max: 1, textoChave: 'escolhaOpcoesTitulo' },
+            () => ['reordenar']);
+          fundo = (Array.isArray(sel) ? sel[0] : sel) === 'fundo';
           if (!fundo) {
             const sel2 = pedirEscolha(state, i, choices, ctx, 'olharTopo',
               topo.map((id, idx) => ({ indice: idx, carta: id })),
-              { max: topo.length, candidatos: ordem }, () => ordem);
+              { max: topo.length, min: topo.length, ordem: true,
+                textoChave: 'escolhaReordenarTopo',
+                candidatos: ordem }, () => ordem);
             const escolhida = [...new Set(Array.isArray(sel2) ? sel2 : [sel2])]
               .filter((idx) => ordem.includes(idx));
             if (escolhida.length === topo.length) ordem = escolhida;
@@ -7649,8 +8343,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (fundo) {
           shuffle(state, topo);
           pushAnim(state, p, 'deck', [...topo], 'semAnim');
+          log(state, 'logReordenouTopoFundo', { jogador: i });
         } else {
           p.deck.unshift(...ordem.map((idx) => topo[idx]));
+          log(state, 'logReordenouTopo', { jogador: i });
         }
         break;
       }
@@ -7669,8 +8365,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const resto = [];
         fundo.forEach((id, idx) => {
           if (idx === escolhido) {
-            pushAnim(state, p, 'mao', [id]);
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else resto.push(id);
         });
         p.deck.splice(Math.max(0, p.deck.length - fundo.length), fundo.length);
@@ -7702,8 +8397,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           }).slice(0, acao.max ?? 99).sort((a, b) => b - a);
         for (const idx of indices) {
           const [id] = p.deck.splice(idx, 1);
-          pushAnim(state, p, 'mao', [id]);
-          log(state, 'logBuscou', { jogador: i, carta: id });
+          pegarBuscadaParaMao(state, p, i, id, true, ctx);
         }
         shuffle(state, p.deck);
         break;
@@ -7724,23 +8418,24 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         runActions(state, i, origem, [{ tipo: 'descartarEstadio' }], choices, ctx);
         break;
       case 'buscarBasicoQualquerBancoQualquer': {
-        for (;;) {
-          if (p.banco.length >= limiteBanco(state, i)) break;
-          const candidatos = searchCandidates(state, i, { basico: true }, origem?.id);
-          if (!candidatos.length) break;
-          if (!p.ia) {
-            const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
-            if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
-          }
+        // "Any number": modal único com as cartas reais (auditoria
+        // 1.8), não fila cega de sim/não baixando o primeiro.
+        const vagas = limiteBanco(state, i) - p.banco.length;
+        const candidatos = searchCandidates(state, i, { basico: true }, origem?.id);
+        if (vagas > 0 && candidatos.length) {
+          const maximo = Math.min(vagas, candidatos.length);
           const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
             candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
-            { max: 1 }, () => [candidatos[0]]);
-          const idx = Array.isArray(sel) ? sel[0] : sel;
-          if (!candidatos.includes(idx)) break;
-          const [id] = p.deck.splice(idx, 1);
-          p.banco.push(makePokemon(state, id));
-          log(state, 'logBaixou', { jogador: i, carta: id });
+            { max: maximo, min: 0, textoChave: 'escolhaBaixarBasicosBanco' },
+            () => candidatos.slice(0, maximo));
+          const indices = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx)).slice(0, maximo);
+          const cartas = indices.sort((a, b) => b - a)
+            .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
+          for (const id of cartas) {
+            p.banco.push(makePokemon(state, id));
+            log(state, 'logBaixou', { jogador: i, carta: id });
+          }
         }
         shuffle(state, p.deck);
         break;
@@ -7760,10 +8455,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         while (antigo.energias.length) {
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }],
+              { max: 1, textoChave: 'escolhaContinuarMoverEnergia',
+                objetoCarta: novo.id }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
           }
-          const [movida] = antigo.energias.splice(0, 1);
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            antigo, 1, { modo: 'moverPropria', destino: novo,
+              textoChave: 'escolhaEnergiaMover' });
+          const [movida] = antigo.energias.splice(idx, 1);
           anexarEnergia(state, i, novo, movida.id);
         }
         gatilhoAoMoverAtivo(state, i, novo);
@@ -7792,12 +8492,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           palpite = Number(Object.entries(contagem)
             .sort((a, b) => b[1] - a[1])[0]?.[0] ?? hpReal);
         } else {
-          const sel2 = pedirEscolha(state, 1 - i, choices, ctx, 'simNao',
-            hps.map((hp) => ({ valor: String(hp) })), { max: 1 },
+          const sel2 = pedirEscolha(state, 1 - i, choices, ctx, 'escolhaOpcoes',
+            hps.map((hp) => ({ valor: String(hp), rotulo: `${hp} HP` })),
+            { max: 1, textoChave: 'escolhaHpTitulo', nome },
             () => [String(hps[0] ?? hpReal)]);
           palpite = Number(Array.isArray(sel2) ? sel2[0] : sel2);
         }
-        log(state, 'logBuscou', { jogador: i, carta: id });
+        revelarCartas(state, i, i, [id], ctx,
+          { zona: 'mao', tituloChave: 'revelarMaoTitulo' });
+        log(state, 'logRevelouCartaMao', { jogador: i, carta: id });
         if (palpite === hpReal) comprarCartas(state, 1 - i, acao.n);
         else comprarCartas(state, i, acao.n);
         break;
@@ -7873,15 +8576,24 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'olharTopoAnexarEnergiasQualquer': {
         const topo = p.deck.slice(0, acao.n);
         const resto = [];
-        for (const id of topo) {
-          if (cardDef(state, id)?.category !== 'Energy' ||
-              !allPokemon(p).length) { resto.push(id); continue; }
-          if (!p.ia) {
-            const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
-            if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') {
-              resto.push(id); continue;
-            }
+        // Topo inteiro no modal (grupo 4): qualquer Energia é
+        // candidata; não-Energia aparece bloqueada.
+        const candidatos = topo.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => cardDef(state, id)?.category === 'Energy')
+          .map(({ idx }) => idx);
+        let anexar = [];
+        if (topo.length) {
+          const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
+            topo.map((id, idx) => ({ indice: idx, carta: id })),
+            { max: allPokemon(p).length ? candidatos.length : 0,
+              candidatos, textoChave: 'escolhaAnexarEnergiasTopo' },
+            () => allPokemon(p).length ? candidatos : []);
+          anexar = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx));
+        }
+        for (const [idx, id] of topo.entries()) {
+          if (!anexar.includes(idx) || !allPokemon(p).length) {
+            resto.push(id); continue;
           }
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(allPokemon(p), i), (ops) => ops[0]);
@@ -7902,7 +8614,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             if (idx < 0 || !allPokemon(p).length) break;
             if (!p.ia) {
               const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-                [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+                [{ valor: 'sim' }, { valor: 'nao' }], { max: 1, textoChave: 'escolhaAnexarEnergiaTipo', objetoTipo: tipo }, () => ['sim']);
               if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
             }
             const op = escolherAlvo(state, i, choices, ctx,
@@ -7953,8 +8665,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const cartas = indices.map((idx) => p.deck.splice(idx, 1)[0]).reverse();
         shuffle(state, p.deck);
         if (cartas.length) {
-          pushAnim(state, p, 'mao', [cartas[0]]);
-          log(state, 'logBuscou', { jogador: i, carta: cartas[0] });
+          pegarBuscadaParaMao(state, p, i, cartas[0], true, ctx,
+            cartas.length > 1 && allPokemon(p).length
+              ? { revelarTambem: [cartas[1]] } : null);
         }
         if (cartas.length > 1 && allPokemon(p).length) {
           const op = escolherAlvo(state, i, choices, ctx,
@@ -7963,7 +8676,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (alvo) {
             anexarEnergia(state, i, alvo, cartas[1]);
             log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, cartas[1]) });
-          } else pushAnim(state, p, 'mao', [cartas[1]]);
+          } else pegarBuscadaParaMao(state, p, i, cartas[1], true, ctx);
         }
         break;
       }
@@ -7984,9 +8697,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'moedaEscolherCondicaoEntre':
         if (moeda(state, i, ctx) && opp.ativo) {
-          const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            acao.condicoes.map((c) => ({ valor: c })), { max: 1 },
-            () => [acao.condicoes[0]]);
+          const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+            acao.condicoes.map((c) => ({ valor: c, rotuloChave: `cond_${c}` })),
+            { max: 1, textoChave: 'escolhaCondicaoTitulo' },
+            () => [melhorCondicaoAuto(opp.ativo, acao.condicoes)]);
           const condicao = Array.isArray(sel) ? sel[0] : sel;
           if (acao.condicoes.includes(condicao)) {
             aplicarCondicao(state, 1 - i, opp.ativo, condicao, i);
@@ -8156,9 +8870,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       // ---- v0.9 30th-c ----
       case 'descartarEnergiasSi':
         if (origem) {
-          for (let k = 0; k < Math.min(acao.n, origem.energias.length); k++) {
-            descartarEnergiaDe(state, i, origem, 0, ctx);
-          }
+          descartarEnergiasEscolhidas(state, i, origem,
+            escolherEnergiasAnexadas(state, i, choices, ctx, origem,
+              acao.n), ctx);
         }
         break;
       case 'transformarEnergiasSiTipo':
@@ -8180,7 +8894,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               opcoesDe(fontes, i), (ops) => ops[0]);
             const fonte = op && findPokemon(p, op.uid);
             if (!fonte?.energias.length) break;
-            descartarEnergiaDe(state, i, fonte, 0, ctx);
+            descartarEnergiasEscolhidas(state, i, fonte,
+              escolherEnergiasAnexadas(state, i, choices, ctx, fonte, 1),
+              ctx);
             descartadas++;
           } else break;
         }
@@ -8215,11 +8931,12 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           opcoesDe(alvos, i), (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
-        for (let k = 0; k < acao.max; k++) {
-          const idx = p.deck.findIndex((id) =>
+        const indices = escolherEnergiasCartas(state, i, choices, ctx,
+          p.deck, acao.max, { destino: alvo, filtro: (id) =>
             energyTypeOf(state, id) === acao.tipoEnergia &&
-            (isBasicEnergyId(id) || cardDef(state, id)?.category === 'Energy'));
-          if (idx < 0) break;
+            (isBasicEnergyId(id) ||
+              cardDef(state, id)?.category === 'Energy') });
+        for (const idx of indices.sort((a, b) => b - a)) {
           const [id] = p.deck.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: acao.tipoEnergia });
@@ -8293,11 +9010,18 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarBasicasTipoOuTipoDano': {
         if (!origem) break;
-        let tipo = acao.tipos[0];
-        if (!p.ia) {
-          const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
-          if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') tipo = acao.tipos[1];
+        const contarTipo = (t) => origem.energias.filter((e) =>
+          isBasicEnergyId(e.id) && e.tipo === t).length;
+        let tipo = contarTipo(acao.tipos[1]) > contarTipo(acao.tipos[0])
+          ? acao.tipos[1] : acao.tipos[0];
+        const tiposPresentes = acao.tipos.filter((t) => contarTipo(t) > 0);
+        if (!p.ia && tiposPresentes.length) {
+          const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+            tiposPresentes.map((t) => ({ valor: t, rotuloChave: `tipo_${t}` })),
+            { max: 1, textoChave: 'escolhaTipoEnergiaTitulo' },
+            () => [tipo]);
+          const escolhido = Array.isArray(sel) ? sel[0] : sel;
+          if (acao.tipos.includes(escolhido)) tipo = escolhido;
         }
         let descartadas = 0;
         for (let k = origem.energias.length - 1; k >= 0; k--) {
@@ -8312,14 +9036,17 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'buscarEnergiaDeckAnexarSeus': {
         for (let k = 0; k < acao.max; k++) {
-          const idx = p.deck.findIndex((id) =>
+          const temEnergia = p.deck.some((id) =>
             isBasicEnergyId(id) || cardDef(state, id)?.category === 'Energy');
-          if (idx < 0 || !allPokemon(p).length) break;
-          const [id] = p.deck.splice(idx, 1);
+          if (!temEnergia || !allPokemon(p).length) break;
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(allPokemon(p), i), (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
-          if (!alvo) { p.deck.push(id); break; }
+          if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx, p.deck,
+            { destino: alvo, filtro: (id) => isBasicEnergyId(id) ||
+              cardDef(state, id)?.category === 'Energy' });
+          const [id] = p.deck.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
         }
@@ -8327,7 +9054,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'olharMaoOponentePokemonZonaPerdida': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         const limite = origem ? origem.energias
           .filter((e) => e.tipo === acao.tipoEnergia).length : 0;
         for (let k = 0; k < limite; k++) {
@@ -8341,14 +9068,19 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!candidatos.includes(idx)) break;
           const [id] = opp.mao.splice(idx, 1);
           opp.zonaPerdida = [...(opp.zonaPerdida || []), id];
+          // Zona Perdida é pública: Registro nomeia (grupo 3).
+          log(state, 'logZonaPerdida', { jogador: 1 - i, carta: id });
         }
         break;
       }
       case 'energiasSiZonaPerdidaKoZonaPerdida': {
         if (origem) {
-          for (let k = 0; k < Math.min(acao.n, origem.energias.length); k++) {
-            const [movida] = origem.energias.splice(0, 1);
+          const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+            origem, acao.n);
+          for (const idx of indices.sort((a, b) => b - a)) {
+            const [movida] = origem.energias.splice(idx, 1);
             p.zonaPerdida = [...(p.zonaPerdida || []), movida.id];
+            log(state, 'logZonaPerdida', { jogador: i, carta: movida.id });
           }
         }
         ctx.koZonaPerdida = true;
@@ -8376,7 +9108,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             opcoesDe(p.banco, i), (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
           if (!alvo) break;
-          alvo.energias.push(origem.energias.shift());
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            origem, 1, { modo: 'moverPropria', destino: alvo,
+              textoChave: 'escolhaEnergiaMover' });
+          alvo.energias.push(origem.energias.splice(idx, 1)[0]);
           log(state, 'logMoveuEnergia', { jogador: i, carta: alvo.id });
         }
         break;
@@ -8399,10 +9134,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (moeda(state, i, ctx)) caras++;
         }
         if (caras > 0 && opp.ativo) {
+          // escolhaOpcoes (auditoria 1.1): o tipo antigo 'condicao'
+          // não tinha tela na interface — escolha órfã. Mesmo molde
+          // de moedaEscolherCondicaoEntre.
           const opcoes = ['adormecido', 'confuso', 'envenenado']
-            .map((valor) => ({ valor }));
-          const sel = pedirEscolha(state, i, choices, ctx, 'condicao',
-            opcoes, { max: 1 }, () => ['envenenado']);
+            .map((valor) => ({ valor, rotuloChave: `cond_${valor}` }));
+          const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+            opcoes, { max: 1, textoChave: 'escolhaCondicaoTitulo' },
+            () => [melhorCondicaoAuto(opp.ativo,
+              opcoes.map((o) => o.valor))]);
           const condicao = Array.isArray(sel) ? sel[0] : sel;
           if (opcoes.some((o) => o.valor === condicao)) {
             aplicarCondicao(state, 1 - i, opp.ativo, condicao, i);
@@ -8418,13 +9158,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const alvos = allPokemon(p).filter((x) =>
           /\bV(MAX|STAR|UNION)?$/.test(cardDef(state, x.id)?.name || ''));
         for (let k = 0; k < acao.max && alvos.length; k++) {
-          const idx = p.deck.findIndex((id) => isBasicEnergyId(id));
-          if (idx < 0) break;
-          const [id] = p.deck.splice(idx, 1);
+          if (!p.deck.some((id) => isBasicEnergyId(id))) break;
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(alvos, i), (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
-          if (!alvo) { p.deck.push(id); break; }
+          if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx, p.deck,
+            { destino: alvo, filtro: (id) => isBasicEnergyId(id) });
+          const [id] = p.deck.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
         }
@@ -8434,9 +9175,25 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'olharTopoAnexarEnergiaTipoSiRestoMao': {
         if (!origem) break;
         const topo = p.deck.splice(0, Math.min(acao.n, p.deck.length));
-        for (const id of topo) {
-          if (energyTypeOf(state, id) === acao.tipoEnergia &&
-              (isBasicEnergyId(id) || cardDef(state, id)?.category === 'Energy')) {
+        // Topo inteiro no modal (grupo 4): Energias do tipo são
+        // candidatas a anexar nele; o resto bloqueado vai p/ a mão.
+        const candidatos = topo.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => energyTypeOf(state, id) === acao.tipoEnergia &&
+            (isBasicEnergyId(id) ||
+              cardDef(state, id)?.category === 'Energy'))
+          .map(({ idx }) => idx);
+        let anexar = candidatos;
+        if (topo.length) {
+          const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
+            topo.map((id, idx) => ({ indice: idx, carta: id })),
+            { max: candidatos.length, candidatos,
+              textoChave: 'escolhaAnexarEnergiasTopo' },
+            () => candidatos);
+          anexar = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx));
+        }
+        for (const [idx, id] of topo.entries()) {
+          if (anexar.includes(idx)) {
             anexarEnergia(state, i, origem, id);
             log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: acao.tipoEnergia });
           } else pushAnim(state, p, 'mao', [id]);
@@ -8484,12 +9241,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEnergiaTipoSi': {
         if (!origem) break;
-        for (let k = 0; k < acao.n; k++) {
-          const idx = origem.energias.findIndex((e) =>
-            e.tipo === acao.tipoEnergia);
-          if (idx < 0) break;
-          descartarEnergiaDe(state, i, origem, idx, ctx);
-        }
+        descartarEnergiasEscolhidas(state, i, origem,
+          escolherEnergiasAnexadas(state, i, choices, ctx, origem, acao.n,
+            { filtro: (e) => e.tipo === acao.tipoEnergia }), ctx);
         break;
       }
       case 'oponenteEmbaralharMaoComprar':
@@ -8504,7 +9258,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'premiosSeMaoExataEmbaralhar': {
         if (p.mao.length === acao.mao) {
           for (let k = 0; k < Math.min(acao.premios, p.premios.length); k++) {
-            pushAnim(state, p, 'mao', [p.premios.shift()], 'premio', 'premios');
+            pegarPremio(state, p);
           }
           pushAnim(state, p, 'deck', [...p.mao], 'semAnim');
           p.mao = [];
@@ -8609,13 +9363,16 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'anexarEnergiaBasicaDescarteUmSeu': {
         for (let k = 0; k < acao.max; k++) {
-          const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
-          if (idx < 0 || !allPokemon(p).length) break;
-          const [id] = p.descarte.splice(idx, 1);
+          if (!p.descarte.some((id) => isBasicEnergyId(id)) ||
+              !allPokemon(p).length) break;
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(allPokemon(p), i), (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
-          if (!alvo) { p.descarte.push(id); break; }
+          if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx,
+            p.descarte, { destino: alvo,
+              filtro: (id) => isBasicEnergyId(id) });
+          const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
         }
@@ -8697,7 +9454,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const [id] = p.descarte.splice(idx, 1);
           if (acao.destino === 'mao') {
             pushAnim(state, p, 'mao', [id], null, 'descarte');
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            log(state, 'logRecuperouDescarte', { jogador: i, carta: id });
           } else pushAnim(state, p, 'deck', [id], null, 'descarte');
         }
         if (acao.destino !== 'mao') shuffle(state, p.deck);
@@ -8722,7 +9479,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'revelarMaoItemFundoDeckOponente': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         const candidatos = opp.mao.map((id, idx) => ({ id, idx }))
           .filter(({ id }) => cardDef(state, id)?.trainerType === 'Item')
           .map(({ idx }) => idx);
@@ -8733,14 +9490,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const idx = Array.isArray(sel) ? sel[0] : sel;
         if (!candidatos.includes(idx)) break;
         const [id] = opp.mao.splice(idx, 1);
-        opp.deck.push(id);
+        pushAnim(state, opp, 'deck', [id], 'voltarDeck', 'mao');
         break;
       }
       case 'descartarEnergiasTiposSi': {
         if (!origem) break;
         for (const tipo of acao.tipos) {
-          const idx = origem.energias.findIndex((e) => e.tipo === tipo);
-          if (idx >= 0) descartarEnergiaDe(state, i, origem, idx, ctx);
+          descartarEnergiasEscolhidas(state, i, origem,
+            escolherEnergiasAnexadas(state, i, choices, ctx, origem, 1,
+              { filtro: (e) => e.tipo === tipo }), ctx);
         }
         break;
       }
@@ -8790,17 +9548,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         }
-        for (let k = 0; k < acao.n; k++) {
-          const idx = origem.energias.findIndex((e) =>
-            e.tipo === acao.tipoEnergia);
-          if (idx >= 0) descartarEnergiaDe(state, i, origem, idx, ctx);
-        }
+        descartarEnergiasEscolhidas(state, i, origem,
+          escolherEnergiasAnexadas(state, i, choices, ctx, origem, acao.n,
+            { filtro: (e) => e.tipo === acao.tipoEnergia }), ctx);
         if (opp.ativo) aplicarCondicao(state, 1 - i, opp.ativo,
           acao.condicao, i);
         break;
       }
       case 'revelarMaoDanoPorEnergia': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         const qtd = opp.mao.filter((id) => isBasicEnergyId(id) ||
           cardDef(state, id)?.category === 'Energy').length;
         ctx.danoExtra += qtd * acao.porCarta - ctx.danoBase;
@@ -8809,7 +9565,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'moedaEnergiaDefensorParaMao':
         if (moeda(state, i, ctx) && opp.ativo?.energias.length &&
             !previneEfeitos(state, opp.ativo)) {
-          const [movida] = opp.ativo.energias.splice(0, 1);
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            opp.ativo, 1, { modo: 'paraMaoOponente',
+              textoChave: 'escolhaEnergiaParaMao' });
+          const [movida] = opp.ativo.energias.splice(idx, 1);
           pushAnim(state, opp, 'mao', [movida.id], null, 'campo', opp.ativo.uid);
         }
         break;
@@ -8828,9 +9587,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEnergiasSiDanoBanco': {
         if (!origem || origem.energias.length < acao.descartar) break;
-        for (let k = 0; k < acao.descartar; k++) {
-          descartarEnergiaDe(state, i, origem, 0, ctx);
-        }
+        descartarEnergiasEscolhidas(state, i, origem,
+          escolherEnergiasAnexadas(state, i, choices, ctx, origem,
+            acao.descartar), ctx);
         if (opp.banco.length) {
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(opp.banco, 1 - i), (ops) => ops[0]);
@@ -8846,13 +9605,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         let caras = 0;
         for (let k = 0; k < acao.moedas; k++) if (moeda(state, i, ctx)) caras++;
         for (let k = 0; k < caras * acao.maxPorCara; k++) {
-          const idx = p.deck.findIndex((id) => isBasicEnergyId(id));
-          if (idx < 0 || !allPokemon(p).length) break;
-          const [id] = p.deck.splice(idx, 1);
+          if (!p.deck.some((id) => isBasicEnergyId(id)) ||
+              !allPokemon(p).length) break;
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(allPokemon(p), i), (ops) => ops[0]);
           const alvo = op && findPokemon(p, op.uid);
-          if (!alvo) { p.deck.push(id); break; }
+          if (!alvo) break;
+          const idx = escolherEnergiaCarta(state, i, choices, ctx, p.deck,
+            { destino: alvo, filtro: (id) => isBasicEnergyId(id) });
+          const [id] = p.deck.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
         }
@@ -8867,9 +9628,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       case 'descartarEnergiasSiCondicao': {
         if (!origem) break;
-        for (let k = 0; k < Math.min(acao.n, origem.energias.length); k++) {
-          descartarEnergiaDe(state, i, origem, 0, ctx);
-        }
+        descartarEnergiasEscolhidas(state, i, origem,
+          escolherEnergiasAnexadas(state, i, choices, ctx, origem,
+            acao.n), ctx);
         if (opp.ativo) aplicarCondicao(state, 1 - i, opp.ativo,
           acao.condicao, i);
         break;
@@ -8879,13 +9640,15 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       case 'moverEnergiaTipoSiBanco': {
         if (!origem || !p.banco.length) break;
-        const idx = origem.energias.findIndex((e) =>
-          e.tipo === acao.tipoEnergia);
-        if (idx < 0) break;
+        if (!origem.energias.some((e) => e.tipo === acao.tipoEnergia)) break;
         const op = escolherAlvo(state, i, choices, ctx,
           opcoesDe(p.banco, i), (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          origem, 1, { filtro: (e) => e.tipo === acao.tipoEnergia,
+            modo: 'moverPropria', destino: alvo,
+            textoChave: 'escolhaEnergiaMover' });
         alvo.energias.push(origem.energias.splice(idx, 1)[0]);
         log(state, 'logMoveuEnergia', { jogador: i, carta: alvo.id });
         break;
@@ -8927,7 +9690,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           opcoesDe(fontes, i), (ops) => ops[0]);
         const fonte = op && findPokemon(p, op.uid);
         if (!fonte?.energias.length) break;
-        origem.energias.push(fonte.energias.shift());
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          fonte, 1, { modo: 'moverPropria', destino: origem,
+            textoChave: 'escolhaEnergiaMover' });
+        origem.energias.push(fonte.energias.splice(idx, 1)[0]);
         log(state, 'logMoveuEnergia', { jogador: i, carta: origem.id });
         break;
       }
@@ -8942,20 +9708,28 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'buscarNomeContemBanco': {
-        for (;;) {
-          if (p.banco.length >= limiteBanco(state, i)) break;
-          const idx = p.deck.findIndex((id) =>
+        // "Any number": modal único com as cartas reais (auditoria
+        // 1.8), não fila cega de sim/não baixando o primeiro.
+        const vagas = limiteBanco(state, i) - p.banco.length;
+        const candidatos = p.deck.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) =>
             (cardDef(state, id)?.name || '').includes(acao.nome) &&
-            ehBasicoForaDeJogo(state, id));
-          if (idx < 0) break;
-          if (!p.ia) {
-            const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
-            if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
+            ehBasicoForaDeJogo(state, id))
+          .map(({ idx }) => idx);
+        if (vagas > 0 && candidatos.length) {
+          const maximo = Math.min(vagas, candidatos.length);
+          const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
+            candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
+            { max: maximo, min: 0, textoChave: 'escolhaBaixarBasicosBanco' },
+            () => candidatos.slice(0, maximo));
+          const indices = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx)).slice(0, maximo);
+          const cartas = indices.sort((a, b) => b - a)
+            .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
+          for (const id of cartas) {
+            p.banco.push(makePokemon(state, id));
+            log(state, 'logBaixou', { jogador: i, carta: id });
           }
-          const [id] = p.deck.splice(idx, 1);
-          p.banco.push(makePokemon(state, id));
-          log(state, 'logBaixou', { jogador: i, carta: id });
         }
         shuffle(state, p.deck);
         break;
@@ -9038,21 +9812,30 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'olharTopoAnexarEnergiaBasicaSeus': {
         const topo = p.deck.splice(0, Math.min(acao.n, p.deck.length));
-        const resto = [];
-        let anexou = false;
-        for (const id of topo) {
-          if (!anexou && isBasicEnergyId(id) && allPokemon(p).length) {
-            const op = escolherAlvo(state, i, choices, ctx,
-              opcoesDe(allPokemon(p), i), (ops) => ops[0]);
-            const alvo = op && findPokemon(p, op.uid);
-            if (alvo) {
-              anexarEnergia(state, i, alvo, id);
-              log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
-              anexou = true;
-              continue;
-            }
+        let resto = [...topo];
+        // Topo inteiro no modal (grupo 4): só Energia Básica é
+        // candidata (máx. 1); o resto aparece bloqueado.
+        const candidatos = topo.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => isBasicEnergyId(id)).map(({ idx }) => idx);
+        let idxEscolhido = -1;
+        if (topo.length) {
+          const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
+            topo.map((id, idx) => ({ indice: idx, carta: id })),
+            { max: allPokemon(p).length && candidatos.length ? 1 : 0,
+              candidatos, textoChave: 'escolhaAnexarEnergiasTopo' },
+            () => candidatos.slice(0, 1));
+          const idx = Array.isArray(sel) ? sel[0] : sel;
+          if (candidatos.includes(idx)) idxEscolhido = idx;
+        }
+        if (idxEscolhido >= 0 && allPokemon(p).length) {
+          const op = escolherAlvo(state, i, choices, ctx,
+            opcoesDe(allPokemon(p), i), (ops) => ops[0]);
+          const alvo = op && findPokemon(p, op.uid);
+          if (alvo) {
+            const [id] = resto.splice(idxEscolhido, 1);
+            anexarEnergia(state, i, alvo, id);
+            log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
           }
-          resto.push(id);
         }
         shuffle(state, resto);
         p.deck.push(...resto);
@@ -9076,13 +9859,16 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!fontes.length) break;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1, textoChave: 'escolhaContinuarEfeito' }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
             const op = escolherAlvo(state, i, choices, ctx,
               opcoesDe(fontes, i), (ops) => ops[0]);
             const fonte = op && findPokemon(p, op.uid);
             if (!fonte?.energias.length) break;
-            origem.energias.push(fonte.energias.shift());
+            const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+              fonte, 1, { modo: 'moverPropria', destino: origem,
+                textoChave: 'escolhaEnergiaMover' });
+            origem.energias.push(fonte.energias.splice(idx, 1)[0]);
           } else {
             for (const fonte of fontes) {
               while (fonte.energias.length) {
@@ -9132,9 +9918,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               opcoesDe(fontes, i), (ops) => ops[0]);
             const fonte = op && findPokemon(p, op.uid);
             if (!fonte) break;
-            const k = fonte.energias.findIndex((e) => isBasicEnergyId(e.id));
-            if (k < 0) break;
-            descartarEnergiaDe(state, i, fonte, k, ctx);
+            if (!fonte.energias.some((e) => isBasicEnergyId(e.id))) break;
+            descartarEnergiasEscolhidas(state, i, fonte,
+              escolherEnergiasAnexadas(state, i, choices, ctx, fonte, 1,
+                { filtro: (e) => isBasicEnergyId(e.id) }), ctx);
             descartadas++;
           } else {
             for (const fonte of fontes) {
@@ -9162,7 +9949,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'revelarMaoDescartarItens': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         for (let k = 0; k < (acao.max || 2); k++) {
           const candidatos = opp.mao.map((id, idx) => ({ id, idx }))
             .filter(({ id }) => cardDef(state, id)?.trainerType === 'Item')
@@ -9194,8 +9981,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         let anexou = 0;
         const limiteAlvos = acao.max ?? restantes.length;
         for (let k = 0; k < limiteAlvos && restantes.length; k++) {
-          const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
-          if (idx < 0) break;
+          if (!p.descarte.some((id) => isBasicEnergyId(id))) break;
           let alvo = restantes[0];
           if (acao.max) {
             const op = escolherAlvo(state, i, choices, ctx,
@@ -9204,6 +9990,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             if (!alvo) break;
           }
           restantes = restantes.filter((x) => x !== alvo);
+          const idx = escolherEnergiaCarta(state, i, choices, ctx,
+            p.descarte, { destino: alvo,
+              filtro: (id) => isBasicEnergyId(id) });
           const [id] = p.descarte.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           anexou++;
@@ -9218,6 +10007,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         // Destructo-Press: revela o topo, descarta as do marcador,
         // embaralha o resto de volta; dano por carta achada.
         const topo = p.deck.splice(0, Math.min(acao.n, p.deck.length));
+        revelarCartas(state, i, i, topo, ctx,
+          { zona: 'topoDeck', tituloChave: 'revelarTopoDeckTitulo' });
         const achadas = topo.filter((id) =>
           temMarcador(state, id, acao.marcador));
         const resto = topo.filter((id) =>
@@ -9409,7 +10200,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'moedasCoroaDescartarEnergiaSi': {
         for (let k = 0; k < acao.moedas; k++) {
           if (!moeda(state, i, ctx) && origem?.energias.length) {
-            descartarEnergiaDe(state, i, origem, 0, ctx);
+            descartarEnergiasEscolhidas(state, i, origem,
+              escolherEnergiasAnexadas(state, i, choices, ctx, origem, 1),
+              ctx);
           }
         }
         break;
@@ -9427,6 +10220,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             const idx = Math.floor(rng(state) * opp.mao.length);
             const [id] = opp.mao.splice(idx, 1);
             pushAnim(state, opp, 'descarte', [id]);
+            log(state, 'logDescartouMaoOponente', { jogador: i, carta: id });
           }
         }
         break;
@@ -9447,7 +10241,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'usarApoiadorMaoOponente': {
-        log(state, 'logRevelouMaoOponente', { jogador: i, n: opp.mao.length });
+        revelarMaoInteira(state, i, ctx);
         const candidatos = opp.mao.map((id, idx) => ({ id, idx }))
           .filter(({ id }) => cardDef(state, id)?.trainerType === 'Supporter' &&
             effectDef(state, id)?.treinador)
@@ -9478,16 +10272,21 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'olharTopoReordenar': {
         const topo = p.deck.splice(0, Math.min(acao.n, p.deck.length));
         if (!topo.length) break;
-        let ordem = topo.map((id, idx) => idx);
+        // IA: melhor carta primeiro (heurística simples, grupo 4).
+        let ordem = p.ia ? ordemTopoIA(state, topo, true)
+          : topo.map((id, idx) => idx);
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
             topo.map((id, idx) => ({ indice: idx, carta: id })),
-            { max: topo.length, candidatos: ordem }, () => ordem);
+            { max: topo.length, min: topo.length, ordem: true,
+              textoChave: 'escolhaReordenarTopo',
+              candidatos: ordem }, () => ordem);
           const escolhida = [...new Set(Array.isArray(sel) ? sel : [sel])]
             .filter((idx) => ordem.includes(idx));
           if (escolhida.length === topo.length) ordem = escolhida;
         }
         p.deck.unshift(...ordem.map((idx) => topo[idx]));
+        log(state, 'logReordenouTopo', { jogador: i });
         break;
       }
       case 'buscarEnergiaBasicaTipoDescartar': {
@@ -9507,7 +10306,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!fontes.length || !opp.ativo) break;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1, textoChave: 'escolhaContinuarEfeito' }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
             const op = escolherAlvo(state, i, choices, ctx,
               opcoesDe(fontes, 1 - i), (ops) => ops[0]);
@@ -9528,10 +10327,24 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'olharTopoAnexarEnergiaBasicaTipoFundo': {
         const topo = p.deck.splice(0, Math.min(acao.n, p.deck.length));
         const resto = [];
-        for (const id of topo) {
-          if (isBasicEnergyId(id) &&
-              energyTypeOf(state, id) === acao.tipoEnergia &&
-              allPokemon(p).length) {
+        // Topo inteiro no modal (grupo 4): Básica do tipo é
+        // candidata; o resto bloqueado vai p/ o fundo embaralhado.
+        const candidatos = topo.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => isBasicEnergyId(id) &&
+            energyTypeOf(state, id) === acao.tipoEnergia)
+          .map(({ idx }) => idx);
+        let anexar = [];
+        if (topo.length) {
+          const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
+            topo.map((id, idx) => ({ indice: idx, carta: id })),
+            { max: allPokemon(p).length ? candidatos.length : 0,
+              candidatos, textoChave: 'escolhaAnexarEnergiasTopo' },
+            () => allPokemon(p).length ? candidatos : []);
+          anexar = [...new Set(Array.isArray(sel) ? sel : [sel])]
+            .filter((idx) => candidatos.includes(idx));
+        }
+        for (const [idx, id] of topo.entries()) {
+          if (anexar.includes(idx) && allPokemon(p).length) {
             const op = escolherAlvo(state, i, choices, ctx,
               opcoesDe(allPokemon(p), i), (ops) => ops[0]);
             const alvo = op && findPokemon(p, op.uid);
@@ -9579,7 +10392,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               opcoesDe(destinos, i), (ops) => ops[0]);
             const destino = opD && findPokemon(p, opD.uid);
             if (!destino) break;
-            destino.energias.push(fonte.energias.shift());
+            const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+              fonte, 1, { modo: 'moverPropria', destino,
+                textoChave: 'escolhaEnergiaMover' });
+            destino.energias.push(fonte.energias.splice(idx, 1)[0]);
             log(state, 'logMoveuEnergia', { jogador: i, carta: destino.id });
           } else break;
         }
@@ -9680,7 +10496,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         }
-        const movidas = origem.energias.splice(0, acao.n);
+        const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+          origem, acao.n, { textoChave: 'escolhaEnergiaVoltarDeck' });
+        const movidas = indices.sort((a, b) => b - a)
+          .map((idx) => origem.energias.splice(idx, 1)[0]);
         pushAnim(state, p, 'deck', movidas.map((e) => e.id),
           'voltarDeck', 'campo', origem.uid);
         shuffle(state, p.deck);
@@ -9700,9 +10519,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'escolhaTrocarOuDanoExtraExV': {
-        const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-          [{ valor: 'trocar' }, { valor: 'dano' }], { max: 1 },
-          () => [p.banco.length ? 'trocar' : 'dano']);
+        const oppExV = opp.ativo && (isEx(state, opp.ativo.id) ||
+          /\bV(MAX|STAR|UNION)?$/.test(cardDef(state, opp.ativo.id)?.name || ''));
+        const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+          [...(p.banco.length
+            ? [{ valor: 'trocar', rotuloChave: 'escolhaTrocarAtivo' }] : []),
+            { valor: 'dano', rotuloChave: 'escolhaDanoExtraExV', n: acao.n }],
+          { max: 1, textoChave: 'escolhaOpcoesTitulo', topicosNosBotoes: true },
+          () => [oppExV || !p.banco.length ? 'dano' : 'trocar']);
         const escolha = Array.isArray(sel) ? sel[0] : sel;
         if (escolha === 'trocar') {
           runActions(state, i, origem, [{ tipo: 'trocarAtivoProprio' }],
@@ -9729,6 +10553,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           .sort((a, b) => b - a).slice(0, acao.max);
         if (!indices.length) break;
         const cartas = indices.map((idx) => p.mao.splice(idx, 1)[0]);
+        revelarCartas(state, i, i, cartas, ctx,
+          { zona: 'mao', tituloChave: 'revelarMaoTitulo' });
+        log(state, 'logRevelouCartasMao', { jogador: i, n: cartas.length });
         pushAnim(state, p, 'deck', cartas, 'voltarDeck', 'mao');
         runActions(state, i, origem, [{
           tipo: 'buscarNoDeck', max: indices.length,
@@ -9875,8 +10702,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             (ops) => ops[0]);
           const fonte = op && findPokemon(p, op.uid);
           if (!fonte) break;
-          const idx = fonte.energias.findIndex(ehDoTipo);
-          descartarEnergiaDe(state, i, fonte, idx, ctx);
+          descartarEnergiasEscolhidas(state, i, fonte,
+            escolherEnergiasAnexadas(state, i, choices, ctx, fonte, 1,
+              { filtro: ehDoTipo }), ctx);
           descartadas++;
         }
         ctx.danoExtra += descartadas * acao.porCarta - ctx.danoBase;
@@ -9900,7 +10728,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }], choices, ctx);
         if (p.banco.length > antes && origem?.energias.length) {
           const novo = p.banco[p.banco.length - 1];
-          const [movida] = origem.energias.splice(0, 1);
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            origem, 1, { modo: 'moverPropria', destino: novo,
+              textoChave: 'escolhaEnergiaMover' });
+          const [movida] = origem.energias.splice(idx, 1);
           anexarEnergia(state, i, novo, movida.id);
           log(state, 'logMoveuEnergia', { jogador: i, carta: novo.id });
         }
@@ -9923,12 +10754,23 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'opcionalContadoresSiDano': {
         if (!origem) break;
         let colocados = 0;
-        if (p.ia) colocados = acao.max;
+        if (p.ia) {
+          // Sem se nocautear: teto pelo HP restante; e só o
+          // necessário p/ nocautear o Defensor, se isso couber.
+          const seguro = Math.max(0,
+            Math.floor((remainingHp(state, origem) - 1) / 10));
+          const necessario = opp.ativo && acao.porCarta
+            ? Math.ceil(remainingHp(state, opp.ativo) / acao.porCarta)
+            : acao.max;
+          colocados = Math.min(acao.max, seguro,
+            necessario <= seguro ? necessario : seguro);
+        }
         else {
           const opcoes = Array.from({ length: acao.max + 1 },
-            (_, n) => ({ valor: String(n) }));
-          const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            opcoes, { max: 1 }, () => [String(acao.max)]);
+            (_, n) => ({ valor: String(n), rotulo: String(n) }));
+          const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+            opcoes, { max: 1, textoChave: 'escolhaContadoresTitulo' },
+            () => [String(acao.max)]);
           colocados = Math.min(acao.max,
             Math.max(0, Number(Array.isArray(sel) ? sel[0] : sel) || 0));
         }
@@ -9949,7 +10791,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!fontes.length || !allPokemon(opp).length) break;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
+              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1, textoChave: 'escolhaContinuarEfeito' }, () => ['sim']);
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
           }
           const opF = escolherAlvo(state, i, choices, ctx, opcoesDe(fontes, i),
@@ -9996,8 +10838,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'anexarEnergiaMaoSiCurar': {
         if (!origem) break;
-        const idx = p.mao.findIndex((id) =>
-          cardDef(state, id)?.category === 'Energy');
+        const idx = escolherEnergiaCarta(state, i, choices, ctx, p.mao,
+          { destino: origem, filtro: (id) =>
+            cardDef(state, id)?.category === 'Energy' });
         if (idx < 0) break;
         const [id] = p.mao.splice(idx, 1);
         anexarEnergia(state, i, origem, id);
@@ -10016,8 +10859,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const resto = [];
         topo.forEach((id, idx) => {
           if (idx === escolhido) {
-            pushAnim(state, p, 'mao', [id]);
-            log(state, 'logBuscou', { jogador: i, carta: id });
+            pegarBuscadaParaMao(state, p, i, id, false, ctx);
           } else resto.push(id);
         });
         p.deck.splice(0, topo.length);
@@ -10037,18 +10879,26 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const [id] = p.deck.splice(idx, 1);
         origem.ferramenta = id;
         origem.ferramentaTurno = state.contagemTurnos;
-        log(state, 'logEquipou', { jogador: i, carta: origem.id, ferramenta: id });
+        log(state, 'logEquipou', { jogador: i });
         shuffle(state, p.deck);
         break;
       }
       case 'moedasEmbaralharAleatoriasMaoOponente': {
+        const reveladas = [];
         for (let k = 0; k < acao.moedas; k++) {
           if (moeda(state, i, ctx) && opp.mao.length) {
             const idx = Math.floor(rng(state) * opp.mao.length);
-            const [id] = opp.mao.splice(idx, 1);
-            log(state, 'logRevelouMaoOponente', { jogador: i, n: 1 });
-            pushAnim(state, opp, 'deck', [id], 'voltarDeck', 'mao');
+            reveladas.push(opp.mao.splice(idx, 1)[0]);
           }
+        }
+        revelarCartas(state, i, 1 - i, reveladas, ctx,
+          { zona: 'maoAleatoria' });
+        if (reveladas.length) {
+          log(state, 'logRevelouCartaMaoOponente',
+            { jogador: i, n: reveladas.length });
+        }
+        for (const id of reveladas) {
+          pushAnim(state, opp, 'deck', [id], 'voltarDeck', 'mao');
         }
         shuffle(state, opp.deck);
         break;
@@ -10069,8 +10919,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const idx = Array.isArray(sel) ? sel[0] : sel;
         if (!candidatos.includes(idx)) break;
         const [id] = p.deck.splice(idx, 1);
-        pushAnim(state, p, 'mao', [id]);
-        log(state, 'logBuscou', { jogador: i, carta: id });
+        pegarBuscadaParaMao(state, p, i, id, true, ctx);
         shuffle(state, p.deck);
         break;
       }
@@ -10098,7 +10947,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!topo.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
           topo.map((id, idx) => ({ indice: idx, carta: id })),
-          { max: topo.length, candidatos: topo.map((id, idx) => idx) },
+          { max: topo.length, min: 0,
+            textoChave: 'escolhaDescartarTopo',
+            candidatos: topo.map((id, idx) => idx) },
           () => []);
         const descartar = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((idx) => idx >= 0 && idx < topo.length);
@@ -10108,16 +10959,20 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             pushAnim(state, p, 'descarte', [id], null, 'deck');
           } else resto.push(id);
         });
-        let ordem = resto.map((id, idx) => idx);
+        let ordem = p.ia ? ordemTopoIA(state, resto, true)
+          : resto.map((id, idx) => idx);
         if (!p.ia && resto.length > 1) {
           const sel2 = pedirEscolha(state, i, choices, ctx, 'olharTopo',
             resto.map((id, idx) => ({ indice: idx, carta: id })),
-            { max: resto.length, candidatos: ordem }, () => ordem);
+            { max: resto.length, min: resto.length, ordem: true,
+              textoChave: 'escolhaReordenarTopo',
+              candidatos: ordem }, () => ordem);
           const escolhida = [...new Set(Array.isArray(sel2) ? sel2 : [sel2])]
             .filter((idx) => ordem.includes(idx));
           if (escolhida.length === resto.length) ordem = escolhida;
         }
         p.deck.unshift(...ordem.map((idx) => resto[idx]));
+        log(state, 'logReordenouTopo', { jogador: i });
         break;
       }
       case 'voltarPokemonSeuMao': {
@@ -10200,8 +11055,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (!alvo || previneEfeitos(state, alvo)) break;
-        const k = alvo.energias.findIndex((e) => !isBasicEnergyId(e.id));
-        descartarEnergiaDe(state, 1 - i, alvo, k, ctx);
+        descartarEnergiasEscolhidas(state, 1 - i, alvo,
+          escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1,
+            { filtro: (e) => !isBasicEnergyId(e.id),
+              modo: 'descartarOponente' }), ctx);
         break;
       }
       case 'moverContadoresOponenteQualquer': {
@@ -10210,7 +11067,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const fontes = allPokemon(opp).filter((x) => x.dano >= 10);
           if (!fontes.length || allPokemon(opp).length < 2) break;
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['nao']);
+            [{ valor: 'sim' }, { valor: 'nao' }], { max: 1, textoChave: 'escolhaContinuarEfeito' }, () => ['nao']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
           const opF = escolherAlvo(state, i, choices, ctx, opcoesDe(fontes, 1 - i),
             (ops) => ops[0]);
@@ -10268,7 +11125,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         while (p.premiosVirados.includes(k)) k++;
         p.premiosVirados.push(k);
         ctx.danoExtra += acao.n;
-        log(state, 'logVirouPremio', { jogador: i, carta: p.premios[k] });
+        log(state, 'logVirouPremio', { jogador: i });
         break;
       }
       case 'opcionalDanoExtraNaoAtacaProximoTurno': {
@@ -10394,18 +11251,32 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'olharTopoOponenteEmbaralharOpcional': {
         // Inkay Mischievous Tentacles: olha o topo do deck do
-        // oponente; pode fazer ele embaralhar o deck.
+        // oponente; pode fazer ele embaralhar o deck. Quem olha vê
+        // a carta no pop-up clicável ANTES de decidir (grupo 4;
+        // revelarAntes) — olhar privado, Registro sem nomear.
         if (opp.deck.length) {
-          log(state, 'logOlhouTopoOponente',
-            { jogador: i, carta: opp.deck[0] });
+          revelarCartas(state, i, 1 - i, [opp.deck[0]], ctx, {
+            zona: 'topoDeck', tituloChave: 'revelarTopoDeckTitulo',
+            publico: false,
+          });
+          log(state, 'logOlhouTopoOponente', { jogador: i });
           let quer = false;
           if (!p.ia) {
             const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
-              [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 },
+              [{ valor: 'sim' }, { valor: 'nao' }],
+              { max: 1, textoChave: 'escolhaEmbaralharDeckOponente',
+                objetoCarta: opp.deck[0] },
               () => ['nao']);
             quer = (Array.isArray(sel) ? sel[0] : sel) === 'sim';
+          } else {
+            // IA: embaralha se o topo é carta forte p/ o oponente
+            // (Apoiador/ex/Evolução), mantém se é fraca.
+            quer = valorCartaTopo(state, opp.deck[0]) >= 5;
           }
-          if (quer) shuffle(state, opp.deck);
+          if (quer) {
+            shuffle(state, opp.deck);
+            log(state, 'logEmbaralhouDeckOponente', { jogador: i });
+          }
         }
         break;
       }
@@ -10453,7 +11324,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.includes(idx)) break;
         const [id] = p.mao.splice(idx, 1);
         p.deck.unshift(id);
-        log(state, 'logCartaTopoDeck', { jogador: i, carta: id });
+        log(state, 'logCartaTopoDeck', { jogador: i });
         break;
       }
       case 'amarysComprarDescartarFimTurno':
@@ -10519,7 +11390,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           }
         }
         if (p.premios.length) {
-          pushAnim(state, p, 'mao', [p.premios.shift()], 'premio', 'premios');
+          pegarPremio(state, p);
           log(state, 'logPremio', { jogador: i, n: 1 });
         }
         ctx.semDanoPrincipal = true;
@@ -10602,7 +11473,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           opcoesDe(destinos, 1 - i), (ops) => ops[0]);
         const destino = opD && findPokemon(opp, opD.uid);
         if (!destino) break;
-        const [movida] = fonte.energias.splice(0, 1);
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          fonte, 1, { modo: 'moverOponente', destino,
+            textoChave: 'escolhaEnergiaMover' });
+        const [movida] = fonte.energias.splice(idx, 1);
         anexarEnergia(state, 1 - i, destino, movida.id);
         log(state, 'logMoveuEnergia', { jogador: i, carta: destino.id });
         break;
@@ -10620,7 +11494,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
                 (ops) => ops[0]);
           const fonte = op && findPokemon(p, op.uid);
           if (!fonte?.energias.length) break;
-          const [movida] = fonte.energias.splice(0, 1);
+          const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+            fonte, 1, { modo: 'moverPropria', destino: p.ativo,
+              textoChave: 'escolhaEnergiaMover' });
+          const [movida] = fonte.energias.splice(idx, 1);
           anexarEnergia(state, i, p.ativo, movida.id);
           log(state, 'logMoveuEnergia', { jogador: i, carta: p.ativo.id });
         }
@@ -10646,10 +11523,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'descartarEnergiaTipoDefensor': {
         // Ducklett Firefighting: descarta Energia {R} do Ativo dele.
         if (!opp.ativo || previneEfeitos(state, opp.ativo)) break;
-        const k = opp.ativo.energias.findIndex((e) =>
-          e.tipo === acao.tipoEnergia);
-        if (k >= 0) {
-          descartarEnergiaDe(state, 1 - i, opp.ativo, k, ctx);
+        if (opp.ativo.energias.some((e) => e.tipo === acao.tipoEnergia)) {
+          descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
+              { filtro: (e) => e.tipo === acao.tipoEnergia,
+                modo: 'descartarOponente' }), ctx);
           log(state, 'logDescartouEnergiaOponente',
             { jogador: i, carta: opp.ativo.id });
         }
@@ -10728,10 +11606,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         // Lugia ex Hyper Whirlpool.
         let caras = 0;
         while (caras < 20 && moeda(state, i, ctx)) caras++;
-        for (let k = 0; k < caras; k++) {
-          if (!opp.ativo?.energias.length ||
-              previneEfeitos(state, opp.ativo)) break;
-          descartarEnergiaDe(state, 1 - i, opp.ativo, 0, ctx);
+        if (caras && opp.ativo?.energias.length &&
+            !previneEfeitos(state, opp.ativo)) {
+          descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo,
+              caras, { modo: 'descartarOponente' }), ctx);
         }
         if (caras) {
           log(state, 'logDescartouEnergiaOponente',
@@ -10995,7 +11874,7 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
       alvo.ferramenta2 = id;
       alvo.ferramenta2Turno = state.contagemTurnos;
       equipar();
-      log(state, 'logEquipou', { jogador: i, carta: alvo.id, ferramenta: id });
+      log(state, 'logEquipou', { jogador: i });
       return ok();
     }
     p.mao.splice(maoIndex, 1);
@@ -11043,6 +11922,7 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
   // Item/Apoiador com ações (com snapshot: escolha faltando desfaz tudo).
   return comEscolhas(state, () => {
     const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0,
+      choices, cartaId: id,
       deApoiador: def.trainerType === 'Supporter',
       deItem: def.trainerType === 'Item' };
     const maoAntes = p.mao.length;
@@ -11159,7 +12039,7 @@ export function useStadium(state, i, choices = {}) {
     state.jogadores[i].estadioUsadoContagem = state.contagemTurnos;
     log(state, 'logUsouEstadio', { jogador: i, carta: state.estadio });
     const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0,
-      deEstadio: true };
+      choices, cartaId: state.estadio, deEstadio: true };
     const r = runActions(state, i, state.jogadores[i].ativo, eff.acoes, choices, ctx);
     if (!r.ok) return r;
     const fim = afterAction(state, i, ctx);
@@ -11266,7 +12146,7 @@ export function useAbility(state, i, uid, habIndex, choices = {}) {
 function usarHabilidadeInterna(state, i, inst, habIndex, choices) {
   const hab = habilidadesDef(state, inst.id)[habIndex];
   return comEscolhas(state, () => {
-    const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, atacante: inst };
+    const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, atacante: inst, choices };
     const p = state.jogadores[i];
     if (hab.custoDescartarEnergiaBasicaTipoSi) {
       const k = inst.energias.findIndex((e) =>
@@ -11359,7 +12239,7 @@ export function useAbilityFromHand(state, i, maoIndex, choices = {}) {
   return ok();
 }
 
-export function retreat(state, i, bancoUid) {
+export function retreat(state, i, bancoUid, choices = {}) {
   const erro = checkTurn(state, i); if (erro) return erro;
   const p = state.jogadores[i];
   if (!p.ativo || p.recuoUsado) return fail('recuoInvalido');
@@ -11368,31 +12248,45 @@ export function retreat(state, i, bancoUid) {
   if (p.ativo.condicoes.envenenado && (p.efeitosJogador || []).some((e) =>
       e.tipo === 'envenenadosNaoRecuam' &&
       e.expiraContagem >= state.contagemTurnos)) return fail('recuoBloqueado');
-  // Moeda do recuo (passiva do oponente) pelo moeda() central
-  // (v0.16.1): cara também gira/registra, e o checkpoint segura
-  // o resultado do recuo até a moeda revelar.
-  if (algumComPassiva(state, 1 - i, 'recuoMoedaOponente').length &&
-      !moeda(state, i)) {
-    p.recuoUsado = true;
-    return fail('recuoMoeda');
-  }
   const custo = retreatCost(state, p.ativo);
   if (!Number.isFinite(custo) || p.ativo.energias.length < custo) {
     return fail('semEnergiaRecuo');
   }
-  const idx = p.banco.findIndex((b) => b.uid === bancoUid);
-  if (idx < 0) return fail('alvoInvalido');
-  for (let k = 0; k < custo; k++) pushAnim(state, p, 'descarte', [p.ativo.energias.shift().id], null, 'campo', p.ativo.uid);
-  p.ativo.condicoes = {};
-  p.ativo.venenoContadores = 1;
-  const [novo] = p.banco.splice(idx, 1);
-  p.banco.push(p.ativo);
-  p.ativo = novo;
-  p.recuoUsado = true;
-  log(state, 'logRecuou', { jogador: i, carta: novo.id });
-  gatilhoAoMoverBanco(state, i, p.banco[p.banco.length - 1]);
-  gatilhoAoMoverAtivo(state, i, novo);
-  return ok();
+  if (!p.banco.some((b) => b.uid === bancoUid)) return fail('alvoInvalido');
+  return comEscolhas(state, () => {
+    const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1,
+      escolhaIdx: 0, choices };
+    // Moeda do recuo (passiva do oponente) pelo moeda() central
+    // (v0.16.1): cara também gira/registra, e o checkpoint segura
+    // o resultado do recuo até a moeda revelar. Coroa consome o
+    // recuo (manter: a falha não é desfeita pelo snapshot).
+    if (algumComPassiva(state, 1 - i, 'recuoMoedaOponente').length &&
+        !moeda(state, i, ctx)) {
+      p.recuoUsado = true;
+      return { ...fail('recuoMoeda'), manter: true };
+    }
+    // Quais Energias pagam o custo é escolha de quem recua
+    // (auditoria 1.7); idênticas não perguntam.
+    const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+      p.ativo, custo, { modo: 'recuo',
+        textoChave: 'escolhaEnergiaRecuo' });
+    for (const idxE of indices.sort((a, b) => b - a)) {
+      pushAnim(state, p, 'descarte',
+        [p.ativo.energias.splice(idxE, 1)[0].id],
+        null, 'campo', p.ativo.uid);
+    }
+    p.ativo.condicoes = {};
+    p.ativo.venenoContadores = 1;
+    const idx = p.banco.findIndex((b) => b.uid === bancoUid);
+    const [novo] = p.banco.splice(idx, 1);
+    p.banco.push(p.ativo);
+    p.ativo = novo;
+    p.recuoUsado = true;
+    log(state, 'logRecuou', { jogador: i, carta: novo.id });
+    gatilhoAoMoverBanco(state, i, p.banco[p.banco.length - 1]);
+    gatilhoAoMoverAtivo(state, i, novo);
+    return ok();
+  });
 }
 
 function parseDamage(damage) {
@@ -11625,7 +12519,8 @@ export function attack(state, i, ataqueIndex, choices = {}) {
       }
       if (!opcoes.length) return finishTurn(state, i);
       const sel = pedirEscolha(state, i, choices, { escolhaIdx: 0 },
-        'copiarAtaque', opcoes, { max: 1 }, () => [opcoes[0].uid + ':' + opcoes[0].ataque]);
+        'copiarAtaque', opcoes,
+        { max: 1, min: 1, textoChave: 'escolhaCopiarAtaque' }, () => [opcoes[0].uid + ':' + opcoes[0].ataque]);
       const valor = Array.isArray(sel) ? sel[0] : sel;
       const [uid, idxStr] = String(valor).split(':');
       const fonte = findPokemon(opp, uid);
@@ -11651,7 +12546,8 @@ export function attack(state, i, ataqueIndex, choices = {}) {
         uid: topoId, carta: topoId, ataque: idx, nome: a.name,
       }));
       const sel = pedirEscolha(state, i, choices, { escolhaIdx: 0 },
-        'copiarAtaque', opcoes, { max: 1 },
+        'copiarAtaque', opcoes,
+        { max: 1, min: 1, textoChave: 'escolhaCopiarAtaque' },
         () => [opcoes[0].uid + ':' + opcoes[0].ataque]);
       const valor = Array.isArray(sel) ? sel[0] : sel;
       const idx = Number(String(valor).split(':').pop());
@@ -11679,7 +12575,8 @@ export function attack(state, i, ataqueIndex, choices = {}) {
         .map((a, idx) => ({ uid: fonte.uid, carta: fonte.id, ataque: idx, nome: a.name }));
       if (!opcoes.length) return finishTurn(state, i);
       const sel = pedirEscolha(state, i, choices, { escolhaIdx: 0 },
-        'copiarAtaque', opcoes, { max: 1 },
+        'copiarAtaque', opcoes,
+        { max: 1, min: 1, textoChave: 'escolhaCopiarAtaque' },
         () => [opcoes[0].uid + ':' + opcoes[0].ataque]);
       const valor = Array.isArray(sel) ? sel[0] : sel;
       const idx = Number(String(valor).split(':').pop());
@@ -11708,6 +12605,11 @@ export function attack(state, i, ataqueIndex, choices = {}) {
         }
       } else if (copiarTopo) {
         const topo = opp.deck.slice(0, copiarTopo.n);
+        // Revela o topo inteiro antes de embaralhar de volta —
+        // mesmo sem Pokémon p/ copiar, os dois veem as cartas.
+        revelarCartas(state, i, 1 - i, topo,
+          { cartaId: atacante.id },
+          { zona: 'topoDeck', tituloChave: 'revelarTopoDeckTitulo' });
         topo.forEach((id) => {
           (cardDef(state, id)?.attacks || []).forEach((a, idx) => {
             opcoes.push({ uid: id, carta: id, ataque: idx, nome: a.name });
@@ -11724,7 +12626,8 @@ export function attack(state, i, ataqueIndex, choices = {}) {
         return finishTurn(state, i);
       }
       const sel = pedirEscolha(state, i, choices, { escolhaIdx: 0 },
-        'copiarAtaque', opcoes, { max: 1 },
+        'copiarAtaque', opcoes,
+        { max: 1, min: 1, textoChave: 'escolhaCopiarAtaque' },
         () => [opcoes[0].uid + ':' + opcoes[0].ataque]);
       const valor = Array.isArray(sel) ? sel[0] : sel;
       const sep = String(valor).lastIndexOf(':');
@@ -11736,7 +12639,10 @@ export function attack(state, i, ataqueIndex, choices = {}) {
         return fail('alvoInvalido');
       }
       log(state, 'logAtaque', { jogador: i, carta: atacante.id, ataque: ataqueIndex });
-      log(state, 'logCopiouAtaque', { jogador: i, carta: fonte.id, ataque: idx });
+      // Topo do deck do oponente: o Registro não nomeia a carta de
+      // onde o ataque foi copiado (quem viu, viu no pop-up).
+      if (copiarTopo) log(state, 'logCopiouAtaqueTopo', { jogador: i });
+      else log(state, 'logCopiouAtaque', { jogador: i, carta: fonte.id, ataque: idx });
       return executarAtaque(state, i, atacante, fonte, idx, choices, true);
     });
   }
@@ -11755,7 +12661,10 @@ function executarAtaque(state, i, atacante, fonte, ataqueIndex, choices, copiado
       choices, copiado, parcialArg);
   } finally {
     state._profundidadeEscolha--;
-    if (!state._profundidadeEscolha) drenarMoedasAntes(state);
+    if (!state._profundidadeEscolha) {
+      drenarMoedasAntes(state);
+      drenarRevelarAntes(state);
+    }
   }
 }
 function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, copiado, parcialArg) {
@@ -11774,7 +12683,7 @@ function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, 
   const ctx = {
     danoBase: parcial ? parcial.danoBase
       : (efDanoBase ? efDanoBase.n : parseDamage(atk.damage)),
-    danoExtra: 0, ataqueIndex, atacante, escolhaIdx: 0, moedas: 0,
+    danoExtra: 0, ataqueIndex, atacante, escolhaIdx: 0, moedas: 0, choices,
     ataqueNome: atk.name,
   };
   try {
@@ -11945,6 +12854,30 @@ function enfileirarPendente(state, pendente) {
   if (state.pendente) state.filaPendentes.push(pendente);
   else state.pendente = pendente;
 }
+// Avança a fila de pendentes; sem pendente e com fim de turno
+// aguardando, retoma o finishTurn pausado (Powerglass/KO).
+function avancarPendente(state) {
+  state.pendente = state.filaPendentes.shift() || null;
+  if (!state.pendente && state.aguardandoFimTurno) {
+    state.aguardandoFimTurno = false;
+    return finishTurn(state, state.jogadorAtual);
+  }
+  return ok();
+}
+function marcarPowerglassFeito(state) {
+  const feitos = state._powerglassFeitosContagem === state.contagemTurnos
+    ? (state._powerglassFeitos || 0) : 0;
+  state._powerglassFeitos = feitos + 1;
+  state._powerglassFeitosContagem = state.contagemTurnos;
+}
+// Busca ao ser nocauteado (auditoria 1.9): humano escolhe no modal
+// via pendente — nunca engolir a EscolhaNecessaria num catch.
+function enfileirarBuscaAoNocaute(state, dono, carta, max) {
+  const p = state.jogadores[dono];
+  if (!p.deck.length) return;
+  enfileirarPendente(state, { tipo: 'buscarAoNocaute', jogador: dono,
+    carta, max, opcoes: p.deck.map((id, idx) => ({ indice: idx, carta: id })) });
+}
 // Resolve nocautes/prêmios/promoções depois de uma ação.
 function afterAction(state, i, ctx = {}) {
   const knocked = [];
@@ -11988,7 +12921,8 @@ function afterAction(state, i, ctx = {}) {
           log(state, 'logMoveuEnergia', { jogador: dono, carta: alvo.id });
         } else {
           enfileirarPendente(state, {
-            tipo: 'moverEnergiaKO', jogador: dono,
+            tipo: 'moverEnergiaKO', jogador: dono, carta: inst.id,
+            destinoUnico: true,
             energias: eletricas.slice(0, 2).map((e) => e.id),
             opcoes: p.banco.map((b) => b.uid),
           });
@@ -11996,9 +12930,68 @@ function afterAction(state, i, ctx = {}) {
         }
       }
     }
+    // Heavy Baton: até 3 Energias Básicas p/ o Banco como quiser
+    // (auditoria 1.9). Calculado ANTES do descarte e excluído de
+    // energiasRestantes por identidade — antes as mesmas Energias
+    // iam p/ o descarte E p/ o Banco (duplicadas), e o filtro por
+    // id ainda removia cópias além do limite.
+    if (eraAtivo && dono !== i && ctx.atacante && p.banco.length) {
+      for (const fid of ferramentasDe(inst)) {
+        const ferr = effectDef(state, fid)?.ferramenta;
+        if (!ferr?.moverEnergiaBasicaBancoAoNocauteSeRecuo ||
+            cardDef(state, inst.id)?.retreat !==
+              ferr.moverEnergiaBasicaBancoAoNocauteSeRecuo) continue;
+        const basicas = energiasRestantes
+          .filter((e) => isBasicEnergyId(e.id));
+        if (!basicas.length) break;
+        const maxEnergias = ferr.maxEnergias || 3;
+        energiasRestantes = energiasRestantes
+          .filter((e) => !basicas.includes(e));
+        if (p.ia) {
+          // IA: até o máximo, preferindo o tipo de quem está no Banco.
+          const tiposBanco = p.banco.flatMap((b) => tiposDe(state, b));
+          const escolhidas = [...basicas].sort((a, b) =>
+            (tiposBanco.includes(b.tipo) ? 1 : 0) -
+            (tiposBanco.includes(a.tipo) ? 1 : 0))
+            .slice(0, maxEnergias);
+          for (const e of basicas) {
+            if (!escolhidas.includes(e)) {
+              pushAnim(state, p, 'descarte', [e.id]);
+            }
+          }
+          for (const e of escolhidas) {
+            anexarEnergia(state, dono, p.banco[0], e.id);
+          }
+          log(state, 'logMoveuEnergia', { jogador: dono, carta: p.banco[0].id });
+        } else if (new Set(basicas.map((e) =>
+            identidadeEnergiaAnexada(e))).size > 1) {
+          // Distintas: o dono escolhe quais (até o máximo) e a
+          // ordem; depois distribui uma a uma (auditoria 1.7).
+          enfileirarPendente(state, { tipo: 'moverEnergiaKOEscolha',
+            jogador: dono, carta: fid, max: maxEnergias,
+            energias: basicas.map((e) => e.id),
+            opcoes: basicas.map((e, idx) => ({ indice: idx, carta: e.id })),
+            opcoesBanco: p.banco.map((b) => b.uid) });
+        } else {
+          enfileirarPendente(state, { tipo: 'moverEnergiaKO',
+            jogador: dono, carta: fid, destinoUnico: false,
+            energias: basicas.slice(0, maxEnergias).map((e) => e.id),
+            opcoes: p.banco.map((b) => b.uid) });
+          const resto = basicas.slice(maxEnergias);
+          if (resto.length) {
+            pushAnim(state, p, 'descarte', resto.map((e) => e.id));
+          }
+        }
+        break;
+      }
+    }
     if (ctx.koZonaPerdida && dono !== i) {
-      p.zonaPerdida = [...(p.zonaPerdida || []), ...inst.pilha, inst.id,
+      const perdidas = [...inst.pilha, inst.id,
         ...energiasRestantes.map((e) => e.id), ...ferramentasDe(inst)];
+      p.zonaPerdida = [...(p.zonaPerdida || []), ...perdidas];
+      for (const id of perdidas) {
+        log(state, 'logZonaPerdida', { jogador: dono, carta: id });
+      }
       inst.ferramenta = null;
       inst.ferramenta2 = null;
     } else if (temPassiva(state, inst, 'voltaParaMaoAoNocaute')) {
@@ -12055,12 +13048,14 @@ function afterAction(state, i, ctx = {}) {
     for (const fid of ferramentasDe(inst)) {
       const ferr = effectDef(state, fid)?.ferramenta;
       if (ferr?.buscarAoNocaute && dono !== i && ctx.atacante) {
-        try {
+        if (p.ia) {
           runActions(state, dono, inst, [{
             tipo: 'buscarNoDeck', max: ferr.buscarAoNocaute,
             filtro: {}, destino: 'mao',
           }], {}, { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 });
-        } catch (e) { /* humano: busca opcional ignorada sem escolha */ }
+        } else {
+          enfileirarBuscaAoNocaute(state, dono, fid, ferr.buscarAoNocaute);
+        }
       }
     }
     if (dono !== i && ctx.atacante &&
@@ -12087,41 +13082,18 @@ function afterAction(state, i, ctx = {}) {
     }
     if (temPassiva(state, inst, 'buscarAoNocauteDanoAtaque') &&
         dono !== i && ctx.atacante) {
-      try {
+      if (p.ia) {
         runActions(state, dono, inst, [{
           tipo: 'buscarNoDeck', max: 1, filtro: {}, destino: 'mao',
         }], {}, { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 });
-      } catch (e) { /* humano: busca opcional ignorada sem escolha */ }
+      } else {
+        enfileirarBuscaAoNocaute(state, dono, inst.id, 1);
+      }
     }
     const premioExtraEf = (inst.efeitos || []).find((e) =>
       e.tipo === 'premioExtraSeNocauteProximoTurno' &&
       e.expiraContagem === state.contagemTurnos);
     if (premioExtraEf && dono !== i) valor += premioExtraEf.n;
-    for (const fid of ferramentasDe(inst)) {
-      const ferr = effectDef(state, fid)?.ferramenta;
-      if (ferr?.moverEnergiaBasicaBancoAoNocauteSeRecuo &&
-          cardDef(state, inst.id)?.retreat ===
-            ferr.moverEnergiaBasicaBancoAoNocauteSeRecuo &&
-          eraAtivo && dono !== i && ctx.atacante) {
-        const basicas = inst.energias
-          .filter((e) => isBasicEnergyId(e.id))
-          .slice(0, ferr.maxEnergias || 3).map((e) => e.id);
-        inst.energias = inst.energias.filter((e) =>
-          !basicas.includes(e.id) || !isBasicEnergyId(e.id));
-        const bancoDono = state.jogadores[dono].banco;
-        if (basicas.length && bancoDono.length) {
-          if (state.jogadores[dono].ia) {
-            for (const eid of basicas) {
-              anexarEnergia(state, dono, bancoDono[0], eid);
-            }
-          } else {
-            enfileirarPendente(state, { tipo: 'moverEnergiaKO',
-              jogador: dono, energias: basicas,
-              opcoes: bancoDono.map((b) => b.uid) });
-          }
-        }
-      }
-    }
     // v0.12: Munkidori ex (1 Prêmio a menos se Pecharunt ex em
     // jogo) e Hydreigon ex (1 a mais ao nocautear Básico atacando).
     if (ctx.atacante && ctx.ataqueIndex >= 0 && dono !== i) {
@@ -12141,17 +13113,27 @@ function afterAction(state, i, ctx = {}) {
     valor = Math.min(valor, outro.premios.length);
     outro.premiosTomadosNesteTurno =
       (outro.premiosTomadosNesteTurno || 0) + valor;
-    for (let k = 0; k < valor; k++) pushAnim(state, outro, 'mao', [outro.premios.shift()], 'premio', 'premios');
+    for (let k = 0; k < valor; k++) pegarPremio(state, outro);
     if (valor) log(state, 'logPremio', { jogador: 1 - dono, n: valor });
   }
+  const limparPendentesFim = () => {
+    for (const pend of [state.pendente, ...state.filaPendentes]) {
+      if (pend?.tipo === 'moverEnergiaKO' && pend.energias?.length) {
+        pushAnim(state, state.jogadores[pend.jogador], 'descarte',
+          [...pend.energias]);
+      }
+    }
+    state.pendente = null;
+    state.filaPendentes = [];
+  };
   const semPremios = state.jogadores.map((p) => p.premios.length === 0);
   const semPokemon = state.jogadores.map((p) => !p.ativo && !p.banco.length);
-  if (semPremios[0] && semPremios[1]) { endGame(state, i, 'premios'); return ok(); }
-  if (semPremios[0]) { endGame(state, 0, 'premios'); return ok(); }
-  if (semPremios[1]) { endGame(state, 1, 'premios'); return ok(); }
-  if (semPokemon[0] && semPokemon[1]) { endGame(state, i, 'semPokemon'); return ok(); }
-  if (semPokemon[0]) { endGame(state, 1, 'semPokemon'); return ok(); }
-  if (semPokemon[1]) { endGame(state, 0, 'semPokemon'); return ok(); }
+  if (semPremios[0] && semPremios[1]) { limparPendentesFim(); endGame(state, i, 'premios'); return ok(); }
+  if (semPremios[0]) { limparPendentesFim(); endGame(state, 0, 'premios'); return ok(); }
+  if (semPremios[1]) { limparPendentesFim(); endGame(state, 1, 'premios'); return ok(); }
+  if (semPokemon[0] && semPokemon[1]) { limparPendentesFim(); endGame(state, i, 'semPokemon'); return ok(); }
+  if (semPokemon[0]) { limparPendentesFim(); endGame(state, 1, 'semPokemon'); return ok(); }
+  if (semPokemon[1]) { limparPendentesFim(); endGame(state, 0, 'semPokemon'); return ok(); }
   // Promoção de novo ativo quando necessário.
   for (let idx = 0; idx < 2; idx++) {
     const p = state.jogadores[idx];
@@ -12200,18 +13182,80 @@ export function resolvePending(state, valor, choices = {}) {
     }
     return ok();
   }
-  if (pend.tipo === 'moverEnergiaKO') {
-    if (pend.opcoes && !pend.opcoes.includes(valor)) return fail('alvoInvalido');
-    const alvo = findPokemon(p, valor);
-    if (!alvo) return fail('alvoInvalido');
-    for (const id of pend.energias) anexarEnergia(state, pend.jogador, alvo, id);
-    log(state, 'logMoveuEnergia', { jogador: pend.jogador, carta: alvo.id });
-    state.pendente = state.filaPendentes.shift() || null;
-    if (!state.pendente && state.aguardandoFimTurno) {
-      state.aguardandoFimTurno = false;
-      return finishTurn(state, state.jogadorAtual);
-    }
+  if (pend.tipo === 'moverEnergiaKOEscolha') {
+    const indices = [...new Set(Array.isArray(valor) ? valor : [valor])]
+      .filter((idx) => pend.opcoes?.some((o) => o.indice === idx))
+      .slice(0, pend.max || 1);
+    const escolhidas = indices.map((idx) => pend.energias[idx]);
+    const resto = pend.energias.filter((_, idx) => !indices.includes(idx));
+    if (resto.length) pushAnim(state, p, 'descarte', resto);
+    if (!escolhidas.length) return avancarPendente(state);
+    state.pendente = { tipo: 'moverEnergiaKO', jogador: pend.jogador,
+      carta: pend.carta, destinoUnico: false, energias: escolhidas,
+      opcoes: pend.opcoesBanco || p.banco.map((b) => b.uid) };
     return ok();
+  }
+  if (pend.tipo === 'moverEnergiaKO') {
+    // Uma Energia por clique (auditoria 1.9): quantidade (parar
+    // quando quiser), distribuição (Banco a cada Energia; Photon
+    // Cord trava no 1º destino) e recusa (Pular descarta o resto).
+    if (valor === 'pular') {
+      if (pend.energias?.length) {
+        pushAnim(state, p, 'descarte', [...pend.energias]);
+      }
+      return avancarPendente(state);
+    }
+    if (pend.opcoes && !pend.opcoes.includes(valor)) return fail('alvoInvalido');
+    const alvo = p.banco.find((b) => b.uid === valor);
+    if (!alvo || !pend.energias?.length) return fail('alvoInvalido');
+    anexarEnergia(state, pend.jogador, alvo, pend.energias.shift());
+    log(state, 'logMoveuEnergia', { jogador: pend.jogador, carta: alvo.id });
+    if (pend.destinoUnico) pend.opcoes = [valor];
+    if (pend.energias.length) return ok(); // pendente continua
+    return avancarPendente(state);
+  }
+  if (pend.tipo === 'buscarAoNocaute') {
+    const indices = [...new Set(Array.isArray(valor) ? valor : [valor])]
+      .filter((idx) => pend.opcoes?.some((o) => o.indice === idx))
+      .slice(0, pend.max || 1);
+    const cartas = [];
+    for (const idx of indices) {
+      const id = pend.opcoes.find((o) => o.indice === idx)?.carta;
+      const pos = p.deck.indexOf(id);
+      if (pos >= 0) cartas.push(p.deck.splice(pos, 1)[0]);
+    }
+    for (const id of cartas) {
+      pegarBuscadaParaMao(state, p, pend.jogador, id, false,
+        { cartaId: pend.carta });
+    }
+    shuffle(state, p.deck);
+    return avancarPendente(state);
+  }
+  if (pend.tipo === 'powerglass') {
+    if (valor === 'pular') {
+      marcarPowerglassFeito(state);
+      return avancarPendente(state);
+    }
+    if (valor !== 'usar') return fail('alvoInvalido');
+    state.pendente = { tipo: 'powerglassEnergia', jogador: pend.jogador,
+      carta: pend.carta, max: 1,
+      opcoes: p.descarte.map((id, idx) => ({ indice: idx, carta: id }))
+        .filter((o) => isBasicEnergyId(o.carta)) };
+    return ok();
+  }
+  if (pend.tipo === 'powerglassEnergia') {
+    const idx = Array.isArray(valor) ? valor[0] : valor;
+    if (idx !== undefined && idx !== null &&
+        pend.opcoes?.some((o) => o.indice === idx) &&
+        isBasicEnergyId(p.descarte[idx]) && p.ativo) {
+      const [id] = p.descarte.splice(idx, 1);
+      anexarEnergia(state, pend.jogador, p.ativo, id);
+      log(state, 'logAnexouEnergia',
+        { jogador: pend.jogador, carta: p.ativo.id,
+          energia: energyTypeOf(state, id) });
+    }
+    marcarPowerglassFeito(state);
+    return avancarPendente(state);
   }
   if (pend.tipo === 'descartarBancoExcedente') {
     const inst = p.banco.find((b) => b.uid === valor);
@@ -12250,22 +13294,38 @@ export function endTurn(state, i) {
 
 function finishTurn(state, i) {
   if (state.pendente) { state.aguardandoFimTurno = true; return ok(); }
-  // v0.12 Powerglass: no fim do turno (depois do ataque), se o
-  // Pokémon com a Ferramenta estiver no Ativo, anexa 1 Energia
-  // Básica do descarte nele. O texto diz "pode"; sem fluxo de
-  // escolha no fim do turno na interface, anexa automaticamente
-  // (benefício quase sempre; registrado aqui de propósito).
+  // Powerglass (auditoria 1.9): "você poderá" é escolha — humano
+  // decide usar/pular e qual Energia Básica do descarte anexar,
+  // via pendente que pausa o fim do turno (aguardandoFimTurno) e
+  // retoma finishTurn ao resolver. IA anexa sozinha (prefere o
+  // tipo do Ativo), uma por Ferramenta.
   {
     const p = state.jogadores[i];
     const ativo = p.ativo;
-    if (ativo && ferramentasDe(ativo).some((fid) =>
-        effectDef(state, fid)?.ferramenta?.powerglass)) {
-      const idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
-      if (idx >= 0) {
-        const [id] = p.descarte.splice(idx, 1);
-        anexarEnergia(state, i, ativo, id);
-        log(state, 'logAnexouEnergia',
-          { jogador: i, carta: ativo.id, energia: energyTypeOf(state, id) });
+    const powerglasses = ativo ? ferramentasDe(ativo).filter((fid) =>
+      effectDef(state, fid)?.ferramenta?.powerglass) : [];
+    const feitos = state._powerglassFeitosContagem === state.contagemTurnos
+      ? (state._powerglassFeitos || 0) : 0;
+    if (feitos < powerglasses.length &&
+        p.descarte.some((id) => isBasicEnergyId(id))) {
+      if (p.ia) {
+        for (let k = feitos; k < powerglasses.length; k++) {
+          let idx = p.descarte.findIndex((id) => isBasicEnergyId(id) &&
+            tiposDe(state, ativo).includes(BASIC_ENERGY[id]));
+          if (idx < 0) idx = p.descarte.findIndex((id) => isBasicEnergyId(id));
+          if (idx < 0) break;
+          const [id] = p.descarte.splice(idx, 1);
+          anexarEnergia(state, i, ativo, id);
+          log(state, 'logAnexouEnergia',
+            { jogador: i, carta: ativo.id, energia: energyTypeOf(state, id) });
+        }
+        state._powerglassFeitos = powerglasses.length;
+        state._powerglassFeitosContagem = state.contagemTurnos;
+      } else {
+        enfileirarPendente(state, { tipo: 'powerglass', jogador: i,
+          carta: powerglasses[feitos] });
+        state.aguardandoFimTurno = true;
+        return ok();
       }
     }
     // v0.12 Amarys: no fim deste turno, mão com 5+ é descartada.

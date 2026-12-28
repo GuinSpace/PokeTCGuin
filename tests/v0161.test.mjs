@@ -387,10 +387,10 @@ test('aprovado não regrediu: barra, logo, nomes IA, mão, pop-ups', () => {
 
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.7<'));
-  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.7';"));
+  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
+  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.8';"));
   // Módulo novo entra no shell offline do PWA.
   assert.ok(sw.includes("'js/core/scroll.js',"));
   assert.equal(SCHEMA_VERSION, 5);

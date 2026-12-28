@@ -44,10 +44,10 @@ test('filtro mantém só a sobra real (v0.13.2)', () => {
 
 test('versão atual nas 6 línguas e no index', () => {
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.ok(STRINGS[lingua].exibirApenasExcedentes, lingua);
   }
   const indexHtml = readFileSync(
     new URL('../jogo/index.html', import.meta.url), 'utf8');
-  assert.ok(indexHtml.includes('>v0.16.7<'));
+  assert.ok(indexHtml.includes('>v0.16.8<'));
 });

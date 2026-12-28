@@ -108,6 +108,7 @@ function cartasNoFormato(cartas, cardsById, formato) {
 // não ser um tipo aleatório sem relação com o que ele tem.
 export function tiposEnergiaAutoDeck(tipos, { colecao = {}, cardsById = {} } = {}) {
   const escolhidos = normalizarTiposAutoDeck(tipos);
+  if (!escolhidos.length) return [];
   const comBasica = escolhidos.filter(
     (t) => TIPOS_COM_ENERGIA_BASICA.includes(t));
   if (comBasica.length) return comBasica;
@@ -538,8 +539,10 @@ export function deckAutoMontado(montagem, {
 // quem chama. Devolve deck novo, sem mutar o antigo — cancelar o
 // pop-up nem chega aqui, então o deck atual fica intacto.
 export function atualizarAutoDeck(deck, opcoes = {}) {
+  // tipos: [] explícito é "nenhum" (montagem vazia/inválida), não
+  // "usa os atuais" — só a ausência do campo herda os do deck.
   const tipos = normalizarTiposAutoDeck(
-    opcoes.tipos?.length ? opcoes.tipos : deck?.autoDeck?.tipos);
+    Array.isArray(opcoes.tipos) ? opcoes.tipos : deck?.autoDeck?.tipos);
   const formato = opcoes.formato
     ? normalizarFormatoAutoDeck(opcoes.formato)
     : formatoAutoDeck(deck, opcoes.cardsById || {});

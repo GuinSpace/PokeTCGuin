@@ -92,6 +92,6 @@ test('main re-sorteia a cada ciclo (animationiteration), não só na criação',
 });
 
 test('versão v0.11.5 e save compatível (schema 5)', () => {
-  assert.match(indexHtml, />v0.16.7</);
+  assert.match(indexHtml, />v0.16.8</);
   assert.equal(SCHEMA_VERSION, 5);
 });

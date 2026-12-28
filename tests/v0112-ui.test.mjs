@@ -319,9 +319,10 @@ test('integração 1: moedasAntes consumido pela UI antes da escolha', () => {
   assert.ok(mainJs.includes('antesEscolha: true'));
   assert.ok(mainJs.includes('batalha.moedasAntesPendentes'));
   // Escolha não abre (modal/faixa/destaque) enquanto a moeda gira.
-  assert.ok(mainJs.includes('if (batalha.moedasAntesPendentes) return \'\';'));
+  assert.ok(mainJs.includes(
+    'batalha.moedasAntesPendentes || batalha.revelarAntesPendentes) return \'\';'));
   assert.ok(mainJs.includes('obrigatoria && !batalha.moedasAntesPendentes'));
-  assert.ok(mainJs.includes('!batalha.moedasAntesPendentes &&\n      ((obrigatoria'));
+  assert.ok(mainJs.includes('!batalha.moedasAntesPendentes &&\n      !batalha.revelarAntesPendentes &&'));
   // Nenhuma moeda é descartada da fila do giro (v0.16.1: antes
   // só a de antes da escolha era protegida e as comuns
   // enfileiradas eram apagadas).

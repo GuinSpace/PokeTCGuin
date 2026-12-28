@@ -191,7 +191,7 @@ test('pacotes: sem hover na div; v0.15.0 um botão por pacote', () => {
 test('versão v0.9 nas 6 línguas, mesmo número de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.16.7', lang);
+    assert.equal(STRINGS[lang].version, 'v0.16.8', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, n, lang);
   }
 });

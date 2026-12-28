@@ -185,7 +185,7 @@ test('plataforma/shell: save das listas e proxy restrito ao Limitless', () => {
 
 test('strings v0.12 nas 6 línguas', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.ok(STRINGS[lingua].atualizarListas, lingua);
     assert.ok(STRINGS[lingua].atualizacaoFalhou, lingua);
     assert.ok(STRINGS[lingua].decksCompetitivos, lingua);

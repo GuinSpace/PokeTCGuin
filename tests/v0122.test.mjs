@@ -181,7 +181,7 @@ test('histórico registra a promo ganha', () => {
 
 test('textos da promo e versão nas 6 línguas', () => {
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.7', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
     assert.match(STRINGS[lingua].chancePromo, /\{n\} ?%/, lingua);
     assert.match(STRINGS[lingua].recompensaPromoRecebida, /\{nome\}/, lingua);
   }
