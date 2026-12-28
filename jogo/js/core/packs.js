@@ -41,6 +41,15 @@
 // Ultra/Ilustração ou superior e ~36% têm Rara Dupla ou superior,
 // por isso "hit" parece frequente — é o rate real da era.
 //
+// Auditoria por coleção (2026-12-28, pedido do Guinsilva): cada
+// coleção segue a quantidade e as probabilidades do booster dela,
+// não um padrão único. Ver PACK_CONFIGS abaixo, com fonte e
+// incerteza por coleção. A Pokémon não publica odds oficiais;
+// taxas são medições da comunidade (TCGplayer Authentication
+// Center, salvo indicação). Energia Básica do booster continua
+// fora (grátis/ilimitada no jogo), então 10 cartas = booster sem
+// Energia; na 30th, 5 foil sem a Energia foil.
+//
 // Variantes: comuns/incomuns saem 'normal'; reverse de comum/incomum/rara
 // sai 'reverse' (é a versão reverse holo daquela carta); Illustration Rare
 // ou superior no slot reverse e qualquer carta do slot raro (rara holo,
@@ -107,29 +116,99 @@ export const temArtePacote = (setId) =>
   setId === '30th-c' || setId in PACK_ART_LANGS;
 export const SPECIAL_PACK_PRICE = 2000;
 export const isSpecialSet = (setId) => SPECIAL_SETS.includes(setId);
+// 30th: especial no sorteio, mas 1.000 moedas (5 cartas).
 export const packPrice = (setId) =>
-  (isSpecialSet(setId) ? SPECIAL_PACK_PRICE : PACK_PRICE);
-export const PACK_SIZE = 10;
+  (setId === '30th' ? PACK_PRICE
+    : isSpecialSet(setId) ? SPECIAL_PACK_PRICE : PACK_PRICE);
+export const PACK_SIZE = 10; // padrão; packSize(setId) é a verdade
 
 export const RARITY_KEYS = [
   'common', 'uncommon', 'rare', 'doubleRare',
   'ultraRare', 'illustrationRare', 'specialIllustrationRare', 'megaHyperRare',
 ];
+// Chaves só do pool de pacote (rarityKey continua equivalendo
+// ACE SPEC/Mega Attack p/ venda/loja/rival): sem separar, ACE
+// SPEC saía como Ultra no slot raro e Mega Attack idem.
+export const PACK_RARITY_KEYS = [...RARITY_KEYS,
+  'aceSpec', 'megaAttackRare', 'pikachuRare', 'futuristicRare',
+  'rgbRare', 'classic'];
 
-// Probabilidade (por pacote) de o 2º slot reverse virar cada raridade.
-// O restante (88,04%) é reverse comum/incomum/rara.
-export const REVERSE_UPGRADE_RATES = {
-  illustrationRare: 0.1089,
-  specialIllustrationRare: 0.0099,
-  megaHyperRare: 0.0008,
+// Configuração por coleção. Taxas por pacote medidas; reverse1/
+// reverse2/raro são upgrades daquele slot (restante = reverse ou
+// rara). Fontes consultadas em 2026-12-28:
+// - Regulares SV/Mega e especiais: TCGplayer Authentication
+//   Center (amostras 700–8.500 pacotes; ver fonte por coleção).
+// - sv06.5: sem estudo TCGplayer publicado; estimativa da era
+//   (CardboardAlpha/cards.io, ~1.500 aberturas da comunidade).
+// - me06: sem contagem TCGplayer até 2026-12-25; comunidade
+//   1.836 pacotes (EvolVault/Pullnomics), taxas arredondadas.
+// - 30th: TCGplayer 3.000+ pacotes (DR/IR/Classic/SIR) +
+//   comunidade 4.063 (Futuristic 1/99, RGB 1/4.063).
+// - sv10.5 Black White Rare: 0 em 700+ (TCGplayer); comunidade
+//   ~1/496 (PokePatch via KolektaBase).
+// Padrões Poké Ball/Master Ball (sv08.5/sv10.5) e reverse
+// especial (me02.5) são variante cosmética da mesma carta: o
+// jogo só tem normal/reverse/foil, então saem 'reverse' — a
+// probabilidade da carta não muda, só o desenho do foil.
+const cfg = (reverse2, raro, extra = {}) => ({
+  cartas: 10, comuns: 4, incomuns: 3, reverse1: {}, reverse2, raro, ...extra,
+});
+export const PACK_CONFIGS = {
+  // Scarlet & Violet regulares (ACE SPEC no 1º reverse, ~5%)
+  'sv05': cfg({ illustrationRare: .0772, specialIllustrationRare: .0117, megaHyperRare: .0072 },
+    { doubleRare: .1683, ultraRare: .0667 }, { reverse1: { aceSpec: .0500 }, fonte: 'TCGplayer 8.000+' }),
+  'sv06': cfg({ illustrationRare: .0773, specialIllustrationRare: .0117, megaHyperRare: .0068 },
+    { doubleRare: .1693, ultraRare: .0661 }, { reverse1: { aceSpec: .0506 }, fonte: 'TCGplayer 8.000+' }),
+  'sv07': cfg({ illustrationRare: .0779, specialIllustrationRare: .0111, megaHyperRare: .0073 },
+    { doubleRare: .1690, ultraRare: .0675 }, { reverse1: { aceSpec: .0494 }, fonte: 'TCGplayer 8.000+' }),
+  'sv08': cfg({ illustrationRare: .0767, specialIllustrationRare: .0115, megaHyperRare: .0053 },
+    { doubleRare: .1694, ultraRare: .0674 }, { reverse1: { aceSpec: .0503 }, fonte: 'TCGplayer 8.000+' }),
+  'sv09': cfg({ illustrationRare: .0850, specialIllustrationRare: .0116, megaHyperRare: .0073 },
+    { doubleRare: .2029, ultraRare: .0654 }, { fonte: 'TCGplayer 8.000+ (sem ACE SPEC na coleção)' }),
+  'sv10': cfg({ illustrationRare: .0829, specialIllustrationRare: .0106, megaHyperRare: .0067 },
+    { doubleRare: .1983, ultraRare: .0639 }, { fonte: 'TCGplayer 8.000+ (sem ACE SPEC na coleção)' }),
+  // Especiais SV
+  'sv06.5': cfg({ illustrationRare: 1/13, specialIllustrationRare: 1/88, megaHyperRare: 1/148 },
+    { doubleRare: 1/6, ultraRare: 1/15 }, { reverse1: { aceSpec: 1/20 }, fonte: 'estimativa comunidade, sem estudo TCGplayer' }),
+  // Prismatic: sem Illustration Rare; ACE no 1º reverse
+  'sv08.5': cfg({ specialIllustrationRare: .0222, megaHyperRare: .0056 },
+    { doubleRare: .1651, ultraRare: .0746 }, { reverse1: { aceSpec: .0468 }, fonte: 'TCGplayer 1.200+' }),
+  // Black Bolt/White Flare: IR em ~1/6, sem ACE SPEC
+  'sv10.5b': cfg({ illustrationRare: .1639, specialIllustrationRare: .0125, megaHyperRare: 1/496 },
+    { doubleRare: .2111, ultraRare: .0583 }, { fonte: 'TCGplayer 700+ combinados; BWR comunidade' }),
+  'sv10.5w': cfg({ illustrationRare: .1639, specialIllustrationRare: .0125, megaHyperRare: 1/496 },
+    { doubleRare: .2111, ultraRare: .0583 }, { fonte: 'TCGplayer 700+ combinados; BWR comunidade' }),
+  // Mega Evolution regulares
+  'me01': cfg({ illustrationRare: .1089, specialIllustrationRare: .0099, megaHyperRare: .0008 },
+    { doubleRare: .2091, ultraRare: .0823 }, { fonte: 'TCGplayer 5.000+' }),
+  'me02': cfg({ illustrationRare: .1097, specialIllustrationRare: .0125, megaHyperRare: .0008 },
+    { doubleRare: .2077, ultraRare: .0806 }, { fonte: 'TCGplayer 5.000+' }),
+  'me03': cfg({ illustrationRare: .1120, specialIllustrationRare: .0123, megaHyperRare: .0006 },
+    { doubleRare: .2097, ultraRare: .0854 }, { fonte: 'TCGplayer 3.500+' }),
+  'me04': cfg({ illustrationRare: .1066, specialIllustrationRare: .0121, megaHyperRare: .0010 },
+    { doubleRare: .2030, ultraRare: .0829 }, { fonte: 'TCGplayer 8.500+' }),
+  'me05': cfg({ illustrationRare: .1101, specialIllustrationRare: .0125, megaHyperRare: .0009 },
+    { doubleRare: .2102, ultraRare: .0830 }, { fonte: 'TCGplayer 4.000+' }),
+  'me06': cfg({ illustrationRare: .10, specialIllustrationRare: 1/85, megaHyperRare: 1/1185 },
+    { doubleRare: .20, ultraRare: .08 }, { fonte: 'comunidade 1.836 pacotes, sem TCGplayer' }),
+  // Ascended Heroes: Mega Attack Rare no slot raro, Ultra cai
+  'me02.5': cfg({ illustrationRare: .1125, specialIllustrationRare: .0144, megaHyperRare: .0019 },
+    { doubleRare: .2037, ultraRare: .0481, megaAttackRare: .0347 }, { fonte: 'TCGplayer 2.000+' }),
+  // 30th Celebration: 5 foil, Pikachu garantido, sem incomum;
+  // Clássica pode sair no slot de hit. Energia foil fora.
+  '30th': { cartas: 5, tipo: '30th', fonte: 'TCGplayer 3.000+ / comunidade 4.063' },
+  // Clássica (pacote guardado): booster especial da UPC, 3 cartas
+  '30th-c': { cartas: 3, tipo: 'classica', fonte: 'produto oficial UPC' },
 };
+export const packConfig = (setId) => PACK_CONFIGS[setId] || cfg(
+  { illustrationRare: .1089, specialIllustrationRare: .0099, megaHyperRare: .0008 },
+  { doubleRare: .2091, ultraRare: .0823 }, { fonte: 'coleção desconhecida: era Mega' });
+export const packSize = (setId) => packConfig(setId).cartas;
 
-// Probabilidade de cada raridade no slot raro (soma 1).
-// Rara = 1 - Double Rare - Ultra Rare, pelos números do TCGplayer.
+// Compatibilidade: taxas da me01 (antes valiam p/ todas).
+export const REVERSE_UPGRADE_RATES = PACK_CONFIGS.me01.reverse2;
 export const RARE_SLOT_RATES = {
-  rare: 0.7086,
-  doubleRare: 0.2091,
-  ultraRare: 0.0823,
+  rare: 1 - .2091 - .0823, doubleRare: .2091, ultraRare: .0823,
 };
 
 // Preço de venda base por raridade (moedas). Reverse/foil: ×1,5.
@@ -237,6 +316,20 @@ export function rarityKey(card) {
   return RARITY_ALIASES[normalizeText(rarity)] || 'common';
 }
 
+// Raridade p/ slot de pacote: separa as que rarityKey equivale.
+export function packRarityKey(card) {
+  const r = normalizeText(typeof card === 'string' ? card : card?.rarity);
+  if (r.includes('ace spec') || r.includes('as tactico') ||
+      r.includes('high-tech') || r.includes('ass-klasse') ||
+      r.includes('asso tattico')) return 'aceSpec';
+  if (r === 'mega attack rare') return 'megaAttackRare';
+  if (r === 'pikachu rare') return 'pikachuRare';
+  if (r === 'futuristic rare') return 'futuristicRare';
+  if (r === 'rgb rare') return 'rgbRare';
+  if (RARIDADES_AUSENTES.has(r) && card?.setId === '30th-c') return 'classic';
+  return rarityKey(card);
+}
+
 // Imagem da carta (URL). A TCGdex não tem imagem da 30th-c em
 // nenhuma língua (image null nas 30 cartas; pokemontcg.io idem,
 // 404) — fallback verificado em 2026-12-23 (HEAD 200 image/png nas
@@ -303,13 +396,22 @@ export function proximaImagemFallback(urlAtual) {
 // Celebração de 30 Anos (como comuns, pela raridade "None").
 // Sem setId no objeto, o segmento antes do último '-' do id é a
 // coleção ('30th-c-008' -> '30th-c', 'me02.5-001' -> 'me02.5').
+// Cache por catálogo: abrir pacote não varre 3.471 cartas de novo.
+const poolCache = new WeakMap();
 export function packPool(cardsById, setId) {
-  const pool = Object.fromEntries(RARITY_KEYS.map((k) => [k, []]));
+  const chave = cardsById && typeof cardsById === 'object' ? cardsById : null;
+  let porColecao = chave ? poolCache.get(chave) : null;
+  if (porColecao?.has(setId)) return porColecao.get(setId);
+  const pool = Object.fromEntries(PACK_RARITY_KEYS.map((k) => [k, []]));
   for (const [id, card] of Object.entries(cardsById || {})) {
     const setDaCarta = card?.setId || id.slice(0, id.lastIndexOf('-'));
     if (setDaCarta !== setId) continue;
     if (id.startsWith('mee-') || card?.basicEnergy) continue;
-    pool[rarityKey(card)].push(id);
+    pool[packRarityKey(card)].push(id);
+  }
+  if (chave) {
+    if (!porColecao) { porColecao = new Map(); poolCache.set(chave, porColecao); }
+    porColecao.set(setId, pool);
   }
   return pool;
 }
@@ -335,51 +437,85 @@ function pickId(ids, rng, avoid = new Set()) {
   return from[Math.min(from.length - 1, Math.floor(rng() * from.length))];
 }
 
-// Abre um pacote de 10 cartas: 4 comuns, 3 incomuns, 2 reverse, 1 raro+.
-// Retorna [{ id, variante, slot }] nessa ordem. Sem repetir a mesma carta
-// dentro do mesmo slot quando o pool permite.
+// Abre um pacote seguindo a configuração da coleção
+// (PACK_CONFIGS). Retorna [{ id, variante, slot }].
 export function openPack({ cardsById, setId, rng = Math.random }) {
   const pool = packPool(cardsById, setId);
-  const allIds = RARITY_KEYS.flatMap((k) => pool[k]);
+  const allIds = PACK_RARITY_KEYS.flatMap((k) => pool[k]);
+  if (!allIds.length) return [];
+  const conf = packConfig(setId);
   const pack = [];
-
-  const draw = (rarity, slot, variante, avoid) => {
-    const id = pickId(pool[rarity], rng, avoid) ?? pickId(allIds, rng, avoid);
+  const baixas = [...pool.common, ...pool.uncommon, ...pool.rare];
+  const fallbackBaixo = baixas.length ? baixas : allIds;
+  const draw = (rarity, slot, variante, avoid = new Set(), fallback = allIds) => {
+    const id = pickId(pool[rarity] || [], rng, avoid) ??
+      pickId(fallback, rng, avoid);
     if (id) pack.push({ id, variante, slot });
     return id;
   };
-
-  const comuns = new Set();
-  for (let i = 0; i < 4; i++) comuns.add(draw('common', 'comum', 'normal', comuns));
-
-  const incomuns = new Set();
-  for (let i = 0; i < 3; i++) incomuns.add(draw('uncommon', 'incomum', 'normal', incomuns));
-
-  // Reverse: qualquer comum/incomum/rara da coleção, uniforme por carta
-  // (como a folha de reverse holo real).
-  const reverseIds = [...pool.common, ...pool.uncommon, ...pool.rare];
-  const reverses = new Set();
-  const drawReverse = () => {
-    const id = pickId(reverseIds, rng, reverses) ?? pickId(allIds, rng, reverses);
-    if (id) {
-      reverses.add(id);
-      pack.push({ id, variante: 'reverse', slot: 'reverse' });
+  // Slot com upgrades: sorteia raridade pelas taxas da coleção;
+  // restante cai no padrão do slot.
+  const drawSlot = (upgrades, padrao, slot, variantePadrao) => {
+    const resto = Math.max(0, 1 - Object.values(upgrades)
+      .reduce((a, b) => a + b, 0));
+    const escolha = pickWeighted({ ...upgrades, [padrao]: resto },
+      { ...pool, [padrao]: pool[padrao]?.length ? pool[padrao] : fallbackBaixo }, rng);
+    if (escolha && escolha !== padrao) {
+      draw(escolha, slot, 'foil', new Set(), fallbackBaixo);
+    } else if (padrao === 'reverse') {
+      drawReverse();
+    } else {
+      draw(padrao, slot, variantePadrao, new Set(), fallbackBaixo);
     }
   };
-  drawReverse();
-  // 2º reverse: pode virar Illustration Rare ou superior (variante foil).
-  const upgrade = pickWeighted(
-    { ...REVERSE_UPGRADE_RATES, reverse: 1 - Object.values(REVERSE_UPGRADE_RATES).reduce((a, b) => a + b, 0) },
-    { ...pool, reverse: reverseIds },
-    rng,
-  );
-  if (upgrade && upgrade !== 'reverse') draw(upgrade, 'reverse', 'foil', reverses);
-  else drawReverse();
+  const reverses = new Set();
+  const drawReverse = () => {
+    const id = pickId(baixas, rng, reverses) ??
+      pickId(fallbackBaixo, rng, reverses);
+    if (id) { reverses.add(id); pack.push({ id, variante: 'reverse', slot: 'reverse' }); }
+  };
 
-  // Slot raro: rara holo ou superior, sempre foil.
-  const rareKey = pickWeighted(RARE_SLOT_RATES, pool, rng) || 'rare';
-  draw(rareKey, 'raro', 'foil', new Set());
+  if (conf.tipo === 'classica') {
+    // Booster especial da UPC: 3 Clássicas foil, sem repetir.
+    const usados = new Set();
+    for (let i = 0; i < 3; i++) usados.add(draw('classic', 'classica', 'foil', usados));
+    return pack;
+  }
+  if (conf.tipo === '30th') {
+    // 5 foil: 2 comuns, slot de hit, rara ou Double, Pikachu.
+    // Hit: IR 19,72% / SIR 4,88% / Clássica 10,15% /
+    // Futuristic ~1,01% / RGB ~0,025%; resto comum foil.
+    const usados = new Set();
+    for (let i = 0; i < 2; i++) usados.add(draw('common', 'comum', 'foil', usados, fallbackBaixo));
+    const classicas = packPool(cardsById, '30th-c').classic;
+    const hit = pickWeighted({
+      illustrationRare: .1972, specialIllustrationRare: .0488,
+      classic: .1015, futuristicRare: 1/99, rgbRare: 1/4063,
+      common: 1 - .1972 - .0488 - .1015 - 1/99 - 1/4063,
+    }, { ...pool, classic: classicas }, rng);
+    if (hit === 'classic') {
+      const id = pickId(classicas, rng);
+      if (id) pack.push({ id, variante: 'foil', slot: 'hit' });
+      else draw('common', 'hit', 'foil', usados, fallbackBaixo);
+    } else {
+      usados.add(draw(hit || 'common', 'hit', 'foil', usados, fallbackBaixo));
+    }
+    drawSlot({ doubleRare: .2102 }, 'rare', 'raro', 'foil');
+    draw('pikachuRare', 'pikachu', 'foil', new Set(), fallbackBaixo);
+    return pack;
+  }
 
+  const comuns = new Set();
+  for (let i = 0; i < conf.comuns; i++) {
+    comuns.add(draw('common', 'comum', 'normal', comuns, fallbackBaixo));
+  }
+  const incomuns = new Set();
+  for (let i = 0; i < conf.incomuns; i++) {
+    incomuns.add(draw('uncommon', 'incomum', 'normal', incomuns, fallbackBaixo));
+  }
+  drawSlot(conf.reverse1, 'reverse', 'reverse', 'reverse');
+  drawSlot(conf.reverse2, 'reverse', 'reverse', 'reverse');
+  drawSlot(conf.raro, 'rare', 'raro', 'foil');
   return pack;
 }
 
@@ -397,7 +533,11 @@ export function sellValue(card, variante = 'normal') {
 
 function sanitizeCount(n) {
   const v = Math.floor(Number(n));
-  return Number.isFinite(v) && v > 0 ? v : 0;
+  // Teto seguro: contagem absurda (save editado/importado, 1e308)
+  // somava p/ Infinity e a venda creditava Infinity moedas, que o
+  // JSON grava como null e a normalização lê como 0 (saldo apagado).
+  return Number.isFinite(v) && v > 0
+    ? Math.min(v, Number.MAX_SAFE_INTEGER) : 0;
 }
 
 function normalizeEntry(entry) {
@@ -453,7 +593,9 @@ export function addToCollection(colecao, itens) {
     if (entryTotal(out[item.id]) === 0 && !novas.includes(item.id)) {
       novas.push(item.id);
     }
-    out[item.id][variantOf(item)] += qtd;
+    const variante = variantOf(item);
+    out[item.id][variante] = Math.min(Number.MAX_SAFE_INTEGER,
+      out[item.id][variante] + qtd);
   }
   return { colecao: out, novas };
 }
@@ -465,7 +607,13 @@ export function sellFromCollection(colecao, { id, variante = 'normal', quantidad
   const out = normalizeCollection(colecao);
   const entry = out[id];
   const variant = VARIANTS.includes(variante) ? variante : 'normal';
-  if (!entry) return { colecao: out, moedas: 0, vendidas: 0 };
+  // Cadeado (favorito) impede vender também no núcleo, não só no
+  // botão desabilitado da tela; Energia Básica é grátis/ilimitada e
+  // id fora do catálogo (save importado/editado) não vira moeda.
+  if (!entry || entry.favorito || ehEnergiaBasica(id, cardsById?.[id]) ||
+      (cardsById && !cardsById[id])) {
+    return { colecao: out, moedas: 0, vendidas: 0 };
+  }
 
   const podeVender = Math.max(0, entryTotal(entry) - sanitizeCount(protegidoAte));
   const vendidas = Math.min(sanitizeCount(quantidade), entry[variant], podeVender);
@@ -523,6 +671,9 @@ export function excessCopies(colecao, decks, cardsById) {
   const excess = [];
   for (const [id, entry] of Object.entries(normalized)) {
     if (entry.favorito) continue;
+    // Com catálogo, id desconhecido não é excedente vendável (a
+    // venda dele é recusada; listar prometeria moeda que não vem).
+    if (cardsById && !cardsById[id]) continue;
     const card = cardsById?.[id];
     if (ehEnergiaBasica(id, card)) continue;
     const limite = Math.max(limiteCopiasDeck(card), maxUsedInDecks(decks, id));
@@ -552,7 +703,8 @@ export function rivalReceivePack(rival, itens) {
 
   const addTo = (target, id, variante, qtd) => {
     if (!target[id]) target[id] = { normal: 0, reverse: 0, foil: 0, favorito: false };
-    target[id][variante] += qtd;
+    target[id][variante] = Math.min(Number.MAX_SAFE_INTEGER,
+      target[id][variante] + qtd);
   };
 
   for (const item of itens || []) {

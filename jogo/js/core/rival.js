@@ -128,18 +128,35 @@ function clonar(valor) {
 
 function inteiroNaoNegativo(n) {
   const v = Math.floor(Number(n));
-  return Number.isFinite(v) && v > 0 ? v : 0;
+  // Teto seguro (auditoria Rival 2026-12-28, mesma regra de
+  // save.js/packs.js): contagem absurda de save editado (1e308)
+  // somava p/ Infinity e o JSON gravava null, apagando o campo
+  // na leitura seguinte; 1e21 nem decrementava ao abrir pacote.
+  return Number.isFinite(v) && v > 0
+    ? Math.min(v, Number.MAX_SAFE_INTEGER) : 0;
 }
 
+// Objeto puro (não lista/texto/número) ou {}: campo malformado de
+// save editado/importado não derruba a normalização nem vira
+// coleção de índices ("0", "1"...).
+const ehObjeto = (v) => Boolean(v) && typeof v === 'object'
+  && !Array.isArray(v);
+const objetoOuVazio = (v) => (ehObjeto(v) ? v : {});
+const textoOuNull = (v) => (typeof v === 'string' && v ? v : null);
+
 // Entradas de deck [{ id, quantidade }] mescladas por id, sem zeros.
+// Só lista de verdade: deck como objeto lançava "not iterable" e
+// deck como texto virava uma carta por letra (auditoria Rival
+// 2026-12-28); id só texto, quantidade com teto seguro.
 function normalizarEntradasDeck(cartas) {
   const porId = new Map();
-  for (const e of cartas || []) {
+  for (const e of Array.isArray(cartas) ? cartas : []) {
     const id = typeof e === 'string' ? e : e?.id;
     const quantidade = typeof e === 'string'
       ? 1 : inteiroNaoNegativo(e?.quantidade);
-    if (!id || !quantidade) continue;
-    porId.set(id, (porId.get(id) || 0) + quantidade);
+    if (typeof id !== 'string' || !id || !quantidade) continue;
+    porId.set(id, Math.min(Number.MAX_SAFE_INTEGER,
+      (porId.get(id) || 0) + quantidade));
   }
   return [...porId.entries()].map(([id, quantidade]) => ({ id, quantidade }));
 }
@@ -168,15 +185,19 @@ function caracteristicasCarta(card) {
   }
   let tipoTreinadorValor = 'treinador';
   const tt = normalizarTexto(card.trainerType);
-  if (['supporter', 'apoiador', 'partidario', 'soutien',
+  // Fóssil antes do tipo impresso: no catálogo ele é Item, e a
+  // checagem no fim da cadeia nunca disparava (auditoria
+  // deckbuilding 2026-12-28). Treinador jogado como Pokémon
+  // Básico (texto real da carta).
+  if (categoria === 'treinador'
+    && /as if it were a \d+-hp basic|como se fosse um pokemon basico/i
+      .test(normalizarTexto(card.effect))) tipoTreinadorValor = 'fossil';
+  else if (['supporter', 'apoiador', 'partidario', 'soutien',
     'unterstutzerkarte', 'aiuto'].includes(tt)) tipoTreinadorValor = 'apoiador';
   else if (['item', 'objeto', 'objet', 'oggetto', 'gegenstand'].includes(tt)) tipoTreinadorValor = 'item';
   else if (['tool', 'ferramenta', 'herramienta', 'outil',
     'werkzeug', 'strumento'].includes(tt)) tipoTreinadorValor = 'ferramenta';
   else if (['stadium', 'estadio', 'stade', 'stadion'].includes(tt)) tipoTreinadorValor = 'estadio';
-  // Fóssil: Treinador jogado como Pokémon Básico (texto real da carta).
-  else if (/as if it were a \d+-hp basic|como se fosse um pokemon basico/i
-    .test(normalizarTexto(card.effect))) tipoTreinadorValor = 'fossil';
   const tipos = (card.types || [])
     .map((t) => canonicalEnergyType(t)).filter(Boolean);
   // Tipos de Energia fornecidos: campo types ou símbolo {R}/{D}/...
@@ -385,6 +406,40 @@ function pontuarCartaRivalSemCache(card, tiposEnergiaCanon, efeitos) {
     // Sem texto no catálogo (ex.: Treinadores da me06) vale o valor
     // genérico do tipo de Treinador — nenhum efeito é presumido.
     pontos += card.effect ? bonusTextoEfeito(card.effect) : 5;
+    // Treinador morto p/ as Energias do deck (auditoria
+    // deckbuilding 2026-12-28): Janine/Wondrous Patch/N's PP Up
+    // entravam x3 num Favorito de Grama porque a pontuação só via
+    // "buscar/anexar Energia". Citar Energia/Pokémon de tipo que o
+    // deck não fornece (e nenhum tipo aproveitável) derruba a
+    // carta; Tera/Ancient/Future perde menos (o marcador é por id
+    // em marcadores.json, que o montador não recebe — pode haver
+    // alvo no deck, mas sem garantia não vale preço cheio).
+    if (tiposEnergiaCanon.length && card.effect) {
+      const simbolos = { G: 'Grass', R: 'Fire', W: 'Water',
+        L: 'Lightning', P: 'Psychic', F: 'Fighting', D: 'Darkness',
+        M: 'Metal', C: 'Colorless', N: 'Dragon', Y: 'Fairy' };
+      const citadosEnergia = new Set();
+      const citadosPokemon = new Set();
+      for (const m of card.effect.matchAll(
+        /\b(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon|Fairy|Colorless)\s+(Energy|Pokémon)/g)) {
+        (m[2] === 'Energy' ? citadosEnergia : citadosPokemon).add(m[1]);
+      }
+      for (const m of card.effect.matchAll(/\{([A-Z])\}\s*(Energy|Pokémon)/g)) {
+        if (simbolos[m[1]]) {
+          (m[2] === 'Energy' ? citadosEnergia : citadosPokemon)
+            .add(simbolos[m[1]]);
+        }
+      }
+      const util = (t) => t === 'Colorless'
+        || tiposEnergiaCanon.includes(t);
+      if ((citadosEnergia.size && ![...citadosEnergia].some(util))
+        || (citadosPokemon.size && ![...citadosPokemon].some(util))) {
+        pontos -= 38;
+      }
+      if (/\b(Tera|Ancient|Future) Pokémon\b/.test(card.effect)) {
+        pontos -= 25;
+      }
+    }
   } else { // Energia Especial (a Básica já saiu com 0 acima)
     pontos += 24;
     const caract = caracteristicasCarta(card);
@@ -446,6 +501,82 @@ export function diferencaDecks(deckAnterior, deckAtual) {
 
 // ---------- montagem / evolução do deck ----------
 
+// Donos de Pokémon do catálogo ("N", "Team Rocket", "Ethan"...).
+const cacheDonosRival = new WeakMap();
+function donosDoCatalogo(cardsById) {
+  if (!cardsById || typeof cardsById !== 'object') return [];
+  let donos = cacheDonosRival.get(cardsById);
+  if (!donos) {
+    donos = [...new Set(Object.values(cardsById)
+      .map((c) => c?.name?.match(/^(.+?)'s /)?.[1]).filter(Boolean))];
+    cacheDonosRival.set(cardsById, donos);
+  }
+  return donos;
+}
+
+// O que o inventário tem de verdade, p/ Treinador com requisito
+// impossível nem entrar (dono ausente, Mega/ex/Estágio 2 que ele
+// não tem): carta morta certa, não questão de pontuação.
+function contextoInventario(inventario, cardsById) {
+  const nomesPokemon = new Set();
+  const nomesEstagio1 = new Set();
+  const estagios2 = [];
+  let temMega = false;
+  let temEx = false;
+  let temEstagio1 = false;
+  for (const id of Object.keys(inventario || {})) {
+    if (!collectionCount(inventario, id)) continue;
+    const card = cardsById?.[id];
+    if (!card || categoriaDaCarta(card) !== 'pokemon') continue;
+    nomesPokemon.add(card.name);
+    if (ehMega(card)) temMega = true;
+    if (ehEx(card)) temEx = true;
+    if (estagioDaCarta(card) === 1) {
+      temEstagio1 = true;
+      nomesEstagio1.add(normalizarTexto(card.name));
+    }
+    if (estagioDaCarta(card) === 2) estagios2.push(card);
+  }
+  // Decisão c8 (2026-12-28): Estágio 2 sem o Estágio 1 dele no
+  // inventário é ignorado pelo Rival — nem ele nem o Doce Raro
+  // entram contando com pular o Estágio 1. Por isso temEstagio2
+  // aqui é só Estágio 2 com linha (Estágio 1 presente); o órfão
+  // não sustenta Treinador de Estágio 2/Doce Raro.
+  const temEstagio2 = estagios2.some((card) => card.evolveFrom
+    && nomesEstagio1.has(normalizarTexto(card.evolveFrom)));
+  return {
+    nomesPokemon, temMega, temEx, temEstagio1, temEstagio2,
+    donos: donosDoCatalogo(cardsById),
+  };
+}
+
+function treinadorRequisitoImpossivel(card, contexto) {
+  const texto = card?.effect || '';
+  if (!texto || !contexto) return false;
+  for (const dono of contexto.donos) {
+    if (texto.includes(`${dono}'s Pokémon`)
+      && ![...contexto.nomesPokemon].some(
+        (nome) => nome.startsWith(`${dono}'s `))) return true;
+  }
+  // Mega/ex próprios: menção ao ex do oponente, negação ("isn't a
+  // Mega", Poké Pad buscando quem NÃO tem Rule Box) e uso parcial
+  // (AZ/Kieran) não são requisito.
+  if (!contexto.temMega
+    && /your Mega Evolution Pokémon ex|for a Mega Evolution Pokémon ex/
+      .test(texto)) return true;
+  if (!contexto.temEx
+    && /Search your deck for [^.]*Pokémon ex/.test(texto)) return true;
+  if (!contexto.temEstagio2
+    && (/skipping the Stage 1/.test(texto)
+      || (/Stage 2 Pokémon/.test(texto)
+        && !/Basic Pokémon/.test(texto)))) return true;
+  if (!contexto.temEstagio1 && /Stage 1 Pokémon/.test(texto)
+    && !/Basic Pokémon/.test(texto)) return true;
+  if (!contexto.temEstagio1 && !contexto.temEstagio2
+    && /Evolution Pokémon/.test(texto)) return true;
+  return false;
+}
+
 // Agrupa o inventário por nome (regra de 4 cópias é por nome: artes
 // diferentes da mesma carta contam juntas, entra a de maior pontuação
 // primeiro). Cartas fora do catálogo e Energias Básicas ficam fora.
@@ -463,10 +594,20 @@ function gruposDoInventario(inventario, cardsById, tipo, efeitos,
     if (cartaProibidaIA(id)) continue;
     if (isBasicEnergyEntry(id, card)) continue;
     const caract = caracteristicasCarta(card);
-    const chave = caract.chaveNome || id;
+    // Mesmo nome com estágios diferentes (Greninja ex Básico da
+    // 30th x Estágio 2, Gengar ex, Espeon ex...): grupo separado
+    // por estágio, senão o estágio do grupo era o da primeira arte
+    // do inventário e a emissão podia soltar evolução órfã contada
+    // como Básico. O teto de 4 por nome continua valendo entre os
+    // grupos do mesmo nome (elegivel em montarDeckRival).
+    const nomeChave = caract.chaveNome || id;
+    const chave = caract.categoria === 'pokemon'
+      ? `${nomeChave}#${caract.estagio ?? 0}` : nomeChave;
     if (!grupos.has(chave)) {
       grupos.set(chave, {
         chave,
+        nomeChave,
+        card,
         nome: card.name || id,
         categoria: caract.categoria,
         estagio: caract.estagio,
@@ -487,6 +628,7 @@ function gruposDoInventario(inventario, cardsById, tipo, efeitos,
         // Só vira false se alguma arte dele funcionar no deck.
         morto: caract.categoria === 'pokemon',
         utilizavelDisponivel: 0,
+        ancestralChave: null,
       });
     }
     const grupo = grupos.get(chave);
@@ -528,9 +670,48 @@ function gruposDoInventario(inventario, cardsById, tipo, efeitos,
     if (!filhos.has(grupo.evolveFromChave)) filhos.set(grupo.evolveFromChave, []);
     filhos.get(grupo.evolveFromChave).push(grupo);
   }
+  // Ancestral de passagem não é morto: Kirlia (Psíquico) não ataca
+  // num deck Lutador, mas é o caminho p/ o Mega Gallade ex. Só
+  // vale se algum descendente direto funciona no deck.
+  for (const estagio of [2, 1, 0]) {
+    for (const grupo of grupos.values()) {
+      if (!grupo.morto || grupo.categoria !== 'pokemon'
+        || grupo.estagio !== estagio) continue;
+      const filhoUtil = (filhos.get(grupo.nomeChave) || [])
+        .some((filho) => !filho.morto
+          && (filho.estagio ?? 0) > (grupo.estagio ?? 0));
+      if (filhoUtil) {
+        grupo.morto = false;
+        grupo.utilizavelDisponivel = grupo.disponivel;
+      }
+    }
+  }
+  // Treinador com requisito impossível no inventário é morto.
+  const contextoInv = contextoInventario(inventario, cardsById);
+  for (const grupo of grupos.values()) {
+    if (grupo.categoria === 'treinador'
+      && treinadorRequisitoImpossivel(grupo.card, contextoInv)) {
+      grupo.morto = true;
+    }
+    // Grupo ancestral concreto (estágio anterior do mesmo nome de
+    // evolução; fóssil pré-estágio cai p/ o grupo do nome puro).
+    if (grupo.evolveFromChave) {
+      const alvo = `${grupo.evolveFromChave}#${(grupo.estagio ?? 1) - 1}`;
+      grupo.ancestralChave = grupos.has(alvo) ? alvo
+        : (grupos.has(grupo.evolveFromChave)
+          ? grupo.evolveFromChave : null);
+    }
+    // c8: Estágio 2 sem o Estágio 1 dele no inventário é morto
+    // nesta montagem (o Doce Raro não o ressuscita); sem isso ele
+    // ainda pesava no potencial/linha e sustentava Doce Raro.
+    if (grupo.categoria === 'pokemon' && grupo.estagio === 2
+      && grupos.get(grupo.ancestralChave)?.estagio !== 1) {
+      grupo.morto = true;
+    }
+  }
   const potencialDe = (grupo, vistos) => {
     let melhor = grupo.pontuacao;
-    for (const filho of filhos.get(grupo.chave) || []) {
+    for (const filho of filhos.get(grupo.nomeChave) || []) {
       // Evolução morta não puxa os ancestrais p/ o deck (v0.14.4).
       if (vistos.has(filho.chave) || filho.morto) continue;
       vistos.add(filho.chave);
@@ -549,9 +730,9 @@ function gruposDoInventario(inventario, cardsById, tipo, efeitos,
   const raizDe = (grupo) => {
     let atual = grupo;
     const vistos = new Set([atual.chave]);
-    while (atual.evolveFromChave && grupos.has(atual.evolveFromChave)
-      && !vistos.has(atual.evolveFromChave)) {
-      atual = grupos.get(atual.evolveFromChave);
+    while (atual.ancestralChave && grupos.has(atual.ancestralChave)
+      && !vistos.has(atual.ancestralChave)) {
+      atual = grupos.get(atual.ancestralChave);
       vistos.add(atual.chave);
     }
     return atual;
@@ -561,15 +742,16 @@ function gruposDoInventario(inventario, cardsById, tipo, efeitos,
       grupo.linhaChave = null;
       grupo.linhaEstagioMax = 0;
       grupo.linhaMinimoDisponivel = 0;
+      grupo.linhaCompleta = false;
       continue;
     }
     const raiz = raizDe(grupo);
-    grupo.linhaChave = raiz.chave;
+    grupo.linhaChave = raiz.nomeChave;
     // Melhor caminho descendente a partir da raiz (maior estágio;
     // desempate pelo caminho menos frágil).
     let melhor = { estagio: raiz.estagio ?? 0, minimo: raiz.disponivel };
     const andar = (atual, minimo, vistos) => {
-      for (const filho of filhos.get(atual.chave) || []) {
+      for (const filho of filhos.get(atual.nomeChave) || []) {
         if (vistos.has(filho.chave) || filho.morto) continue;
         const minFilho = Math.min(minimo, filho.disponivel);
         const est = filho.estagio ?? 0;
@@ -583,6 +765,11 @@ function gruposDoInventario(inventario, cardsById, tipo, efeitos,
     andar(raiz, raiz.disponivel, new Set([raiz.chave]));
     grupo.linhaEstagioMax = melhor.estagio;
     grupo.linhaMinimoDisponivel = melhor.minimo;
+    // Linha completa no inventário (d1): raiz Básica e cadeia
+    // presente até pelo menos o Estágio 1 (Estágio 2 órfão, sem
+    // Estágio 1, não completa linha nenhuma — c8).
+    grupo.linhaCompleta = (raiz.estagio ?? 0) === 0
+      && melhor.estagio >= 1;
   }
   return { grupos: [...grupos.values()], ignoradas };
 }
@@ -612,6 +799,21 @@ function copiasDesejadas(grupo) {
   return 2; // Energia Especial
 }
 
+// Bônus de linha evolutiva completa (d1, 2026-12-28), em pontos
+// do marginal (abertura/concentração, ver marginal). Medido em
+// IA vs IA com sementes pareadas contra especialista Lendário,
+// desenho final: inventário realista (deck inicial + 30/80
+// pacotes, 6 cenários, 36 jogos/valor) linhas/deck 0 -> 0,67 e
+// evoluções 0 -> 1,7 com 50, vitória 36,1% -> 33,3%; coleção
+// cheia (3 tipos, 54 jogos/valor) 1 linha concentrada por tipo
+// (grama/fogo 2/2/2/2), vitória 44,4% -> 38,9%. Valores menores
+// (20-35) abriam linha singleton 1/1/1 e perdiam mais; 70 não
+// melhorou a composição realista. Ou seja: a pilha de Básicos ex
+// continua um pouco mais forte na IA atual e o bônus cobra esse
+// preço p/ o deck ter linha evolutiva de verdade; 50 é o platô.
+// 0 = comportamento anterior, só Básicos ex.
+export const BONUS_LINHA_COMPLETA_RIVAL = 50;
+
 // Monta o melhor deck de 60 só do inventário + Energias Básicas
 // grátis do tipo do rival. Determinístico: mesmo inventário, mesmo
 // deck. Evolução só entra com a linha completa no inventário e nunca
@@ -627,7 +829,14 @@ export function montarDeckRival({
   // entre os tipos. Sem essas opções é o Favorito de sempre,
   // carta por carta igual ao comportamento anterior.
   tiposEnergia = null, bonusCarta = null, repartirEnergiasBasicas = null,
+  // d1 (2026-12-28): bônus p/ abrir/completar linha evolutiva
+  // completa no inventário, contra o deck só de Básicos ex que a
+  // pontuação bruta montava. Valor calibrado em IA vs IA (ver
+  // marginal); o parâmetro fica p/ a simulação comparar valores
+  // sem editar o código.
+  bonusLinhaCompleta = BONUS_LINHA_COMPLETA_RIVAL,
 } = {}) {
+  inventario = objetoOuVazio(inventario);
   const energiaBasica = energiaBasicaDoTipo(tipo) || 'mee-001';
   if (!cardsById || !Object.keys(cardsById).length) {
     const cartas = normalizarEntradasDeck(deckAtual);
@@ -646,6 +855,13 @@ export function montarDeckRival({
     inventario, cardsById, tipo, efeitos, { tiposEnergia, bonusCarta });
   const porChave = new Map(grupos.map((g) => [g.chave, g]));
   const alocadas = new Map(grupos.map((g) => [g.chave, 0]));
+  // Nomes com grupo em mais de um estágio: o teto de 4 cópias é
+  // por nome, somando os estágios (Greninja ex Básico + Estágio 2).
+  const gruposPorNome = new Map();
+  for (const g of grupos) {
+    if (!gruposPorNome.has(g.nomeChave)) gruposPorNome.set(g.nomeChave, []);
+    gruposPorNome.get(g.nomeChave).push(g);
+  }
   const estado = {
     pokemon: 0, basicos: 0, treinadores: 0, apoiadores: 0,
     estadios: 0, energiasEspeciais: 0, aceSpec: 0, total: 0,
@@ -667,6 +883,11 @@ export function montarDeckRival({
     }
     if (estado.total >= limites.total) return false;
     if (grupo.aceSpec && estado.aceSpec >= 1) return false;
+    const mesmoNome = gruposPorNome.get(grupo.nomeChave);
+    if (mesmoNome.length > 1
+      && mesmoNome.reduce((soma, g) => soma + alocadas.get(g.chave), 0) >= 4) {
+      return false;
+    }
     if (grupo.categoria === 'pokemon') {
       if (estado.pokemon >= limites.pokemon) return false;
       // Teto de linhas: muitas linhas evolutivas diferentes (e
@@ -685,7 +906,7 @@ export function montarDeckRival({
       if (grupo.estagio >= 1) {
         // Linha completa: evolução exige o estágio anterior no
         // inventário e no deck, em quantidade >= a dela.
-        const ancestral = porChave.get(grupo.evolveFromChave);
+        const ancestral = porChave.get(grupo.ancestralChave);
         if (!ancestral || alocadas.get(ancestral.chave) <= atual) return false;
       }
     } else if (grupo.categoria === 'treinador') {
@@ -729,6 +950,33 @@ export function montarDeckRival({
           valor -= grupo.linhaMinimoDisponivel <= 1 ? 13
             : grupo.linhaMinimoDisponivel === 2 ? 5 : 0;
         }
+      }
+      if (bonusLinhaCompleta > 0 && grupo.linhaCompleta
+        && atual <= 2) {
+        // d1: linha evolutiva completa no inventário ganha bônus
+        // p/ abrir E concentrar. Só a abertura (1ª cópia de cada
+        // estágio) abria várias linhas 1/1/1 singleton — mediu
+        // pior em IA vs IA e a consistência cobra. Então: abrir a
+        // PRIMEIRA linha ganha cheio, abrir outra ganha fração
+        // decrescente, e completar/concentrar linha já aberta
+        // (evolução que entra, 2ª/3ª cópia de cada estágio) ganha
+        // fração alta — o deck fica com 1-2 linhas de verdade em
+        // vez de peças soltas. Escalado pela robustez da cadeia:
+        // linha frágil (mínimo 1) ganha pouco, linha com 3+
+        // cópias em cada estágio ganha cheio, e linha de Estágio 2
+        // ganha um pouco mais que a de Estágio 1. É o contrapeso
+        // ao Básico ex solto, que avalia alto mas entrega 2-3
+        // Prêmios por nocaute.
+        const robustez = grupo.linhaMinimoDisponivel >= 3 ? 1
+          : grupo.linhaMinimoDisponivel === 2 ? 0.75 : 0.4;
+        const linhaAberta = grupo.linhaChave
+          && estado.linhas.has(grupo.linhaChave);
+        const fracao = linhaAberta
+          ? [1, 1.2, 1][atual]
+          : (estado.linhas.size === 0 ? 1
+            : estado.linhas.size === 1 ? 0.45 : 0.2);
+        valor += bonusLinhaCompleta * robustez * fracao
+          * (grupo.linhaEstagioMax >= 2 ? 1.2 : 1);
       }
       if (atual === 0 && !estado.especies.has(grupo.chave)
         && estado.especies.size >= 8) {
@@ -842,7 +1090,7 @@ export function montarDeckRival({
   // empurrava o resto p/ Pokémon singleton e Energia em excesso).
   // No máximo 4 linhas evolutivas, 2 delas de Estágio 2.
   preencher({
-    total: 48, pokemon: 20, treinadores: 26, apoiadores: 14,
+    total: 48, pokemon: 20, treinadores: 26, apoiadores: 12,
     energiasEspeciais: 4, copias: copiasDesejadas,
     linhasEvolucao: 4, linhasEstagio2: 2,
   }, 23);
@@ -857,17 +1105,26 @@ export function montarDeckRival({
   const alvoFase2 = Math.min(48, Math.max(44, disponivelTotal));
   if (estado.total < alvoFase2) {
     const soInicial = disponivelTotal <= 48;
-    preencher({
+    const limitesFase2 = {
       total: alvoFase2,
       pokemon: soInicial ? 30 : 20,
       treinadores: soInicial ? 34 : 28,
-      apoiadores: soInicial ? 20 : 14,
+      apoiadores: soInicial ? 20 : 12,
       energiasEspeciais: soInicial ? 8 : 4,
       linhasEvolucao: soInicial ? 99 : 5,
       linhasEstagio2: soInicial ? 99 : 3,
       copias: (grupo) => (grupo.aceSpec ? 1
         : grupo.tipoTreinador === 'estadio' ? 3 : 4),
-    }, 15);
+    };
+    preencher(limitesFase2, 15);
+    // Inventário esparso: carta utilizável fraca ainda é melhor
+    // que a 20ª Energia Básica (auditoria 2026-12-28). Treinador
+    // morto por tipo/dono continua fora: o marginal dele é
+    // negativo, abaixo deste limiar também.
+    if (estado.total < alvoFase2) {
+      preencher({ ...limitesFase2,
+        energiasEspeciais: estado.energiasEspeciais }, 8);
+    }
   }
   // Acerto do Doce Raro: a montagem gulosa pode abrir a linha de
   // Estágio 2 depois de já ter passado pelo Doce Raro (ou nunca
@@ -883,11 +1140,11 @@ export function montarDeckRival({
         while (alocadas.get(g.chave) > 0) alocar(g, -1);
       }
       preencher({
-        total: 48, pokemon: 20, treinadores: 28, apoiadores: 14,
-        energiasEspeciais: 4, linhasEvolucao: 5, linhasEstagio2: 3,
+        total: 48, pokemon: 20, treinadores: 28, apoiadores: 12,
+        energiasEspeciais: estado.energiasEspeciais, linhasEvolucao: 5, linhasEstagio2: 3,
         copias: (grupo) => (grupo.aceSpec ? 1
           : grupo.tipoTreinador === 'estadio' ? 3 : 4),
-      }, 15);
+      }, 8);
     } else if (estado.linhasEstagio2.size && !docesNoDeck) {
       const doce = doces.sort((a, b) => b.disponivel - a.disponivel)[0];
       const querer = doce ? Math.min(2, doce.disponivel) : 0;
@@ -904,16 +1161,79 @@ export function montarDeckRival({
       }
     }
   }
+  // Acerto de requisito no deck (auditoria deckbuilding
+  // 2026-12-28): Treinador cujo alvo não entrou no deck montado
+  // (N's PP Up sem Pokémon do N, Rosa sem Estágio 2, fóssil sem a
+  // evolução dele) é carta morta mesmo existindo alvo no
+  // inventário. Sai e o espaço é repreenchido; o grupo fica morto
+  // nesta montagem p/ não voltar no repreenchimento.
+  for (let volta = 0; volta < 2; volta++) {
+    const noDeck = grupos.filter((g) => alocadas.get(g.chave) > 0);
+    const contextoDeck = {
+      nomesPokemon: new Set(noDeck
+        .filter((g) => g.categoria === 'pokemon').map((g) => g.nome)),
+      temMega: noDeck.some((g) => g.categoria === 'pokemon' && g.mega),
+      temEx: noDeck.some((g) => g.categoria === 'pokemon' && g.ex),
+      temEstagio1: noDeck.some(
+        (g) => g.categoria === 'pokemon' && g.estagio === 1),
+      // c8 também no deck: Estágio 2 só sustenta Doce Raro/
+      // Treinador de Estágio 2 com o Estágio 1 dele no deck.
+      temEstagio2: noDeck.some(
+        (g) => g.categoria === 'pokemon' && g.estagio === 2
+          && noDeck.some((p) => p.categoria === 'pokemon'
+            && p.estagio === 1 && p.nomeChave === g.evolveFromChave)),
+      donos: donosDoCatalogo(cardsById),
+    };
+    const mortosDeck = noDeck.filter((g) => {
+      if (g.categoria !== 'treinador') return false;
+      if (treinadorRequisitoImpossivel(g.card, contextoDeck)) return true;
+      // Fóssil sem a evolução dele no deck só fica se o deck está
+      // curto de Básico (ele mesmo joga como Básico de 60 HP).
+      return g.tipoTreinador === 'fossil' && estado.basicos >= 8
+        && !noDeck.some((p) => p.categoria === 'pokemon'
+          && p.evolveFromChave === g.nomeChave);
+    });
+    if (!mortosDeck.length) break;
+    for (const g of mortosDeck) {
+      while (alocadas.get(g.chave) > 0) alocar(g, -1);
+      g.morto = true;
+    }
+    preencher({
+      total: 48, pokemon: 20, treinadores: 28, apoiadores: 12,
+      energiasEspeciais: estado.energiasEspeciais, linhasEvolucao: 5, linhasEstagio2: 3,
+      copias: (grupo) => (grupo.aceSpec ? 1
+        : grupo.tipoTreinador === 'estadio' ? 3 : 4),
+    }, 8);
+  }
   // Garantia de Básicos: se a pontuação deixou o deck sem Básico
   // suficiente havendo Básico no inventário, entra o melhor deles
   // (trocando pelo Treinador/Energia Especial mais fraco se preciso).
   const basicosDisponiveis = grupos
     .filter((g) => g.categoria === 'pokemon' && g.estagio === 0 && !g.morto)
     .reduce((s, g) => s + g.disponivel, 0);
+  // A garantia/reserva aloca direto, fora do elegivel: precisa
+  // respeitar os mesmos tetos duros dele. Sem isso, Greninja ex
+  // Básico x4 entrava por cima do Greninja ex Estágio 2 x2 já no
+  // deck (6 cópias do mesmo nome, deck inválido que nenhum dos
+  // três candidatos conseguia usar — auditoria Rival 2026-12-28).
+  const podeAlocarGarantia = (grupo, { reservaMorta = false } = {}) => {
+    if (alocadas.get(grupo.chave) >= grupo.disponivel) return false;
+    if (!reservaMorta
+      && alocadas.get(grupo.chave) >= grupo.utilizavelDisponivel) {
+      return false;
+    }
+    if (grupo.aceSpec && estado.aceSpec >= 1) return false;
+    const mesmoNome = gruposPorNome.get(grupo.nomeChave);
+    if (mesmoNome.length > 1
+      && mesmoNome.reduce((soma, g) => soma + alocadas.get(g.chave), 0) >= 4) {
+      return false;
+    }
+    return true;
+  };
   while (estado.basicos < Math.min(8, basicosDisponiveis)) {
     const candidato = grupos
       .filter((g) => g.categoria === 'pokemon' && g.estagio === 0 && !g.morto
-        && alocadas.get(g.chave) < g.disponivel)
+        && podeAlocarGarantia(g))
       .sort((a, b) => b.pontuacao - a.pontuacao
         || a.chave.localeCompare(b.chave))[0];
     if (!candidato) break;
@@ -931,7 +1251,7 @@ export function montarDeckRival({
   if (estado.basicos === 0) {
     const reserva = grupos
       .filter((g) => g.categoria === 'pokemon' && g.estagio === 0
-        && alocadas.get(g.chave) < g.disponivel)
+        && podeAlocarGarantia(g, { reservaMorta: true }))
       .sort((a, b) => b.pontuacao - a.pontuacao
         || a.chave.localeCompare(b.chave))[0];
     if (reserva) {
@@ -1049,8 +1369,9 @@ function composicaoDoDeck(cartas, cardsById) {
 //      as cartas e completa com parecido em função onde falta
 //      (mesmo estágio/tipo, mesmo tipo de Treinador, Energia
 //      coerente), preferindo arquétipo forte contra o deck do
-//      jogador. Lista que ele mal tem vira molde fraco: a avaliação
-//      desconta a parte que não veio da lista, e ela perde sozinha.
+//      jogador. Lista que ele mal tem vira molde fraco: abaixo da
+//      fidelidade mínima (d5) nem concorre; acima dela, a avaliação
+//      desconta a parte que não veio da lista.
 //
 // A escolha compara os três NO CONFRONTO com o deck ativo do
 // jogador, não só força solta:
@@ -1073,6 +1394,13 @@ export const TIPOS_DECK_RIVAL = ['favorito', 'modular', 'competitivo'];
 // Diferença mínima (pontos de confronto) p/ trocar de deck: abaixo
 // disso é empate/colado e o atual fica.
 export const HISTERESE_RIVAL = 12;
+// Fidelidade mínima do molde p/ o Competitivo concorrer (d5,
+// 2026-12-28): abaixo de metade da lista vinda do molde, o deck é
+// substituto avulso fingindo ser o arquétipo — o candidato é
+// descartado em montarDeckCompetitivoRival e, se nenhum passar, o
+// Competitivo não concorre (null). Mesmo piso que o auto-deck já
+// usava p/ aceitar candidato competitivo.
+export const FIDELIDADE_MINIMA_COMPETITIVO_RIVAL = 0.5;
 // Pesos do confronto (pontos somados à força avaliada):
 // - coberturaFraqueza: fração do peso atacante do rival cujo tipo
 //   é a Fraqueza das principais do jogador (ponderado pelo peso
@@ -1488,6 +1816,7 @@ export function montarDeckModularRival({
   inventario = {}, tipo = null, cardsById = null, efeitos = null,
   deckJogador = [], perfilJogador = null,
 } = {}) {
+  inventario = objetoOuVazio(inventario);
   const perfil = perfilJogador
     || perfilConfrontoDeck(deckJogador, { cardsById: cardsById || {} });
   const tiposEnergia = cardsById
@@ -1505,8 +1834,18 @@ export function montarDeckModularRival({
 
 // ---------- deck Competitivo do rival (v0.14) ----------
 
-// Inventário dele agrupado por nome (a regra de cópias e o molde são
-// por nome: arte diferente da mesma carta serve igual). Só cartas do
+// Chave do grupo de uma carta: nome + estágio p/ Pokémon (mesmo
+// nome com arte Básica e de evolução são grupos diferentes; o teto
+// de 4 por nome é aplicado somando os grupos).
+function chaveGrupoDe(card) {
+  const caract = caracteristicasCarta(card);
+  if (!caract) return null;
+  return caract.categoria === 'pokemon'
+    ? `${caract.chaveNome}#${caract.estagio ?? 0}` : caract.chaveNome;
+}
+
+// Inventário dele agrupado por nome+estágio (arte diferente da
+// mesma carta/estágio serve igual p/ o molde). Só cartas do
 // catálogo, fora Energia Básica e fora a lista oculta da IA.
 function inventarioPorNome(inventario, cardsById, efeitos) {
   const porNome = new Map();
@@ -1516,10 +1855,12 @@ function inventarioPorNome(inventario, cardsById, efeitos) {
     if (!quantidade || !card || cartaProibidaIA(id)) continue;
     if (isBasicEnergyEntry(id, card)) continue;
     const caract = caracteristicasCarta(card);
-    const chave = caract.chaveNome || id;
+    const chave = chaveGrupoDe(card) || id;
     if (!porNome.has(chave)) {
       porNome.set(chave, {
-        chave, nome: card.name, card, ids: [], total: 0,
+        chave, nomeChave: caract.chaveNome || id,
+        nome: card.name, card, ids: [], total: 0,
+        requisitoImpossivel: false,
         pontuacaoCard: -Infinity, caract, bonusConfronto: 0,
         // Índice p/ substituto (v0.14.1): só grupo da mesma
         // categoria/estágio (ou tipo de Treinador) pode substituir.
@@ -1544,10 +1885,22 @@ function inventarioPorNome(inventario, cardsById, efeitos) {
           ? `treinador:${caract.tipoTreinador}` : 'energia';
     }
   }
+  const contextoInv = contextoInventario(inventario, cardsById);
   for (const grupo of porNome.values()) {
     grupo.ids.sort((a, b) => b.pontuacao - a.pontuacao
       || a.id.localeCompare(b.id));
     grupo.total = Math.min(4, grupo.total);
+    // Substituto/completamento com requisito impossível no
+    // inventário (dono/Mega/Estágio 2 ausente) não entra; carta
+    // do molde em si é preservada (fidelidade manda).
+    grupo.requisitoImpossivel = grupo.caract.categoria === 'treinador'
+      && treinadorRequisitoImpossivel(grupo.card, contextoInv);
+    // c8: Doce Raro sem Estágio 2 com Estágio 1 no inventário é
+    // ignorado até vindo do molde (o Estágio 2 órfão já não entra
+    // pela linha; o Doce sozinho seria carta morta). Outros
+    // Treinadores do molde continuam preservados pela fidelidade.
+    grupo.doceSemLinha = Boolean(grupo.caract.doceRaro)
+      && !contextoInv.temEstagio2;
   }
   return porNome;
 }
@@ -1699,7 +2052,7 @@ function montarCandidatoCompetitivo(lista, {
     .filter((e) => !isBasicEnergyEntry(e.id, cardsById[e.id])
       && categoriaDaCarta(cardsById[e.id]) === 'energia')
     .reduce((s, e) => s + Math.min(e.quantidade,
-      porNome.get(caracteristicasCarta(cardsById[e.id]).chaveNome)?.total || 0), 0);
+      porNome.get(chaveGrupoDe(cardsById[e.id]))?.total || 0), 0);
   const basicasAlvo = Math.max(basicasDaLista,
     Math.min(16, 10 - especiaisDoMoldeQueEleTem));
   const alvoNaoBasica = 60 - basicasAlvo;
@@ -1709,10 +2062,25 @@ function montarCandidatoCompetitivo(lista, {
   const faltas = []; // { card, quantidade } do molde sem carta dele
 
   const copiasAncestral = (card) => {
-    const chave = caracteristicasCarta(card)?.evolveFromChave;
-    if (!chave) return Infinity;
-    return noDeck.get(chave)?.quantidade || 0;
+    const caract = caracteristicasCarta(card);
+    if (!caract?.evolveFromChave) return Infinity;
+    const alvo = `${caract.evolveFromChave}#${(caract.estagio ?? 1) - 1}`;
+    return noDeck.get(alvo)?.quantidade
+      ?? noDeck.get(caract.evolveFromChave)?.quantidade ?? 0;
   };
+  // Nomes que são ancestral de algum grupo do inventário: a arte
+  // de passagem pode não atacar com as Energias da lista e mesmo
+  // assim é o caminho da evolução (Kirlia -> Mega Gallade ex).
+  const nomesAncestrais = new Set([...porNome.values()]
+    .map((g) => g.caract.evolveFromChave).filter(Boolean));
+  const nomesMultiplos = new Set();
+  {
+    const vistos = new Set();
+    for (const g of porNome.values()) {
+      if (vistos.has(g.nomeChave)) nomesMultiplos.add(g.nomeChave);
+      vistos.add(g.nomeChave);
+    }
+  }
   // v0.14.4: Pokémon morto p/ as Energias da lista (nem ataca, nem
   // apoia pela habilidade) não entra — nem vindo do molde (a falta
   // vira substituto) nem como substituto/completamento.
@@ -1722,6 +2090,7 @@ function montarCandidatoCompetitivo(lista, {
   // pode entrar, e ela entra primeiro na emissão).
   const copiasUtilizaveis = (grupo) => {
     if (grupo.caract.categoria !== 'pokemon') return grupo.total;
+    if (nomesAncestrais.has(grupo.nomeChave)) return grupo.total;
     let valor = cacheUtilizavel.get(grupo.chave);
     if (valor === undefined) {
       valor = grupo.ids.reduce((s, { id, quantidade }) => s
@@ -1738,6 +2107,12 @@ function montarCandidatoCompetitivo(lista, {
     if (caract.aceSpec) limite = Math.min(limite, 1 - aceSpecNoDeck);
     if (caract.categoria === 'pokemon' && caract.estagio >= 1) {
       limite = Math.min(limite, copiasAncestral(grupo.card) - atual);
+    }
+    if (nomesMultiplos.has(grupo.nomeChave)) {
+      const mesmoNome = [...noDeck.values()]
+        .filter((x) => x.grupo.nomeChave === grupo.nomeChave)
+        .reduce((soma, x) => soma + x.quantidade, 0);
+      limite = Math.min(limite, 4 - mesmoNome);
     }
     return Math.max(0, Math.min(quantidade, limite));
   };
@@ -1761,8 +2136,14 @@ function montarCandidatoCompetitivo(lista, {
     .sort((a, b) => {
       const ca = cardsById[a.id];
       const cb = cardsById[b.id];
-      const ordem = { pokemon: 0, treinador: 1, energia: 2 };
-      return ordem[categoriaDaCarta(ca)] - ordem[categoriaDaCarta(cb)]
+      // Fóssil é o "Básico" da evolução dele (Cranidos/Shieldon...):
+      // entra antes dos Pokémon, senão a evolução do molde era
+      // processada sem ancestral no deck, virava falta e a lista
+      // que ele tinha inteira saía com fidelidade < 1 (auditoria
+      // Rival 2026-12-28).
+      const ordem = (card) => (tipoTreinador(card) === 'fossil' ? 0
+        : { pokemon: 1, treinador: 2, energia: 3 }[categoriaDaCarta(card)]);
+      return ordem(ca) - ordem(cb)
         || (estagioDaCarta(ca) ?? 9) - (estagioDaCarta(cb) ?? 9)
         || a.id.localeCompare(b.id);
     });
@@ -1771,8 +2152,13 @@ function montarCandidatoCompetitivo(lista, {
   for (const e of naoBasicas) {
     const card = cardsById[e.id];
     copiasMoldeTotal += e.quantidade;
-    const grupo = porNome.get(caracteristicasCarta(card).chaveNome);
-    const entram = grupo ? podeEntrar(grupo, e.quantidade) : 0;
+    const grupo = porNome.get(chaveGrupoDe(card));
+    // c8: Doce Raro sem Estágio 2 com Estágio 1 no inventário nem
+    // vindo do molde entra (vira falta e o substituto ocupa o
+    // lugar); Estágio 2 órfão já é barrado pelo teto do ancestral
+    // em podeEntrar.
+    const entram = grupo && !grupo.doceSemLinha
+      ? podeEntrar(grupo, e.quantidade) : 0;
     if (entram) {
       colocar(grupo, entram, true);
       copiasDoMolde += entram;
@@ -1814,7 +2200,8 @@ function montarCandidatoCompetitivo(lista, {
       let melhor = null;
       let melhorValor = -Infinity;
       for (const grupo of candidatosFalta) {
-        if (grupo.chave === caractFalta.chaveNome) continue;
+        if (grupo.chave === chaveGrupoDe(falta.card)) continue;
+        if (grupo.requisitoImpossivel) continue;
         let semelhanca = semelhancasFalta?.get(grupo.chave);
         if (semelhanca === undefined) {
           semelhanca = semelhancaSubstituto(
@@ -1829,12 +2216,10 @@ function montarCandidatoCompetitivo(lista, {
           + semelhanca
           + grupo.bonusConfronto
           // Consistência também no substituto (o molde em si é
-          // preservado): repetir busca/compra ou a mesma linha vale
-          // mais que espalhar singleton; o resto espalha de leve.
-          + (grupo.caract.buscaCompra || grupo.caract.doceRaro
-            || (grupo.caract.categoria === 'pokemon'
-              && grupo.caract.estagio >= 1)
-            ? jaNoDeck * 5 : -jaNoDeck * 2);
+          // preservado): repetir a mesma carta vale mais que
+          // espalhar singleton (auditoria 2026-12-28: o desconto
+          // antigo gerava 7-10 Treinadores singleton no deck).
+          + jaNoDeck * 12;
         if (valor > melhorValor
           || (valor === melhorValor && melhor
             && grupo.chave < melhor.chave)) {
@@ -1859,9 +2244,27 @@ function montarCandidatoCompetitivo(lista, {
   // válido sempre, nunca carta de fora.
   if (totalNaoBasica < alvoNaoBasica) {
     const candidatos = [...porNome.values()]
+      .filter((grupo) => !grupo.requisitoImpossivel)
       .map((grupo) => [pontuacaoGrupoTipos(grupo, efeitos, tiposEnergiaDeck, chaveTiposDeck), grupo])
       .sort((a, b) => b[0] - a[0] || a[1].chave.localeCompare(b[1].chave))
       .map(([, grupo]) => grupo);
+    // Primeira passada respeita a proporção do molde: sem teto, o
+    // completamento enchia o deck de Básico ex singleton (33
+    // Pokémon num inventário esparso). Só se ainda faltar carta é
+    // que a segunda passada libera qualquer categoria — fechar
+    // 60 válido continua mandando.
+    const pokemonDoMolde = naoBasicas
+      .filter((e) => categoriaDaCarta(cardsById[e.id]) === 'pokemon')
+      .reduce((s, e) => s + e.quantidade, 0);
+    const pokemonNoDeck = () => [...noDeck.values()]
+      .filter((x) => x.grupo.caract.categoria === 'pokemon')
+      .reduce((s, x) => s + x.quantidade, 0);
+    for (const grupo of candidatos) {
+      if (totalNaoBasica >= alvoNaoBasica) break;
+      if (grupo.caract.categoria === 'pokemon'
+        && pokemonNoDeck() >= pokemonDoMolde + 4) continue;
+      colocar(grupo, podeEntrar(grupo, alvoNaoBasica - totalNaoBasica), false);
+    }
     for (const grupo of candidatos) {
       if (totalNaoBasica >= alvoNaoBasica) break;
       colocar(grupo, podeEntrar(grupo, alvoNaoBasica - totalNaoBasica), false);
@@ -1953,8 +2356,7 @@ function montarCandidatoCompetitivo(lista, {
   // linha evolutiva — é a medida de "quanto da lista ele já tem".
   let possuidasMolde = 0;
   for (const e of naoBasicas) {
-    const grupo = porNome.get(
-      caracteristicasCarta(cardsById[e.id]).chaveNome);
+    const grupo = porNome.get(chaveGrupoDe(cardsById[e.id]));
     possuidasMolde += Math.min(e.quantidade, grupo?.total || 0);
   }
   return {
@@ -1985,13 +2387,17 @@ function montarCandidatoCompetitivo(lista, {
 // momento, então lista baixada entra na próxima reavaliação sem
 // nenhum cadastro extra) e fica com o molde de melhor avaliação no
 // confronto, já descontada a infidelidade (parte que não veio da
-// lista) e com um bônus pequeno pela colocação da lista. Sem lista
-// utilizável, devolve null e o Competitivo simplesmente não concorre.
+// lista) e com um bônus pequeno pela colocação da lista. Candidato
+// com fidelidade abaixo de FIDELIDADE_MINIMA_COMPETITIVO_RIVAL nem
+// concorre (d5); sem lista utilizável acima do piso, devolve null
+// e o Competitivo simplesmente não concorre.
 export function montarDeckCompetitivoRival({
   inventario = {}, tipo = null, cardsById = null, efeitos = null,
   deckJogador = [], perfilJogador = null, listasCompetitivas = [],
 } = {}) {
-  if (!cardsById || !listasCompetitivas?.length) return null;
+  if (!cardsById || !Array.isArray(listasCompetitivas)
+    || !listasCompetitivas.length) return null;
+  inventario = objetoOuVazio(inventario);
   const perfil = perfilJogador
     || perfilConfrontoDeck(deckJogador, { cardsById });
   const porNome = inventarioPorNome(inventario, cardsById, efeitos);
@@ -2018,7 +2424,12 @@ export function montarDeckCompetitivoRival({
       perfilJogador: perfil, porNome, baldes, cacheSemelhanca,
       basicosDisponiveisInventario,
     });
-    if (!candidato) continue;
+    // d5: molde abaixo da fidelidade mínima não concorre, mesmo
+    // que os substitutos fechem um deck válido forte no confronto.
+    if (!candidato
+      || candidato.fidelidade < FIDELIDADE_MINIMA_COMPETITIVO_RIVAL) {
+      continue;
+    }
     const avaliacao = avaliarConfrontoRival(candidato.cartas, {
       deckJogador, cardsById, efeitos, perfilJogador: perfil,
     });
@@ -2064,7 +2475,7 @@ function assinaturaTresDecks({ inventario, tipo, deckJogador, listas }) {
     .map((id) => `${id}:${collectionCount(inventario, id)}`).join(',');
   const deck = normalizarEntradasDeck(deckJogador)
     .map((e) => `${e.id}:${e.quantidade}`).join(',');
-  const bib = (listas || []).map((lista) => [
+  const bib = (Array.isArray(listas) ? listas : []).map((lista) => [
     lista?.id || '', lista?.arquetipo || lista?.arquetipoId || '',
     lista?.colocacao || '',
     normalizarEntradasDeck(lista?.cartas)
@@ -2076,6 +2487,7 @@ export function montarTresDecksRival({
   inventario = {}, tipo = null, cardsById = null, efeitos = null,
   deckJogador = [], listasCompetitivas = [],
 } = {}) {
+  inventario = objetoOuVazio(inventario);
   let cacheAssinaturas = null;
   let assinatura = null;
   if (cardsById && typeof cardsById === 'object') {
@@ -2092,7 +2504,7 @@ export function montarTresDecksRival({
       inventario, tipo, deckJogador, listas: listasCompetitivas,
     });
     const prontos = cacheAssinaturas.get(assinatura);
-    if (prontos) return prontos;
+    if (prontos) return structuredClone(prontos);
   }
   const candidatos = montarTresDecksRivalSemCache({
     inventario, tipo, cardsById, efeitos, deckJogador,
@@ -2100,7 +2512,7 @@ export function montarTresDecksRival({
   });
   if (cacheAssinaturas) {
     if (cacheAssinaturas.size > 4) cacheAssinaturas.clear();
-    cacheAssinaturas.set(assinatura, candidatos);
+    cacheAssinaturas.set(assinatura, structuredClone(candidatos));
   }
   return candidatos;
 }
@@ -2163,7 +2575,12 @@ export function escolherDeckRival(candidatos, tipoAtual = 'favorito') {
   if (!validos.length) {
     return { escolhido: null, trocou: false, motivo: 'sem-candidato-valido' };
   }
-  const melhor = [...validos].sort((a, b) => b.confronto - a.confronto
+  // Confronto não-finito (NaN de conta/campo malformado) vale
+  // -infinito: antes ele vencia a ordenação e a histerese nunca
+  // trocava, porque toda comparação com NaN é falsa.
+  const confrontoDe = (c) => (Number.isFinite(c.confronto)
+    ? c.confronto : -Infinity);
+  const melhor = [...validos].sort((a, b) => confrontoDe(b) - confrontoDe(a)
     || TIPOS_DECK_RIVAL.indexOf(a.tipo) - TIPOS_DECK_RIVAL.indexOf(b.tipo))[0];
   const atual = validos.find((c) => c.tipo === tipoAtual) || null;
   if (!atual) {
@@ -2173,7 +2590,7 @@ export function escolherDeckRival(candidatos, tipoAtual = 'favorito') {
   if (melhor.tipo === atual.tipo) {
     return { escolhido: atual, trocou: false, motivo: 'atual-e-o-melhor' };
   }
-  if (melhor.confronto > atual.confronto + HISTERESE_RIVAL) {
+  if (confrontoDe(melhor) > confrontoDe(atual) + HISTERESE_RIVAL) {
     return { escolhido: melhor, trocou: true, motivo: 'desafiante-melhor' };
   }
   return { escolhido: atual, trocou: false, motivo: 'histerese' };
@@ -2187,12 +2604,12 @@ export function normalizarDeckEscolhidoRival(valor) {
     ? valor.tipo : 'favorito';
   return {
     tipo,
-    arquetipo: tipo === 'competitivo' ? (valor?.arquetipo || null) : null,
-    listaId: tipo === 'competitivo' ? (valor?.listaId || null) : null,
-    gatilho: valor?.gatilho || null,
-    confronto: Number.isFinite(Number(valor?.confronto))
-      ? Number(valor.confronto) : null,
-    avaliacoes: valor?.avaliacoes && typeof valor.avaliacoes === 'object'
+    arquetipo: tipo === 'competitivo' ? textoOuNull(valor?.arquetipo) : null,
+    listaId: tipo === 'competitivo' ? textoOuNull(valor?.listaId) : null,
+    gatilho: textoOuNull(valor?.gatilho),
+    confronto: typeof valor?.confronto === 'number'
+      && Number.isFinite(valor.confronto) ? valor.confronto : null,
+    avaliacoes: ehObjeto(valor?.avaliacoes)
       ? clonar(valor.avaliacoes) : null,
   };
 }
@@ -2281,7 +2698,15 @@ export function evoluirDeckRival(rival, {
   cardsById = null, efeitos = null, contexto = null,
 } = {}) {
   const atual = normalizarRival(rival);
-  if (!cardsById) return { rival: atual, mudancasDeck: null, montagem: null };
+  if (!cardsById || !Object.keys(cardsById).length) {
+    // Sem catálogo não reconstruiu nada: marca pendente p/ a aba
+    // do Rival/batalha reavaliarem quando houver catálogo, em vez
+    // de o deck ficar velho em silêncio (auditoria Rival).
+    return {
+      rival: { ...atual, reavaliacaoPendente: true },
+      mudancasDeck: null, montagem: null,
+    };
+  }
   if (contexto) {
     const reavaliado = reavaliarDecksRival(atual, {
       cardsById, efeitos,
@@ -2303,7 +2728,21 @@ export function evoluirDeckRival(rival, {
     cardsById, efeitos, deckAtual: atual.deck,
   });
   const mudancasDeck = diferencaDecks(atual.deck, montagem.cartas);
-  const novo = { ...atual, deck: montagem.cartas };
+  // Sem contexto o deck em uso passa a ser o Favorito: o
+  // deckEscolhido gravado tem que dizer isso (antes continuava
+  // "modular/competitivo" sobre um deck Favorito, e a histerese
+  // da próxima reavaliação comparava contra o tipo errado). A
+  // pendência fica marcada: os três decks ainda não foram
+  // avaliados contra o deck do jogador.
+  const novo = {
+    ...atual,
+    deck: montagem.cartas,
+    deckEscolhido: normalizarDeckEscolhidoRival({
+      tipo: 'favorito',
+      gatilho: atual.deckEscolhido?.gatilho || null,
+    }),
+    reavaliacaoPendente: true,
+  };
   if (mudancasDeck.totalAlterado || mudancasDeck.sairam.length) {
     novo.deckAnterior = atual.deck;
   }
@@ -2317,16 +2756,23 @@ function estatisticasPadrao(rival) {
     ? rival.historicoPacotes : [];
   const trocas = Array.isArray(rival?.historicoTrocas)
     ? rival.historicoTrocas : [];
-  const atuais = rival?.estatisticas || {};
-  return {
+  const atuais = objetoOuVazio(rival?.estatisticas);
+  const saida = {
     ...atuais,
     pacotesAbertos: inteiroNaoNegativo(atuais.pacotesAbertos) || historico.length,
     cartasRecebidas: inteiroNaoNegativo(atuais.cartasRecebidas)
-      || historico.reduce((s, p) => s + (p?.cartas?.length || 0), 0),
+      || historico.reduce((s, p) => s + (Array.isArray(p?.cartas)
+        ? p.cartas.length : 0), 0),
     cartasNovas: inteiroNaoNegativo(atuais.cartasNovas),
     excedentesGerados: inteiroNaoNegativo(atuais.excedentesGerados),
     trocas: inteiroNaoNegativo(atuais.trocas) || trocas.length,
   };
+  // Vitórias/derrotas contra o jogador (save.js) também saneadas:
+  // texto/negativo/gigante não vai p/ a tela nem p/ a próxima soma.
+  for (const campo of ['vitorias', 'derrotas']) {
+    if (campo in saida) saida[campo] = inteiroNaoNegativo(saida[campo]);
+  }
+  return saida;
 }
 
 // Rival de qualquer save -> formato completo atual, sem mutar a
@@ -2334,10 +2780,10 @@ function estatisticasPadrao(rival) {
 // o inventário é derivado das cartas não-Energia do deck, que é de
 // onde ele partiu. Campos desconhecidos são preservados.
 export function normalizarRival(rival, { cardsById = null } = {}) {
-  const base = rival && typeof rival === 'object' ? rival : {};
+  const base = objetoOuVazio(rival);
   const deck = normalizarEntradasDeck(base.deck);
-  let inventario = normalizeCollection(base.inventario);
-  let excedentes = normalizeCollection(base.excedentes);
+  let inventario = normalizeCollection(objetoOuVazio(base.inventario));
+  let excedentes = normalizeCollection(objetoOuVazio(base.excedentes));
   if (!Object.keys(inventario).length && deck.length) {
     const derivado = {};
     for (const e of deck) {
@@ -2356,17 +2802,22 @@ export function normalizarRival(rival, { cardsById = null } = {}) {
     // histórico de pacotes não é mais clonado fundo a cada
     // normalização; quem acrescenta pacote/troca cria lista nova.
     ...base,
-    nome: base.nome || 'Rival',
-    tipo: normalizarTipo(base.tipo) || base.tipo || null,
+    nome: textoOuNull(base.nome) || 'Rival',
+    // Tipo fora dos três iniciais (objeto/texto qualquer de save
+    // editado) vira null, não é preservado p/ quebrar Energia/
+    // pontuação depois; o montador já cai p/ a Energia padrão.
+    tipo: normalizarTipo(base.tipo),
     inventario,
     excedentes,
     deck,
-    deckAnterior: base.deckAnterior
+    deckAnterior: Array.isArray(base.deckAnterior)
       ? normalizarEntradasDeck(base.deckAnterior) : null,
+    // Entrada null/texto no histórico derrubava o resumo da aba
+    // do Rival; só objeto fica (mesma regra do save.js).
     historicoPacotes: Array.isArray(base.historicoPacotes)
-      ? [...base.historicoPacotes] : [],
+      ? base.historicoPacotes.filter(ehObjeto) : [],
     historicoTrocas: Array.isArray(base.historicoTrocas)
-      ? [...base.historicoTrocas] : [],
+      ? base.historicoTrocas.filter(ehObjeto) : [],
     pacotesCredito: inteiroNaoNegativo(base.pacotesCredito),
     estatisticas: estatisticasPadrao(base),
     // v0.14 (aditivo): qual dos três decks ele está usando; save
@@ -2379,7 +2830,7 @@ export function normalizarRival(rival, { cardsById = null } = {}) {
     // apertar Começar batalha contra ele. Save antigo sem o campo
     // nasce pendente — seguro: reavalia no primeiro desses momentos.
     reavaliacaoPendente: base.reavaliacaoPendente === false ? false : true,
-    reavaliacaoGatilho: base.reavaliacaoGatilho || null,
+    reavaliacaoGatilho: textoOuNull(base.reavaliacaoGatilho),
   };
 }
 
@@ -2391,7 +2842,8 @@ export function marcarReavaliacaoPendenteRival(rival, gatilho = null) {
   return {
     ...atual,
     reavaliacaoPendente: true,
-    reavaliacaoGatilho: gatilho || atual.reavaliacaoGatilho || null,
+    reavaliacaoGatilho: textoOuNull(gatilho)
+      || atual.reavaliacaoGatilho || null,
   };
 }
 export function rivalReavaliacaoPendente(rival) {
@@ -2430,7 +2882,7 @@ export function inicializarRival({
     }).cartas
     : cartasIniciais;
   return {
-    nome: nome || 'Rival',
+    nome: textoOuNull(nome) || 'Rival',
     tipo: tipoRival,
     inventario,
     excedentes,
@@ -2473,14 +2925,21 @@ export function registrarPacoteRival(rival, pacote, opcoes = {}) {
     // as opcoes eram ignoradas quando o pacote era objeto e o deck
     // dele só reconstruía na batalha).
   } = Array.isArray(pacote)
-    ? { ...opcoes, itens: pacote }
-    : { ...opcoes, ...(pacote || {}) };
+    ? { ...objetoOuVazio(opcoes), itens: pacote }
+    : { ...objetoOuVazio(opcoes), ...objetoOuVazio(pacote) };
   const antes = normalizarRival(rival, { cardsById });
 
   const itens = [];
   const ignoradas = [];
-  for (const item of itensBrutos || []) {
-    if (!item?.id) continue;
+  for (const item of Array.isArray(itensBrutos) ? itensBrutos : []) {
+    if (typeof item?.id !== 'string' || !item.id) continue;
+    // Quantidade zero/negativa não inventa carta (antes virava 1);
+    // gigante tem teto de sanidade — pacote real tem ~10 cartas e
+    // o histórico guarda uma entrada por cópia, então quantidade
+    // absurda estourava memória/save (auditoria Rival 2026-12-28).
+    const quantidade = item.quantidade === undefined
+      ? 1 : Math.min(10000, inteiroNaoNegativo(item.quantidade));
+    if (!quantidade) continue;
     if (isBasicEnergyEntry(item.id, cardsById?.[item.id])) {
       ignoradas.push(item.id);
       continue;
@@ -2488,7 +2947,7 @@ export function registrarPacoteRival(rival, pacote, opcoes = {}) {
     itens.push({
       id: item.id,
       variante: item.variante || 'normal',
-      quantidade: inteiroNaoNegativo(item.quantidade ?? 1) || 1,
+      quantidade,
     });
   }
 
@@ -2508,12 +2967,16 @@ export function registrarPacoteRival(rival, pacote, opcoes = {}) {
       ? antes.pacotesCredito - 1 : antes.pacotesCredito,
     estatisticas: {
       ...antes.estatisticas,
-      pacotesAbertos: antes.estatisticas.pacotesAbertos + 1,
-      cartasRecebidas: antes.estatisticas.cartasRecebidas
-        + itens.reduce((s, i) => s + i.quantidade, 0),
-      cartasNovas: antes.estatisticas.cartasNovas + novas.length,
-      excedentesGerados: antes.estatisticas.excedentesGerados
-        + descartadas.reduce((s, d) => s + d.quantidade, 0),
+      pacotesAbertos: Math.min(Number.MAX_SAFE_INTEGER,
+        antes.estatisticas.pacotesAbertos + 1),
+      cartasRecebidas: Math.min(Number.MAX_SAFE_INTEGER,
+        antes.estatisticas.cartasRecebidas
+        + itens.reduce((s, i) => s + i.quantidade, 0)),
+      cartasNovas: Math.min(Number.MAX_SAFE_INTEGER,
+        antes.estatisticas.cartasNovas + novas.length),
+      excedentesGerados: Math.min(Number.MAX_SAFE_INTEGER,
+        antes.estatisticas.excedentesGerados
+        + descartadas.reduce((s, d) => s + d.quantidade, 0)),
     },
   };
 
@@ -2521,13 +2984,18 @@ export function registrarPacoteRival(rival, pacote, opcoes = {}) {
   let pontuacaoDeck = null;
   if (adiarReavaliacao) {
     novo.reavaliacaoPendente = true;
-    novo.reavaliacaoGatilho = contexto?.gatilho || 'pacote';
+    novo.reavaliacaoGatilho = textoOuNull(contexto?.gatilho) || 'pacote';
   } else if (cardsById) {
     const evoluido = evoluirDeckRival(novo, { cardsById, efeitos, contexto });
     Object.assign(novo, evoluido.rival);
     mudancasDeck = evoluido.mudancasDeck;
     pontuacaoDeck = evoluido.montagem?.pontuacao
       ?? evoluido.montagem?.confronto ?? null;
+  } else {
+    // Inventário cresceu sem reconstruir o deck: pendente p/ a
+    // aba do Rival/batalha, não deck velho em silêncio.
+    novo.reavaliacaoPendente = true;
+    novo.reavaliacaoGatilho = textoOuNull(contexto?.gatilho) || 'pacote';
   }
 
   const idsNoDeck = new Set(novo.deck.map((e) => e.id));
@@ -2539,8 +3007,8 @@ export function registrarPacoteRival(rival, pacote, opcoes = {}) {
   });
 
   novo.historicoPacotes = [...antes.historicoPacotes, {
-    data: data || new Date().toISOString(),
-    colecao: colecao || setId || null,
+    data: textoOuNull(data) || new Date().toISOString(),
+    colecao: textoOuNull(colecao) || textoOuNull(setId),
     cartas: itens.flatMap((i) => Array(i.quantidade).fill(i.id)),
     itens: itens.map(({ id, variante }) => ({ id, variante })),
     novas,
@@ -2588,6 +3056,16 @@ export function excedentesTrocaveisRival(rival, { cardsById = null, efeitos = nu
     || VARIANTES.indexOf(a.variante) - VARIANTES.indexOf(b.variante));
 }
 
+// Coleção/decks/favoritos do jogador malformados (save editado)
+// não derrubam a troca: coleção só objeto puro, decks/favoritos
+// só lista (copiesUsedInDecks lançava com decks como objeto e
+// coleção como lista virava cartas de id "0", "1"...).
+const colecaoJogadorValida = (colecao) =>
+  normalizeCollection(objetoOuVazio(colecao));
+const decksJogadorValidos = (decks) => (Array.isArray(decks) ? decks : []);
+const favoritosValidos = (favoritos) =>
+  (Array.isArray(favoritos) ? favoritos : []);
+
 // Excedente de uma carta do jogador (checkbox "Exibir apenas
 // excedentes" na troca): SOBRA REAL (v0.13.2) — cópias possuídas
 // além de max(máximo utilizável num deck, maior quantidade usada
@@ -2597,9 +3075,9 @@ export function excedentesTrocaveisRival(rival, { cardsById = null, efeitos = nu
 // cardsById diz o limite da carta (ACE SPEC 1, normal 4).
 export function excedenteCopiasJogador(colecaoJogador, decksJogador, id,
   cardsById = null) {
-  const possuidas = collectionCount(normalizeCollection(colecaoJogador), id);
+  const possuidas = collectionCount(colecaoJogadorValida(colecaoJogador), id);
   const guarda = Math.max(limiteCopiasDeck(cardsById?.[id]),
-    copiesUsedInDecks(decksJogador, id));
+    copiesUsedInDecks(decksJogadorValidos(decksJogador), id));
   return Math.max(0, possuidas - guarda);
 }
 
@@ -2607,7 +3085,7 @@ export function excedenteCopiasJogador(colecaoJogador, decksJogador, id,
 // p/ só as com sobra real > 0 pela conta acima.
 export function filtrarCartasExcedentesJogador(lista,
   { colecaoJogador = {}, decksJogador = [], cardsById = null } = {}) {
-  return (lista || []).filter((x) =>
+  return (Array.isArray(lista) ? lista : []).filter((x) =>
     excedenteCopiasJogador(colecaoJogador, decksJogador, x.id,
       cardsById) > 0);
 }
@@ -2621,14 +3099,14 @@ export function filtrarCartasExcedentesJogador(lista,
 export function cartasTrocaveisJogador({
   colecaoJogador = {}, decksJogador = [], favoritos = [], cardsById = null,
 } = {}) {
-  const colecao = normalizeCollection(colecaoJogador);
-  const favoritosSet = new Set(favoritos || []);
+  const colecao = colecaoJogadorValida(colecaoJogador);
+  const favoritosSet = new Set(favoritosValidos(favoritos));
   const lista = [];
   for (const [id, entrada] of Object.entries(colecao)) {
     const card = cardsById?.[id];
     if (isBasicEnergyEntry(id, card)) continue;
     if (entrada.favorito || favoritosSet.has(id)) continue;
-    const protegidoAte = copiesUsedInDecks(decksJogador, id);
+    const protegidoAte = copiesUsedInDecks(decksJogadorValidos(decksJogador), id);
     const possuidas = collectionCount(colecao, id);
     const excedente = Math.max(0, possuidas - protegidoAte);
     let disponivel = excedente;
@@ -2687,7 +3165,8 @@ export function validarTrocaRival({
     raridadeRival: null, raridadeJogador: null,
     disponivelRival: 0, disponivelJogador: 0, protegidoAte: 0,
   };
-  if (!ofertaRival?.id || !ofertaJogador?.id) {
+  if (typeof ofertaRival?.id !== 'string' || !ofertaRival.id
+    || typeof ofertaJogador?.id !== 'string' || !ofertaJogador.id) {
     resultado.erros = ['ofertaInvalida'];
     return resultado;
   }
@@ -2729,13 +3208,15 @@ export function validarTrocaRival({
 
   // Lado do jogador: favorita não sai; cópias presas em deck também
   // não (protegidoAte = maior uso num único deck dele).
-  const colecao = normalizeCollection(colecaoJogador);
+  const colecao = colecaoJogadorValida(colecaoJogador);
   const entradaJogador = colecao[ofertaJogador.id];
   const totalJogador = collectionCount(colecao, ofertaJogador.id);
-  resultado.protegidoAte = copiesUsedInDecks(decksJogador, ofertaJogador.id);
+  resultado.protegidoAte = copiesUsedInDecks(
+    decksJogadorValidos(decksJogador), ofertaJogador.id);
   resultado.disponivelJogador = Math.max(
     0, totalJogador - resultado.protegidoAte);
-  if (entradaJogador?.favorito || (favoritos || []).includes(ofertaJogador.id)) {
+  if (entradaJogador?.favorito
+    || favoritosValidos(favoritos).includes(ofertaJogador.id)) {
     erros.add('cartaProtegidaFavorito');
   }
   const varianteJogador = varianteValida(ofertaJogador.variante);
@@ -2801,7 +3282,7 @@ export function aplicarTrocaRival({
       ok: false,
       erros: validacao.erros,
       rival: rivalAntes,
-      colecaoJogador: normalizeCollection(colecaoJogador),
+      colecaoJogador: colecaoJogadorValida(colecaoJogador),
       mudancasDeck: null,
       troca: null,
     };
@@ -2811,7 +3292,8 @@ export function aplicarTrocaRival({
   const saidaRival = removerDaColecao(
     rivalAntes.excedentes, ofertaRival.id, ofertaRival.variante, quantidade);
   const saidaJogador = removerDaColecao(
-    colecaoJogador, ofertaJogador.id, ofertaJogador.variante, quantidade);
+    colecaoJogadorValida(colecaoJogador),
+    ofertaJogador.id, ofertaJogador.variante, quantidade);
 
   let colecaoNova = saidaJogador.colecao;
   for (const { variante, quantidade: qtd } of saidaRival.removidas) {
@@ -2828,7 +3310,7 @@ export function aplicarTrocaRival({
     itensRecebidos);
 
   const troca = {
-    data: data || new Date().toISOString(),
+    data: textoOuNull(data) || new Date().toISOString(),
     enviada: {
       id: ofertaRival.id,
       variante: saidaRival.removidas[0]?.variante || 'normal',
@@ -2849,7 +3331,8 @@ export function aplicarTrocaRival({
     historicoTrocas: [...rivalAntes.historicoTrocas, troca],
     estatisticas: {
       ...rivalAntes.estatisticas,
-      trocas: rivalAntes.estatisticas.trocas + 1,
+      trocas: Math.min(Number.MAX_SAFE_INTEGER,
+        rivalAntes.estatisticas.trocas + 1),
     },
   };
   let mudancasDeck = null;
@@ -2857,12 +3340,20 @@ export function aplicarTrocaRival({
     novo = {
       ...novo,
       reavaliacaoPendente: true,
-      reavaliacaoGatilho: contexto?.gatilho || 'troca',
+      reavaliacaoGatilho: textoOuNull(contexto?.gatilho) || 'troca',
     };
   } else if (cardsById) {
     const evoluido = evoluirDeckRival(novo, { cardsById, efeitos, contexto });
     novo = evoluido.rival;
     mudancasDeck = evoluido.mudancasDeck;
+  } else {
+    // Inventário mudou sem reconstruir o deck: pendente p/ a aba
+    // do Rival/batalha, não deck velho em silêncio.
+    novo = {
+      ...novo,
+      reavaliacaoPendente: true,
+      reavaliacaoGatilho: textoOuNull(contexto?.gatilho) || 'troca',
+    };
   }
   return {
     ok: true, erros: [], rival: novo,
@@ -2887,17 +3378,22 @@ export function resumoProgressoRival(rival, {
 } = {}) {
   const atual = normalizarRival(rival, { cardsById });
   const idsNoDeck = new Set(atual.deck.map((e) => e.id));
-  const recentes = atual.historicoPacotes.slice(-Math.max(0, ultimosPacotes));
+  const limitePacotes = Number.isFinite(ultimosPacotes)
+    ? Math.max(0, Math.floor(ultimosPacotes)) : 5;
+  const recentes = limitePacotes
+    ? atual.historicoPacotes.slice(-limitePacotes) : [];
 
   // Novas/relevantes dos últimos pacotes, sem repetir id (vale a
   // ocorrência mais recente). Pacote antigo gravado pelo main.js sem
   // novas/relevantes: as cartas raras+ dele contam como relevantes.
   const porId = new Map();
   for (const pacote of recentes) {
-    const novas = Array.isArray(pacote.novas) ? pacote.novas : [];
+    const idsTexto = (lista) => (Array.isArray(lista)
+      ? lista.filter((id) => typeof id === 'string' && id) : []);
+    const novas = idsTexto(pacote.novas);
     const relevantes = Array.isArray(pacote.relevantes)
-      ? pacote.relevantes
-      : (pacote.cartas || []).filter((id) =>
+      ? idsTexto(pacote.relevantes)
+      : idsTexto(pacote.cartas).filter((id) =>
         RARITY_KEYS.indexOf(rarityKey(cardsById?.[id]))
           >= RARITY_KEYS.indexOf('rare'));
     for (const id of new Set([...novas, ...relevantes])) {
@@ -2910,17 +3406,19 @@ export function resumoProgressoRival(rival, {
           ? pontuarCartaRival(card, { tipo: atual.tipo, efeitos }) : null,
         relevante: relevantes.includes(id),
         noDeck: idsNoDeck.has(id),
-        colecao: pacote.colecao || null,
-        data: pacote.data || null,
+        colecao: textoOuNull(pacote.colecao),
+        data: textoOuNull(pacote.data),
       });
     }
   }
+  const limite = Number.isFinite(limiteCartas)
+    ? Math.max(0, Math.floor(limiteCartas)) : 12;
   const cartasNovasRecentes = [...porId.values()]
     .sort((a, b) => Number(b.relevante) - Number(a.relevante)
       || Number(b.noDeck) - Number(a.noDeck)
       || (b.pontuacao || 0) - (a.pontuacao || 0)
       || a.id.localeCompare(b.id))
-    .slice(0, Math.max(0, limiteCartas));
+    .slice(0, limite);
 
   const totais = (colecao) => ({
     distintas: Object.keys(colecao).length,
@@ -2952,8 +3450,8 @@ export function resumoProgressoRival(rival, {
         : null,
       composicao: composicaoDoDeck(atual.deck, cardsById),
     },
-    ultimaColecao: ultimoPacote?.colecao || null,
-    ultimoPacoteEm: ultimoPacote?.data || null,
+    ultimaColecao: textoOuNull(ultimoPacote?.colecao),
+    ultimoPacoteEm: textoOuNull(ultimoPacote?.data),
     estatisticas: atual.estatisticas,
     // v0.14: qual dos três decks ele está usando (só a aba do Rival
     // mostra; nenhum aviso em outro lugar).

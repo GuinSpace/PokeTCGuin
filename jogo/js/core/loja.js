@@ -106,6 +106,7 @@ export function normalizarDesejadasManuais(lista) {
 // -> nova lista manual
 export function alternarDesejadaManual(manuais, id) {
   const lista = normalizarDesejadasManuais(manuais);
+  if (typeof id !== 'string' || !id) return lista;
   return lista.includes(id)
     ? lista.filter((x) => x !== id)
     : [...lista, id];
@@ -133,8 +134,14 @@ export function desejadasDaCarreira(dados, { cardsById = {} } = {}) {
 // ou null (comprado/vazio até a troca). Valor estranho vira null.
 export function normalizarVitrine(vitrine) {
   if (!Array.isArray(vitrine)) return null;
-  const espacos = vitrine.slice(0, VITRINE_TAMANHO)
-    .map((id) => (typeof id === 'string' && id ? id : null));
+  // Distintas como no sorteio: repetida em save importado/editado
+  // viraria compra repetida da mesma carta; fica só a primeira.
+  const vistas = new Set();
+  const espacos = vitrine.slice(0, VITRINE_TAMANHO).map((id) => {
+    if (typeof id !== 'string' || !id || vistas.has(id)) return null;
+    vistas.add(id);
+    return id;
+  });
   while (espacos.length < VITRINE_TAMANHO) espacos.push(null);
   return espacos;
 }
@@ -245,7 +252,10 @@ export function comprarAvulsa(dados, indice, { cardsById = {} } = {}) {
   }
   const preco = precoAvulsa(card);
   const c = dados.carreira;
-  if (typeof c.moedas !== 'number' || c.moedas < preco) {
+  // NaN/Infinity não são saldo: NaN < preco é falso e comprava de
+  // graça (e o saldo NaN gravava null no JSON, apagando as moedas).
+  if (!c || typeof c !== 'object' || !Number.isFinite(c.moedas) ||
+      c.moedas < preco) {
     return { ok: false, motivo: 'semMoedas', preco };
   }
   c.moedas -= preco;

@@ -60,8 +60,25 @@ export const BASIC_ENERGY_CATALOG_ID = {
   'energia-basica-metal': 'mee-008',
 };
 
-let uidSeq = 1;
-const nextUid = () => `p${uidSeq++}`;
+// Contador de uid dos Pokémon NO estado (retomar batalha,
+// relatório 09): global do módulo nascia em 1 numa página nova
+// e o próximo Básico baixado reusava uid já em campo. No
+// estado, ele serializa/restaura junto e o clone da prévia de
+// dano (spread) não vaza p/ a partida real. Estado montado à
+// mão sem contador nasce acima do maior uid em campo.
+function nextUid(state) {
+  if (!Number.isInteger(state.uidSeq) || state.uidSeq < 1) {
+    let maior = 0;
+    for (const p of state.jogadores || []) {
+      for (const inst of [p?.ativo, ...(p?.banco || [])]) {
+        const n = /^p(\d+)$/.exec(inst?.uid || '');
+        if (n) maior = Math.max(maior, Number(n[1]));
+      }
+    }
+    state.uidSeq = maior + 1;
+  }
+  return `p${state.uidSeq++}`;
+}
 
 // RNG determinístico (mulberry32) com estado guardado na partida.
 function rng(state) {
@@ -323,12 +340,17 @@ function newPlayer(nome, deckIds, ia) {
     estadioUsadoContagem: -1, // Estádio ativável 1x por turno
     cartasJogadasTurno: [], // nomes jogados neste turno (Emma etc.)
     cartasJogadasTurnoIds: [], // ids idem (v0.9.1: Ancient Supporter)
+    // Angelite (M1): nomes dos ataques usados neste turno e no
+    // turno anterior DESTE jogador ("1 of your Pokémon used X
+    // during your last turn"); beginTurn gira atual -> anterior.
+    ataquesUsadosTurno: [],
+    ataquesUsadosTurnoAnterior: [],
   };
 }
 
 function makePokemon(state, id) {
   return {
-    uid: nextUid(), id, dano: 0, energias: [], ferramenta: null,
+    uid: nextUid(state), id, dano: 0, energias: [], ferramenta: null,
     condicoes: {}, entrouTurno: state.turno, evoluiuTurno: -1,
     naoPodeUsar: null, // { ataque: índice, ateContagem: n }
     // v0.5
@@ -360,7 +382,6 @@ export function premiosTomadosDe(state, i) {
 }
 
 export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, seed = 1, nomes = ['Jogador', 'IA'], iaB = true, iaA = false, premios = null, premiosA = null, premiosB = null }) {
-  uidSeq = 1;
   const premiosIniciais = normalizarPremios(premios, premiosA, premiosB);
   const state = {
     cards, effects,
@@ -368,6 +389,7 @@ export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, 
     // aceita o arquivo inteiro ou só o mapa cartas). Imutável na partida.
     markers: markers?.cartas || markers || {},
     rngState: seed >>> 0 || 1,
+    uidSeq: 1, // próximo uid de Pokémon (ver nextUid)
     turno: 0,
     contagemTurnos: 0, // incrementa a cada turno de jogador (efeitos temporários)
     fase: 'preparacao', // preparacao -> jogando -> fim
@@ -375,6 +397,13 @@ export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, 
     primeiroJogador: 0,
     jogadores: [newPlayer(nomes[0], deckA, iaA), newPlayer(nomes[1], deckB, iaB)],
     premiosIniciais,
+    // Decks como entraram (C14): a morte súbita é uma partida nova
+    // com os mesmos decks e 1 Prêmio p/ cada um — sem guardar a
+    // lista, remontar pelas zonas perderia carta em limbo
+    // (pendente de Energia do KO etc.). morteSubita conta quantas
+    // já houve (repete até alguém vencer uma).
+    decksIniciais: [[...deckA], [...deckB]],
+    morteSubita: 0,
     vencedor: null, motivoVitoria: null,
     moedaInicial: null, // 'cara' = jogador 0 começa; 'coroa' = jogador 1
     pendente: null, // escolha obrigatória { tipo, jogador, opcoes }
@@ -399,9 +428,16 @@ export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, 
     p.premiosIniciais = premiosIniciais[i];
     const tamanhoMao = Math.max(1,
       Math.min(7, p.deck.length - premiosIniciais[i]));
+    // Mulligan sem teto (regra oficial): deck válido com 1 Básico
+    // pode precisar de dezenas de tentativas — o teto antigo de 20
+    // deixava a mão vazia e travava a preparação. Guarda só p/ deck
+    // sem nenhum Básico (não deveria entrar em partida): mantém a
+    // mão sorteada em vez de esvaziar/loopar para sempre.
+    const temBasicoNoDeck = p.deck.some((id) => isBasicPokemon(state, id));
     for (;;) {
       p.mao = p.deck.splice(0, tamanhoMao);
-      if (p.mao.some((id) => isBasicPokemon(state, id))) break;
+      if (!temBasicoNoDeck ||
+          p.mao.some((id) => isBasicPokemon(state, id))) break;
       mulligans[i]++;
       // Mulligan revela a mão sem Básico antes de embaralhar de
       // volta (regra oficial; grupo 5): pop-up p/ a mão da IA, a do
@@ -416,7 +452,6 @@ export function createBattle({ deckA, deckB, cards, effects = {}, markers = {}, 
       log(state, 'logMulligan', { jogador: i, n: p.mao.length });
       pushAnim(state, p, 'deck', [...p.mao], null, 'mao'); p.mao = [];
       shuffle(state, p.deck);
-      if (mulligans[i] > 20) break;
     }
   });
   // Quem não deu mulligan compra 1 carta extra por mulligan do oponente.
@@ -597,16 +632,21 @@ export function ferramentasDe(inst) {
 }
 export function hpMax(state, inst) {
   let hp = cardDef(state, inst.id)?.hp || 0;
-  // Growing Grass Energy: +20 HP para Pokémon de Planta.
-  if (tiposDe(state, inst).includes('Grass') &&
-      inst.energias.some((e) => effectDef(state, e.id)?.energia?.hpExtra)) {
-    hp += effectDef(state, inst.energias.find((e) =>
-      effectDef(state, e.id)?.energia?.hpExtra).id).energia.hpExtra;
+  // Growing Grass Energy: +20 HP p/ Pokémon de Planta, por cópia
+  // (auditoria Energias E1: 2 cópias acumulam +40).
+  for (const e of inst.energias) {
+    const effE = effectDef(state, e.id)?.energia;
+    if (effE?.hpExtra && tiposDe(state, inst).includes(effE.tipo)) {
+      hp += effE.hpExtra;
+    }
   }
   for (const fid of ferramentasDe(inst)) {
     const ferr = effectDef(state, fid)?.ferramenta;
     if (ferr?.hpExtra && (!ferr.nomePokemon ||
-        (cardDef(state, inst.id)?.name || '').includes(ferr.nomePokemon)) &&
+        (ferr.nomePokemon === 'Basic'
+          ? isBasicPokemon(state, inst.id)
+          : (cardDef(state, inst.id)?.name || '')
+            .includes(ferr.nomePokemon))) &&
         (!ferr.marcadorPokemon ||
           temMarcador(state, inst, ferr.marcadorPokemon))) {
       hp += ferr.hpExtra;
@@ -616,7 +656,7 @@ export function hpMax(state, inst) {
     .find((h) => /^hpExtraSeEnergiaEspecial\d+$/.test(h?.passiva || ''));
   if (hpEsp && !habilidadesSuprimidas(state, inst) &&
       inst.energias.some((e) => !isBasicEnergyId(e.id))) {
-    hp += Number(hpEsp.passiva.slice(23));
+    hp += Number(hpEsp.passiva.slice(24));
   }
   const hpEnergiaTipo = habilidadesDef(state, inst.id)
     .find((h) => /^hpExtraSeEnergiaTipo:/.test(h?.passiva || ''));
@@ -629,7 +669,7 @@ export function hpMax(state, inst) {
   if (hpPremio && !habilidadesSuprimidas(state, inst)) {
     const donoTmp = donoDe(state, inst);
     if (donoTmp >= 0) {
-      hp += Number(hpPremio.passiva.slice(20)) *
+      hp += Number(hpPremio.passiva.slice(22)) *
         premiosTomadosDe(state, 1 - donoTmp);
     }
   }
@@ -653,7 +693,7 @@ export function hpMax(state, inst) {
       const extra = habilidadesDef(state, holder.id)
         .find((h) => /^hpExtraTodosSeus\d+$/.test(h?.passiva || ''));
       if (extra && !habilidadesSuprimidas(state, holder)) {
-        hp += Number(extra.passiva.slice(14));
+        hp += Number(extra.passiva.slice(16));
         break;
       }
     }
@@ -750,8 +790,28 @@ function snapshot(state) {
     contagemTurnos: state.contagemTurnos, jogadorAtual: state.jogadorAtual,
     vencedor: state.vencedor, motivoVitoria: state.motivoVitoria,
     fase: state.fase, ultimoAtaque: state.ultimoAtaque,
-    aguardandoFimTurno: state.aguardandoFimTurno, uidSeq,
+    aguardandoFimTurno: state.aguardandoFimTurno,
+    uidSeq: state.uidSeq,
+    // C13/C14: desfazer uma ação não pode deixar a ordem do
+    // checkup aguardando nem a contagem de morte súbita/Prêmios
+    // da partida nova sobre o estado restaurado da antiga.
+    _checkupAguardando: state._checkupAguardando ?? null,
+    _fimTurnoEtapa: state._fimTurnoEtapa ?? null,
+    morteSubita: state.morteSubita || 0,
+    premiosIniciais: state.premiosIniciais,
+    moedaInicial: state.moedaInicial,
+    primeiroJogador: state.primeiroJogador,
     eventosAnimacao: state.eventosAnimacao || [],
+    // Marcas fora de `jogadores`: sem elas no snapshot, a escolha
+    // faltando desfazia a ação mas a marca 1x/turno pelo nome (ou
+    // 1x no jogo, Pecharunt ex/Arceus VSTAR) sobrevivia e a retomada
+    // recusava a própria habilidade. Idem Legacy Energy e o
+    // contador do Powerglass na mesma classe de risco.
+    habilidadeNomeUsadaContagem: state.habilidadeNomeUsadaContagem,
+    habilidadeJogoUsada: state.habilidadeJogoUsada,
+    legacyUsado: state.legacyUsado,
+    _powerglassFeitos: state._powerglassFeitos,
+    _powerglassFeitosContagem: state._powerglassFeitosContagem,
     // v0.16.1: desfazer (escolha faltando/falha) também desfaz os
     // checkpoints das moedas da tentativa; a repetição rejoga a
     // mesma moeda e recria o checkpoint dela.
@@ -780,7 +840,7 @@ function restaurar(state, snap) {
   Object.assign(state, clone);
   state._apresentacaoMoedas =
     (state._apresentacaoMoedas || []).slice(0, apresentacaoLen || 0);
-  uidSeq = snap.uidSeq;
+  // uidSeq voltou pelo Object.assign acima (mora no estado).
 }
 // Executa fn(); se faltar escolha do humano, desfaz tudo e devolve
 // precisaEscolha (nada fica aplicado pela metade).
@@ -959,22 +1019,139 @@ function pedirEscolha(state, i, choices, ctx, tipo, opcoes, extra, auto) {
     ...(revelarAntes.length ? { revelarAntes } : {}) });
 }
 // Descarte automático da IA ao pagar custo: cartas menos úteis
-// primeiro (Energia Básica e Treinador repetido/sem uso antes de
-// Pokémon e Apoiador ainda jogável), nunca só as primeiras da mão.
+// primeiro, com valor CONTEXTUAL (auditoria IA 08, achado 4):
+// antes Energia Básica valia 0 sempre, e a IA pagava a Ultra Ball
+// com a única Energia que destravava o nocaute do turno (o
+// Treinador roda antes da anexação manual). Agora Energia que
+// destrava ataque/recuo neste turno e evolução pronta valem
+// muito; duplicata e carta morta valem pouco.
 function escolherDescarteAuto(state, p, candidatos, n) {
+  const i = state.jogadores.indexOf(p);
+  const emCampo = allPokemon(p);
+  const nomesEmCampo = new Set(emCampo
+    .map((x) => cardDef(state, x.id)?.name).filter(Boolean));
+  const evoluiDeNaMao = new Set(p.mao
+    .map((id) => cardDef(state, id)?.evolveFrom).filter(Boolean));
+  // Esta Energia (tipo) destrava algum ataque/recuo agora?
+  const destrava = (id) => {
+    const tipo = energyTypeOf(state, id);
+    const extra = { id, tipo };
+    let melhor = 0;
+    for (const inst of emCampo) {
+      const ehAtivo = inst === p.ativo;
+      (cardDef(state, inst.id)?.attacks || []).forEach((atk, idx) => {
+        const custo = attackCost(state, inst, idx) || [];
+        if (canPayCostInst(state, inst, custo)) return;
+        const comExtra = { ...inst, energias: [...inst.energias, extra] };
+        if (canPayCostInst(state, comExtra, custo)) {
+          const dano = parseDamage(atk.damage);
+          melhor = Math.max(melhor, ehAtivo ? 70 + dano * 0.2 : 48);
+        } else if (custo.some((c) => c === tipo)) {
+          melhor = Math.max(melhor, ehAtivo ? 26 : 16);
+        }
+      });
+      // Evolução na mão deste Pokémon: Energia do custo dela conta.
+      const nome = cardDef(state, inst.id)?.name;
+      for (const idMao of p.mao) {
+        const defEvo = cardDef(state, idMao);
+        if (defEvo?.category !== 'Pokemon' || defEvo.evolveFrom !== nome) {
+          continue;
+        }
+        const pseudo = { ...inst, id: idMao };
+        (defEvo.attacks || []).forEach((atk, idx) => {
+          const custo = attackCost(state, pseudo, idx) || [];
+          if (canPayCostInst(state, pseudo, custo)) return;
+          const comExtra = { ...pseudo,
+            energias: [...inst.energias, extra] };
+          if (canPayCostInst(state, comExtra, custo)) {
+            melhor = Math.max(melhor, ehAtivo ? 62 : 42);
+          }
+        });
+      }
+      if (ehAtivo && p.banco.length && !p.recuoUsado) {
+        const custoRecuo = retreatCost(state, inst);
+        // Unidades, não cartas (c12): Básica dobrada pelo Wild
+        // Growth e Especial que vale 2/3 destravam o recuo sozinhas.
+        const unidades = unidadesEnergiaAnexadas(state, inst);
+        const effExtra = effectDef(state, id)?.energia;
+        const extraUnidades = (effExtra?.quantidadeSeEstagio2 &&
+            estagioDe(state, inst.id) === 'Stage2'
+          ? effExtra.quantidadeSeEstagio2
+          : effExtra?.quantidadeSeEvolucao &&
+              isEvolution(state, inst.id)
+            ? effExtra.quantidadeSeEvolucao
+            : (effExtra?.quantidade || 1)) * (isBasicEnergyId(id) &&
+          tipo === tipoEnergiaBasicaDobrada(state, i) ? 2 : 1);
+        if (Number.isFinite(custoRecuo) && unidades < custoRecuo &&
+            unidades + extraUnidades >= custoRecuo) {
+          melhor = Math.max(melhor, 44);
+        }
+      }
+    }
+    return melhor;
+  };
+  // Cópias repetidas na mão: só a primeira guarda o valor cheio.
+  const ocorrencia = new Map();
+  const ordem = new Map();
+  for (const idx of [...candidatos].sort((a, b) => a - b)) {
+    const id = p.mao[idx];
+    const k = ocorrencia.get(id) || 0;
+    ordem.set(idx, k);
+    ocorrencia.set(id, k + 1);
+  }
   const valor = (idx) => {
     const id = p.mao[idx];
     const def = cardDef(state, id);
-    if (isBasicEnergyId(id)) return 0;
-    if (def?.category === 'Trainer') {
-      if (def.trainerType === 'Supporter') return p.apoiadorUsado ? 1 : 6;
-      return 2;
+    const repetida = (ordem.get(idx) || 0) > 0;
+    if (isBasicEnergyId(id) || def?.category === 'Energy') {
+      if (repetida) return 4;
+      const d = destrava(id);
+      // Sem anexação manual restante neste turno, a Energia é só
+      // reserva p/ o próximo: vale menos que Apoiador/Pokémon.
+      if (p.energiaAnexada || i !== state.jogadorAtual) {
+        return d ? 18 : 2;
+      }
+      return d || 6;
     }
-    if (def?.category === 'Energy') return 3;
-    if (def?.category === 'Pokemon') return isBasicPokemon(state, id) ? 5 : 4;
-    return 2;
+    if (def?.category === 'Trainer') {
+      if (repetida) return 8;
+      if (def.trainerType === 'Supporter') {
+        return p.apoiadorUsado ? 8 : 58;
+      }
+      if (def.trainerType === 'Stadium') {
+        return state.estadio === id ? 4 : 30;
+      }
+      if (def.trainerType === 'Tool') {
+        return emCampo.some((x) => !x.ferramenta) ? 34 : 14;
+      }
+      // Item de troca com Ativo sem ataque pagável e Banco pronto:
+      // é a jogada do turno, não descarte.
+      const troca = (effectDef(state, id)?.treinador?.acoes || [])
+        .some((a) => a.tipo.startsWith('trocarAtivoProprio'));
+      if (troca && p.ativo && p.banco.length &&
+          !(cardDef(state, p.ativo.id)?.attacks || [])
+            .some((atk, idx2) =>
+              canPayCostInst(state, p.ativo,
+                attackCost(state, p.ativo, idx2) || []))) {
+        return 66;
+      }
+      return 32;
+    }
+    if (def?.category === 'Pokemon') {
+      if (def.evolveFrom && nomesEmCampo.has(def.evolveFrom)) {
+        return repetida ? 30 : 78; // evolução pronta
+      }
+      if (isBasicPokemon(state, id)) {
+        if (evoluiDeNaMao.has(def.name)) return repetida ? 24 : 54;
+        if (!p.banco.length) return 46;
+        return repetida ? 18 : 38;
+      }
+      return repetida ? 16 : 28; // evolução sem base em campo
+    }
+    return 20;
   };
-  return [...candidatos].sort((a, b) => valor(a) - valor(b)).slice(0, n);
+  return [...candidatos].sort((a, b) =>
+    valor(a) - valor(b) || a - b).slice(0, n);
 }
 
 function beginTurn(state, i) {
@@ -985,6 +1162,11 @@ function beginTurn(state, i) {
   p.recuoUsado = false;
   p.cartasJogadasTurno = [];
   p.cartasJogadasTurnoIds = [];
+  // Angelite (M1): o que ele atacou no turno dele passado vira
+  // "turno anterior" agora; o turno do oponente no meio não mexe
+  // nas listas dele (cada jogador gira só no próprio beginTurn).
+  p.ataquesUsadosTurnoAnterior = p.ataquesUsadosTurno || [];
+  p.ataquesUsadosTurno = [];
   p.turnosJogados++;
   // Limpa efeitos temporários vencidos.
   for (const pl of state.jogadores) {
@@ -1002,6 +1184,27 @@ function beginTurn(state, i) {
 }
 
 function endGame(state, vencedor, motivo) {
+  if (state.fase === 'fim') return;
+  // Fim por qualquer caminho (desistência, deck vazio, Prêmios,
+  // sem Pokémon) limpa as escolhas pendentes aqui, no centro:
+  // antes só o fim natural limpava e desistir durante `promover`
+  // deixava a faixa "Escolha pendente" sobre a tela de fim (e dava
+  // p/ promover depois do fim). Energias do Heavy Baton/Photon
+  // Cord ainda pendentes vão ao descarte do dono (conservação),
+  // igual ao limparPendentesFim que existia no afterAction.
+  for (const pend of [state.pendente, ...(state.filaPendentes || [])]) {
+    if ((pend?.tipo === 'moverEnergiaKO' ||
+        pend?.tipo === 'moverEnergiaKOEscolha') &&
+        pend.energias?.length) {
+      pushAnim(state, state.jogadores[pend.jogador], 'descarte',
+        [...pend.energias]);
+    }
+  }
+  state.pendente = null;
+  state.filaPendentes = [];
+  state.aguardandoFimTurno = false;
+  state._fimTurnoEtapa = null;
+  state._checkupAguardando = null;
   state.fase = 'fim';
   state.vencedor = vencedor;
   state.motivoVitoria = motivo;
@@ -1194,7 +1397,10 @@ export function acaoCuraTemAlvo(state, i, acao, origem = null) {
     case 'curarTudoUmSeu':
       return (acao.somenteBanco ? p.banco : allPokemon(p)).some(ferido);
     case 'curarUmTipo':
-      return allPokemon(p).some((x) =>
+      // somenteAtivo (Dragon Elixir: "your Active {N} Pokémon"):
+      // Banco ferido não torna a carta jogável.
+      return (acao.somenteAtivo ? [p.ativo].filter(Boolean)
+        : allPokemon(p)).some((x) =>
         (!acao.tipoPokemon ||
           tiposDe(state, x).includes(acao.tipoPokemon)) &&
         (ferido(x) || (acao.condicoes && temCondicao(x))));
@@ -1249,6 +1455,234 @@ export function efeitoSemAlvoCura(state, i, acoes, origem = null) {
   return !acoes.some((a) => acaoCuraTemAlvo(state, i, a, origem));
 }
 
+// Trocar p/ o Banco remove Condições Especiais e efeitos de ataque
+// sobre o Pokémon ("can't attack/retreat", prevenção/redução de
+// ataque, dano extra recebido...): Switch/Boss/Repel/recuo limpam,
+// senão o efeito volta junto quando ele retorna ao Ativo. Efeito de
+// Apoiador escolhido p/ aquele Pokémon (Acerola previneDeEx) não é
+// efeito de ataque e permanece.
+function limparEfeitosAoMoverBanco(inst) {
+  if (!inst) return;
+  inst.condicoes = {};
+  inst.venenoContadores = 1;
+  inst.naoPodeAtacarAte = -1;
+  inst.naoPodeRecuarAte = -1;
+  inst.naoPodeUsar = null;
+  inst.efeitos = (inst.efeitos || [])
+    .filter((e) => e.tipo === 'previneDeEx');
+}
+
+// Treinador sem nenhum efeito possível com informação pública
+// (auditoria Apoiadores/Itens 2026-12-28): regra oficial — não pode
+// jogar Treinador quando é conhecido que ele não terá efeito
+// (Switch sem Banco, Boss sem Banco do oponente, Enhanced Hammer sem
+// Energia Especial, compra/busca com deck vazio, Poffin com Banco
+// cheio...). Zona oculta (deck/mão do oponente) não bloqueia: busca
+// pode falhar e Eri/Emma revelam a mão. Ação desconhecida aqui conta
+// como efeito possível (nunca bloquear por omissão desta lista).
+function acaoTreinadorSemEfeito(state, i, acao) {
+  const p = state.jogadores[i];
+  const opp = state.jogadores[1 - i];
+  const meus = allPokemon(p);
+  const deles = allPokemon(opp);
+  const temEnergiaBasicaDescarte = (tipo) => p.descarte.some((id) =>
+    tipo ? BASIC_ENERGY[id] === tipo : isBasicEnergyId(id));
+  switch (acao.tipo) {
+    case 'terminaTurno':
+      return true; // encerrar o turno sozinho não é efeito da carta
+    case 'trocarAtivoProprio':
+      // Prime Catcher (seTrocou): sem Banco do oponente a 1ª troca
+      // não acontece e a 2ª também não.
+      if (acao.seTrocou && (!opp.ativo || !opp.banco.length)) return true;
+      return !p.ativo || !(acao.tipoPokemon
+        ? p.banco.some((b) => tiposDe(state, b)
+            .includes(acao.tipoPokemon)) &&
+          tiposDe(state, p.ativo).includes(acao.tipoPokemon)
+        : p.banco.length);
+    case 'trocarAtivoProprioCurarEx':
+    case 'trocarAtivoMoverEnergiaNovoAtivo':
+    case 'trocarAtivoProprioMoverEnergia':
+    case 'trocarAtivoComprarAte': // Surfer: sem troca, sem compra
+      return !p.ativo || !p.banco.length;
+    case 'trocarBancoOponente':
+    case 'trocarAtivoOponenteMoeda':
+    case 'trocarAtivoOponenteBancoDanoPrincipal': // Repel
+      return !opp.ativo || !opp.banco.length;
+
+    case 'trocarBancoBasicoOponenteCondicao':
+      return !opp.ativo ||
+        !opp.banco.some((b) => isBasicPokemon(state, b.id));
+    case 'trocarAtivoNomeAmbos':
+      return !p.ativo ||
+        !(cardDef(state, p.ativo.id)?.name || '').includes(acao.nome) ||
+        !p.banco.some((b) =>
+          (cardDef(state, b.id)?.name || '').includes(acao.nome));
+    case 'descartarEnergiaEspecialUmOponente':
+      return !deles.some((x) =>
+        x.energias.some((e) => !isBasicEnergyId(e.id)));
+    case 'moedaDescartarEnergiaPokemonOponente':
+    case 'descartarEnergiaPokemonOponente':
+    case 'energiaOponenteParaMao':
+      return !deles.some((x) => x.energias.length);
+    case 'descartarFerramentasEscolhidas':
+      return ![...meus, ...deles].some((x) => ferramentasDe(x).length);
+    case 'descartarFerramentasEnergiasEspeciaisOponenteEstadio':
+      return !state.estadio && !deles.some((x) =>
+        ferramentasDe(x).length ||
+        x.energias.some((e) => !isBasicEnergyId(e.id)));
+    case 'descartarFerramentaEEnergiaEspecialUmOponente': // Ruffian
+      return !deles.some((x) => ferramentasDe(x).length ||
+        x.energias.some((e) => !isBasicEnergyId(e.id)));
+    case 'descartarFerramentaOuEnergiaEspecialOuEstadio': // Blowtorch
+      return !state.estadio && !deles.some((x) =>
+        ferramentasDe(x).length ||
+        x.energias.some((e) => !isBasicEnergyId(e.id)));
+    case 'moverEnergiaBasica': // Energy Switch
+      return meus.length < 2 || !meus.some((x) =>
+        x.energias.some((e) => isBasicEnergyId(e.id)));
+    case 'moverEnergiaBancoAtivoAte': // N's Plan
+      return !p.ativo || !p.banco.some((b) => b.energias.length);
+    case 'condicoesOponente': // Dangerous Laser (Item)
+      return !opp.ativo || (acao.condicoes || []).every((c) =>
+        opp.ativo.condicoes?.[c] ||
+        condicaoPrevenida(state, 1 - i, opp.ativo, c, i, 'item'));
+    case 'condicaoAmbosAtivosSeNaoTipo': // Dark Bell (Item)
+      return ![[i, p.ativo], [1 - i, opp.ativo]].some(([dono, x]) => x &&
+        !tiposDe(state, x).includes(acao.tipoPokemon) &&
+        !x.condicoes?.[acao.condicao] &&
+        !condicaoPrevenida(state, dono, x, acao.condicao, i, 'item'));
+    case 'anexarEnergiaDescarteBanco': {
+      const alvos = (acao.incluirAtivo ? meus : p.banco)
+        .filter((x) => !acao.tipoPokemon ||
+          tiposDe(state, x).includes(acao.tipoPokemon));
+      return !alvos.length ||
+        !temEnergiaBasicaDescarte(acao.tipoEnergia);
+    }
+    case 'anexarEnergiaBasicaDescarteBancoNome':
+      return !temEnergiaBasicaDescarte() || !p.banco.some((b) =>
+        (cardDef(state, b.id)?.name || '').includes(acao.nome));
+    case 'anexarEnergiaDescarteEstagio': // Rosa
+      return !temEnergiaBasicaDescarte() || !meus.some((x) =>
+        estagioDe(state, x.id) === acao.estagio);
+    case 'anexarEnergiaDescarteCadaMarcador': // Reboot Pod
+      return !temEnergiaBasicaDescarte() || !meus.some((x) =>
+        temMarcador(state, x, acao.marcador));
+    case 'janineEnergia':
+      return !p.deck.length || !meus.some((x) =>
+        tiposDe(state, x).includes(acao.tipoPokemon));
+    case 'buscarEnergiaBasicaTiposDiferentesMao': // Energy Search Pro
+    case 'buscarEnergiaTiposDiferentesMaoEAnexar': // Crispin
+      return !p.deck.length;
+    case 'comprarPorMarcadorSeu': // Awakening Drum
+      return !p.deck.length ||
+        !meus.some((x) => temMarcador(state, x, acao.marcador));
+    case 'comprarPorMegaExOponente': // Jett
+      return !p.deck.length ||
+        !deles.some((x) => isMegaEx(state, x.id));
+    case 'comprarPorBancoOponente': // Morty
+      return !p.deck.length || !opp.banco.length;
+    case 'revelarPokemonMaoDeckBuscar': // Perrin: embaralha Pokémon
+      // da mão no deck antes de buscar — deck vazio ainda troca.
+      return !p.mao.some((id, idx) => ehPokemonForaDeJogo(state, id));
+    case 'adivinharHpPokemonMao': // Tyme: quem compra depende do
+      // palpite (ele compra se acertar); só sem efeito com os dois
+      // decks vazios (ou sem Pokémon na mão p/ revelar).
+      return !p.mao.some((id, idx) => ehPokemonForaDeJogo(state, id)) ||
+        (!p.deck.length && !opp.deck.length);
+    case 'descartarMaoComprarPor': // Gwynn
+      return !p.deck.length ||
+        !p.mao.some((id) => ehPokemonForaDeJogo(state, id) &&
+          !hasRuleBox(state, id));
+    case 'melaAnexarComprarAte': // Mela: compra só se anexar do
+      // descarte; sem Energia Básica do tipo lá (ou sem Pokémon),
+      // nem anexa nem compra.
+      return !meus.length ||
+        !temEnergiaBasicaDescarte(acao.tipoEnergia);
+    case 'cadaDescartarMaoAte': // Hand Trimmer (mão própria sem a carta)
+      return p.mao.length - 1 <= acao.n && opp.mao.length <= acao.n;
+    case 'descartarMaoOponenteAteEscolha': // Xerosic
+      return opp.mao.length <= acao.n;
+    case 'embaralharMaoOponenteFundoComprar': // Special Red Card
+    case 'oponenteMaoFundoComprarMesmo': // Meddling Memo
+      return !opp.mao.length;
+    case 'cadaMaoFundoMoedaComprar': // Lucian
+      return p.mao.length - 1 <= 0 && !opp.mao.length;
+    case 'trocarNomeDescarteComEmJogo': // Ogre's Mask
+      return !meus.some((x) => isEx(state, x.id) &&
+          (cardDef(state, x.id)?.name || '').includes(acao.nome)) ||
+        !p.descarte.some((id) => isEx(state, id) &&
+          (cardDef(state, id)?.name || '').includes(acao.nome));
+    case 'premioVirarTrocarMao': // Bother-Bot: sem Prêmio virado p/ baixo
+      return !opp.premios.length ||
+        opp.premios.every((_, idx) =>
+          (opp.premiosVirados || []).includes(idx));
+    case 'buscarBasicoQualquerBancoQualquer': // Precious Trolley
+    case 'olharTopoBancoTipoFundo': // Grimsley
+      return p.banco.length >= limiteBanco(state, i) || !p.deck.length;
+    case 'revelarTopoOponenteBanco': // Accompanying Flute
+      return opp.banco.length >= limiteBanco(state, 1 - i) ||
+        !opp.deck.length;
+    case 'buscarNoDeck':
+      return !p.deck.length ||
+        (acao.destino === 'banco' &&
+          p.banco.length >= limiteBanco(state, i));
+    case 'descartarMaoBuscarTiposTreinador': // Secret Box
+    case 'buscarDescartarDoDeck': // Brilliant Blender
+    case 'buscarCartasTopoOrdenar': // Ciphermaniac
+    case 'buscarAlternativas': // Brock's Scouting
+    case 'buscarMesmoNomeOponenteMao': // Love Ball
+    case 'moedaBuscar': // Poké Ball
+    case 'moedaBuscarEvolucaoOuBasicoNome': // Team Rocket's Great Ball
+    case 'moedaComprarCaraCoroa': // Picnicker
+    case 'moedasAmbas': // Energy Coin (busca/anexa se 2 caras)
+    case 'olharTopo':
+    case 'olharTopoPokemonETreinador':
+    case 'olharTopoPegarDescartarResto':
+    case 'olharFundoRevelarPokemonMao':
+    case 'olharTopoAnexarEnergiaBasicaSeus':
+    case 'olharTopoReordenarOuFundo':
+    case 'olharTopoDescartarQualquerReordenar': // Raifort
+    case 'descartarTopoSi':
+    case 'comprar':
+    case 'comprarAte':
+    case 'comprarAteSeTodosNome':
+    case 'comprarSeMaoMinimo':
+    case 'comprarSePremiosOponente':
+    case 'comprarSePremiosOponenteAte':
+    case 'amarysComprarDescartarFimTurno': // Amarys
+    case 'descartarQualquerComprarAte': // Naveen
+    case 'descartarMaoNComprar': // Prism Tower (Estádio ativável)
+    case 'descartarEnergiaMaoComprarAteTipo': // Mystery Garden (idem)
+    case 'descartarMaoComprar': // Carmine/Larry: deck vazio não compra
+      return !p.deck.length;
+    case 'embaralharMaoComprarCada': // Judge
+    case 'embaralharMaoCadaComprar': // Team Rocket's Archer
+    case 'cadaEmbaralharMaoComprarPremios': // N
+    case 'harlequinEmbaralharMoedaComprar': // Harlequin
+      // Cada um embaralha a própria mão no deck antes de comprar:
+      // só sem efeito se ninguém tem mão p/ embaralhar nem deck.
+      return !p.deck.length && !opp.deck.length &&
+        p.mao.length <= 1 && !opp.mao.length;
+    case 'embaralharMaoComprarSi': // Lillie's Determination
+    case 'embaralharMaoComprarSePremiosOponente': // Lacey
+    case 'embaralharMaoMoedaComprar': // Drasna
+    case 'brassiusEmbaralharComprar': // Brassius
+      // Embaralha a mão (sem esta carta) no deck e compra: com
+      // outras cartas na mão há o que comprar mesmo de deck vazio;
+      // só com ela na mão e deck vazio, compra 0.
+      return !p.deck.length && p.mao.length <= 1;
+    default:
+      return false;
+  }
+}
+export function treinadorSemAlvoGeral(state, i, eff) {
+  const acoes = eff?.treinador?.acoes || [];
+  if (!acoes.length || eff.treinador.ativavel) return false;
+  // Recuperação do descarte já tinha helper próprio (Poké Vital A).
+  if (treinadorSemAlvoDescarte(state, i, eff)) return true;
+  return acoes.every((a) => acaoTreinadorSemEfeito(state, i, a));
+}
+
 export function findPokemon(p, uid) {
   const inst = (p.ativo && p.ativo.uid === uid)
     ? p.ativo : p.banco.find((b) => b.uid === uid) || null;
@@ -1282,21 +1716,39 @@ function donoDe(state, inst) {
 export function habilidadesDef(state, id) {
   return effectDef(state, id)?.habilidades || [];
 }
+// Marca 1x/turno é da habilidade da carta atual: usar a do Básico e
+// evoluir não bloqueia a da evolução (H5); devolver p/ a forma que já
+// usou volta a bloquear. Instância antiga sem habilidadeUsadaId
+// (save/teste) conta como usada.
+function habilidadeJaUsada(state, inst) {
+  return inst.habilidadeUsadaContagem === state.contagemTurnos &&
+    (!inst.habilidadeUsadaId || inst.habilidadeUsadaId === inst.id);
+}
 // Legendary Pyroduct: Pokémon Evolução em jogo não têm Habilidades.
+function suprimidaPorEstadio(state, inst) {
+  if (!state.estadio) return false;
+  const eff = effectDef(state, state.estadio)?.treinador;
+  if (eff?.passiva === 'evolucoesSemHabilidades' &&
+      isEvolution(state, inst.id)) return true;
+  const m = /^semHabilidadesTipo:(.+)$/.exec(eff?.passiva || '');
+  return Boolean(m && tiposDe(state, inst).includes(m[1]));
+}
 export function habilidadesSuprimidas(state, inst) {
   const donoSup = donoDe(state, inst);
   if (donoSup >= 0 && state.jogadores[donoSup].banco.includes(inst) &&
       estagioDe(state, inst.id) === 'Stage2') {
     for (let d = 0; d < 2; d++) {
       for (const holder of state.jogadores[d].banco) {
-        if (holder !== inst && habilidadesDef(state, holder.id)
+        if (holder !== inst && !suprimidaPorEstadio(state, holder) &&
+            habilidadesDef(state, holder.id)
             .some((h) => h.passiva === 'bancoEstagio2SemHabilidades')) return true;
       }
     }
   }
   for (let d = 0; d < 2; d++) {
     if (allPokemon(state.jogadores[d]).some((holder) =>
-        holder !== inst && habilidadesDef(state, holder.id)
+        holder !== inst && !suprimidaPorEstadio(state, holder) &&
+        habilidadesDef(state, holder.id)
           .some((h) => h.passiva === 'perdeHabilidadeKOsi')) &&
         habilidadesDef(state, inst.id).some((h) =>
           (h.acoes || []).some((a) => a.nocauteiaSi))) return true;
@@ -1307,7 +1759,8 @@ export function habilidadesSuprimidas(state, inst) {
     for (let d = 0; d < 2; d++) {
       const ativo = state.jogadores[d].ativo;
       if (!ativo || ativo === inst) continue;
-      const sup = habilidadesDef(state, ativo.id).find((h) =>
+      const sup = !suprimidaPorEstadio(state, ativo) &&
+        habilidadesDef(state, ativo.id).find((h) =>
         /^ativoSemHabilidadesCaixaRegrasExcetoMarcador:/.test(h?.passiva || ''));
       if (sup && !temMarcador(state, inst,
           sup.passiva.split(':')[1])) return true;
@@ -1315,7 +1768,8 @@ export function habilidadesSuprimidas(state, inst) {
   }
   if (donoSup >= 0 && state.jogadores[donoSup].ativo === inst) {
     const holderOpp = state.jogadores[1 - donoSup].ativo;
-    const sup = holderOpp && habilidadesDef(state, holderOpp.id)
+    const sup = holderOpp && !suprimidaPorEstadio(state, holderOpp) &&
+      habilidadesDef(state, holderOpp.id)
       .find((h) => /^ativoOponenteSemHabilidadesExceto:/.test(h?.passiva || ''));
     if (sup) {
       const exceto = sup.passiva.split(':').slice(1).join(':');
@@ -1324,12 +1778,7 @@ export function habilidadesSuprimidas(state, inst) {
       if (!nomes.includes(exceto)) return true;
     }
   }
-  if (!state.estadio) return false;
-  const eff = effectDef(state, state.estadio)?.treinador;
-  if (eff?.passiva === 'evolucoesSemHabilidades' && isEvolution(state, inst.id)) return true;
-  const m = /^semHabilidadesTipo:(.+)$/.exec(eff?.passiva || '');
-  if (m && tiposDe(state, inst).includes(m[1])) return true;
-  return false;
+  return suprimidaPorEstadio(state, inst);
 }
 // Damp (Psyduck/Golduck promo): Pokémon em jogo perdem as
 // Habilidades que exigem que eles sejam nocauteados. A supressão é
@@ -1344,6 +1793,7 @@ const PASSIVAS_EXIGEM_NOCAUTE = [
 export function dampEmJogo(state) {
   for (let d = 0; d < 2; d++) {
     if (allPokemon(state.jogadores[d]).some((holder) =>
+        !suprimidaPorEstadio(state, holder) &&
         habilidadesDef(state, holder.id)
           .some((h) => h.passiva === 'perdeHabilidadesQueExigemNocaute'))) {
       return true;
@@ -1360,6 +1810,33 @@ export function temPassiva(state, inst, chave) {
 function algumComPassiva(state, i, chave) {
   return allPokemon(state.jogadores[i]).filter((inst) => temPassiva(state, inst, chave));
 }
+// Mentally Calm (Milotic sv06-050): os Pokémon do oponente do dono
+// da passiva que estão em jogo e as cartas anexadas a eles não
+// podem ser colocados na mão desse oponente — por Treinador,
+// ataque, habilidade ou efeito de nocaute, de qualquer dos lados
+// (inclusive o próprio Acerola/Turo dele). Os Pokémon do dono da
+// Milotic voltam normalmente; descarte e embaralhar no deck não
+// são retorno à mão e continuam valendo.
+function naoPodeVoltarMao(state, donoPokemon) {
+  return algumComPassiva(state, 1 - donoPokemon,
+    'oponenteNaoVoltaMao').length > 0;
+}
+// Descarta o Estádio em jogo (as duas metades do lendário) p/ o
+// descarte do dono e zera estadio/estadioDono/estadioCartas.
+// Caminho único: o Blowtorch descartava só a 1ª metade e deixava
+// resíduo órfão nos outros dois campos.
+function descartarEstadioEmJogo(state, jogadorFallback = 0) {
+  if (!state.estadio) return null;
+  const dono = state.estadioDono ?? jogadorFallback;
+  const cartas = state.estadioCartas?.length
+    ? [...state.estadioCartas] : [state.estadio];
+  pushAnim(state, state.jogadores[dono], 'descarte', cartas,
+    null, 'estadio');
+  state.estadio = null;
+  state.estadioDono = null;
+  state.estadioCartas = [];
+  return dono;
+}
 
 // Custo de recuo com modificadores (habilidades dos dois lados).
 export function retreatCost(state, inst) {
@@ -1372,7 +1849,7 @@ export function retreatCost(state, inst) {
       const menos = habilidadesDef(state, holder.id)
         .find((h) => /^recuoAtivoMenosSeBanco\d+$/.test(h?.passiva || ''));
       if (menos && !habilidadesSuprimidas(state, holder)) {
-        custo = Math.max(0, custo - Number(menos.passiva.slice(20)));
+        custo = Math.max(0, custo - Number(menos.passiva.slice(22)));
       }
     }
   }
@@ -1441,15 +1918,26 @@ export function retreatCost(state, inst) {
       const menos = habilidadesDef(state, holder.id)
         .find((h) => /^recuoAtivoMenosBanco\d+$/.test(h?.passiva || ''));
       if (menos && !habilidadesSuprimidas(state, holder)) {
+        // Sem "doesn't stack": cada Toedscruel no Banco reduz (H3).
         custo = Math.max(0, custo - Number(menos.passiva.slice(20)));
-        break;
       }
     }
   }
   return custo;
 }
 
+// Condições após evoluir/devolver: saem todas, exceto Confuso sob
+// Dizzying Valley ("don't recover ... when they evolve or devolve").
+function condicoesAposEvoluirOuDevolver(state, inst) {
+  const confusoEstadio = inst.condicoes.confuso && state.estadio &&
+    effectDef(state, state.estadio)?.treinador?.passiva ===
+      'confusoNaoRecuperaEvoluir';
+  return confusoEstadio ? { confuso: true } : {};
+}
 function verificarEstadioBaixar(state, dono, inst) {
+  // Risky Ruins: só quando o dono baixa o Básico no turno dele
+  // (preparação e baixar no turno do oponente não contam).
+  if (state.fase !== 'jogando' || dono !== state.jogadorAtual) return;
   const est = state.estadio && effectDef(state, state.estadio)?.treinador;
   if (!est?.contadoresAoBaixarBasicoNaoTipo) return;
   const { n, tipo } = est.contadoresAoBaixarBasicoNaoTipo;
@@ -1457,6 +1945,15 @@ function verificarEstadioBaixar(state, dono, inst) {
     inst.dano += n * 10;
     log(state, 'logContadoresEstadio', { jogador: dono, carta: inst.id, n });
   }
+}
+// Pokémon entrando em jogo no Banco (mão/deck/descarte, por busca,
+// recuperação ou habilidade): caminho único p/ o Risky Ruins valer
+// em todos, não só no baixar da mão (F3). Troca/promoção de quem já
+// estava em jogo não passa por aqui.
+function baixarNoBanco(state, dono, inst) {
+  state.jogadores[dono].banco.push(inst);
+  verificarEstadioBaixar(state, dono, inst);
+  log(state, 'logBaixou', { jogador: dono, carta: inst.id });
 }
 export function playBasic(state, i, maoIndex, choices = {}) {
   const erro = checkTurn(state, i); if (erro) return erro;
@@ -1507,6 +2004,50 @@ export function evolve(state, i, maoIndex, alvoUid, choices = {}) {
   return aplicarEvolucao(state, i, alvo, id, choices);
 }
 
+// Recalcula quantidade/tipos flexíveis das Energias Especiais
+// anexadas conforme a forma atual do Pokémon (auditoria Energias
+// E6): Prism só é todo tipo em Básico, Neo Upper só vale 2
+// flexíveis em Estágio 2, Ignition só vale 3 em Evolução — evoluir
+// E desevoluir (por qualquer efeito) têm que recalcular, senão a
+// Energia fica com o valor da forma anterior. Team Rocket's Energy
+// em Pokémon que deixou de ser Team Rocket's é descartada (E7).
+function recalcularEnergiasAnexadas(state, alvo) {
+  if (!alvo?.energias?.length) return;
+  const dono = donoDe(state, alvo);
+  for (let k = alvo.energias.length - 1; k >= 0; k--) {
+    const e = alvo.energias[k];
+    const eff = effectDef(state, e.id)?.energia;
+    if (!eff) continue;
+    if (eff.somenteNomeContem &&
+        !(cardDef(state, alvo.id)?.name || '')
+          .includes(eff.somenteNomeContem)) {
+      alvo.energias.splice(k, 1);
+      if (dono >= 0) {
+        pushAnim(state, state.jogadores[dono], 'descarte', [e.id],
+          null, 'campo', alvo.uid);
+      }
+      continue;
+    }
+    if (eff.quantidadeSeEstagio2 || eff.quantidadeSeEvolucao ||
+        eff.quantidade) {
+      e.quantidade = eff.quantidadeSeEstagio2 &&
+          estagioDe(state, alvo.id) === 'Stage2'
+        ? eff.quantidadeSeEstagio2
+        : eff.quantidadeSeEvolucao && isEvolution(state, alvo.id)
+          ? eff.quantidadeSeEvolucao : (eff.quantidade || 1);
+    }
+    const flex = eff.tiposFlexiveisSeEstagio2 &&
+        estagioDe(state, alvo.id) === 'Stage2'
+      ? eff.tiposFlexiveisSeEstagio2
+      : eff.tiposFlexiveisSeBasico && isBasicPokemon(state, alvo.id)
+        ? eff.tiposFlexiveisSeBasico
+        : (eff.tiposFlexiveisSeEstagio2 || eff.tiposFlexiveisSeBasico)
+          ? null : eff.tiposFlexiveis;
+    if (flex) e.tiposFlexiveis = flex;
+    else delete e.tiposFlexiveis;
+  }
+}
+
 // Evolução em si (carta já fora da mão/deck): pilha, dano mantido,
 // condições especiais saem (exceto Confuso com Dizzying Valley),
 // Energias especiais recalculam, gatilhos "ao evoluir" disparam.
@@ -1515,29 +2056,16 @@ function aplicarEvolucao(state, i, alvo, id, choices = {}) {
   alvo.pilha.push(alvo.id);
   alvo.id = id;
   alvo.evoluiuTurno = state.turno;
-  const confusoEstadio = alvo.condicoes.confuso && state.estadio &&
-    effectDef(state, state.estadio)?.treinador?.passiva === 'confusoNaoRecuperaEvoluir';
-  alvo.condicoes = confusoEstadio ? { confuso: true } : {};
+  alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+  recalcularEnergiasAnexadas(state, alvo);
   alvo.venenoContadores = 1;
-  for (const e of alvo.energias) {
-    const effQ = effectDef(state, e.id)?.energia;
-    if (effQ?.quantidadeSeEvolucao) e.quantidade = effQ.quantidadeSeEvolucao;
-    if (effQ?.quantidadeSeEstagio2 && estagioDe(state, alvo.id) === 'Stage2') {
-      e.quantidade = effQ.quantidadeSeEstagio2;
-      if (effQ.tiposFlexiveisSeEstagio2) {
-        e.tiposFlexiveis = effQ.tiposFlexiveisSeEstagio2;
-      }
-    }
-    if (effQ?.tiposFlexiveisSeBasico && !isBasicPokemon(state, alvo.id)) {
-      delete e.tiposFlexiveis;
-    }
-  }
   log(state, 'logEvoluiu', { jogador: i, carta: id });
   for (const holder of allPokemon(state.jogadores[1 - i])) {
     const contra = habilidadesDef(state, holder.id)
       .find((h) => /^aoEvoluirOponenteContadores\d+$/.test(h?.passiva || ''));
-    if (contra && !habilidadesSuprimidas(state, holder)) {
-      alvo.dano += Number(contra.passiva.slice(25)) * 10;
+    if (contra && !habilidadesSuprimidas(state, holder) &&
+        !previneEfeitos(state, alvo, 'habilidade', 1 - i)) {
+      alvo.dano += Number(contra.passiva.slice(27)) * 10;
       break;
     }
   }
@@ -1547,28 +2075,49 @@ function aplicarEvolucao(state, i, alvo, id, choices = {}) {
 }
 
 // Habilidade "quando mover do Banco para o Ativo" no próprio turno.
-function gatilhoAoMoverAtivo(state, i, inst) {
+// deBanco: o Ativo anterior foi p/ o Banco nesta troca (C3).
+// Promoção por nocaute/mão/deck não é "moves to the Bench":
+// Mismagius ex só confunde na troca de verdade.
+function gatilhoAoMoverAtivo(state, i, inst, deBanco = false) {
   if (!inst) return;
   if (state.jogadores[i].ativo !== inst) inst.naoPodeUsarAteSairAtivo = null;
   inst.moveuParaAtivoContagem = state.contagemTurnos;
   if (state.jogadorAtual !== i || state.fase !== 'jogando') return;
   const holder = state.jogadores[1 - i].ativo;
-  if (holder && temPassiva(state, holder, 'confundeNovoAtivoOponente')) {
-    aplicarCondicao(state, i, inst, 'confuso', 1 - i);
+  if (deBanco && holder &&
+      temPassiva(state, holder, 'confundeNovoAtivoOponente')) {
+    aplicarCondicao(state, i, inst, 'confuso', 1 - i,
+      undefined, undefined, undefined, 'habilidade');
   }
-  if (habilidadesSuprimidas(state, inst)) return;
-  const habIndex = habilidadesDef(state, inst.id)
-    .findIndex((h) => h.tipo === 'aoMoverAtivo');
-  if (habIndex < 0) return;
-  if (inst.habilidadeUsadaContagem === state.contagemTurnos) return;
-  if (state.jogadores[i].ia) {
-    usarHabilidadeInterna(state, i, inst, habIndex, {});
-  } else if (!state.pendente) {
-    state.pendente = { tipo: 'gatilhoHabilidade', jogador: i,
-      uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] };
-  } else {
-    state.filaPendentes.push({ tipo: 'gatilhoHabilidade', jogador: i,
-      uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] });
+  // Portadores do gatilho (M2): sem nomeCondicao, só quem subiu
+  // (comportamento de sempre); com nomeCondicao (Latios: "when
+  // your Mega Latias ex moves from Bench to Active"), dispara o
+  // portador — onde estiver, Banco inclusive — quando um Pokémon
+  // daquele nome do mesmo jogador sobe. O próprio Latios subindo
+  // não dispara a dele.
+  const nomeSubiu = cardDef(state, inst.id)?.name;
+  const gatilhos = [];
+  for (const holder of allPokemon(state.jogadores[i])) {
+    if (habilidadesSuprimidas(state, holder)) continue;
+    if (habilidadeJaUsada(state, holder)) continue;
+    // Uma habilidade de gatilho por portador (como o findIndex
+    // de antes): a primeira que casa.
+    const habIndex = habilidadesDef(state, holder.id)
+      .findIndex((h) => h.tipo === 'aoMoverAtivo' && (h.nomeCondicao
+        ? nomeSubiu === h.nomeCondicao
+        : holder === inst));
+    if (habIndex >= 0) gatilhos.push({ holder, habIndex });
+  }
+  for (const { holder: inst, habIndex } of gatilhos) {
+    if (state.jogadores[i].ia) {
+      usarHabilidadeInterna(state, i, inst, habIndex, {});
+    } else if (!state.pendente) {
+      state.pendente = { tipo: 'gatilhoHabilidade', jogador: i,
+        uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] };
+    } else {
+      state.filaPendentes.push({ tipo: 'gatilhoHabilidade', jogador: i,
+        uid: inst.uid, habIndex, carta: inst.id, opcoes: ['usar', 'pular'] });
+    }
   }
 }
 
@@ -1581,20 +2130,25 @@ function gatilhoAoMoverBanco(state, i, inst) {
       .find((h) => /^contadoresAoAtivoOponenteMoverBanco\d+$/.test(h?.passiva || ''));
     if (contra && !habilidadesSuprimidas(state, holder) &&
         state.jogadorAtual === i) {
-      inst.dano += Number(contra.passiva.slice(33)) * 10;
-      break;
+      // Sem "doesn't stack" (H3); Battle Cage/prevenção de
+      // Habilidade barram (C5). slice(35) = tamanho do prefixo.
+      if (!battleCagePrevine(state) &&
+          !previneEfeitos(state, inst, 'habilidade', 1 - i)) {
+        inst.dano += Number(contra.passiva.slice(35)) * 10;
+      }
     }
   }
   if (algumComPassiva(state, 1 - i, 'novoAtivoOponenteQueimadoAoMoverBanco').length &&
       state.jogadores[i].ativo && state.jogadorAtual === i) {
-    aplicarCondicao(state, i, state.jogadores[i].ativo, 'queimado', 1 - i);
+    aplicarCondicao(state, i, state.jogadores[i].ativo, 'queimado', 1 - i,
+      undefined, undefined, undefined, 'habilidade');
   }
   if (state.jogadorAtual !== i || state.fase !== 'jogando') return;
   if (habilidadesSuprimidas(state, inst)) return;
   const habIndex = habilidadesDef(state, inst.id)
     .findIndex((h) => h.tipo === 'aoMoverBanco');
   if (habIndex < 0) return;
-  if (inst.habilidadeUsadaContagem === state.contagemTurnos) return;
+  if (habilidadeJaUsada(state, inst)) return;
   if (state.jogadores[i].ia) {
     usarHabilidadeInterna(state, i, inst, habIndex, {});
   } else if (!state.pendente) {
@@ -1612,8 +2166,13 @@ function gatilhoAoJogar(state, i, inst, tipo, choices) {
   const idx = habilidadesDef(state, inst.id).findIndex((h) => h.tipo === tipo);
   if (idx < 0 || habilidadesSuprimidas(state, inst)) return ok();
   // Jewel Seeker: só pergunta/usa se a condição de marcador valer.
+  // Last-Ditch Catch: gatilho também respeita umaVezNome (H1).
+  const habGatilho = habilidadesDef(state, inst.id)[idx];
+  if (habGatilho.umaVezNome &&
+      state.habilidadeNomeUsadaContagem?.[`${i}:${habGatilho.umaVezNome}`] ===
+        state.contagemTurnos) return ok();
   const condGatilho = /^marcadorEmJogo:(.+)$/
-    .exec(habilidadesDef(state, inst.id)[idx].condicaoUso || '');
+    .exec(habGatilho.condicaoUso || '');
   if (condGatilho && !algumMarcadorEmJogo(state, i, condGatilho[1])) {
     return ok();
   }
@@ -1656,11 +2215,12 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
     for (const holder of allPokemon(state.jogadores[1 - i])) {
       const contra = habilidadesDef(state, holder.id)
         .find((h) => /^contadoresAoOponenteAnexarEnergiaMao\d+$/.test(h?.passiva || ''));
-      if (contra && !habilidadesSuprimidas(state, holder)) {
-        alvo.dano += Number(contra.passiva.slice(35)) * 10;
+      if (contra && !habilidadesSuprimidas(state, holder) &&
+          !previneEfeitos(state, alvo, 'habilidade', 1 - i)) {
+        alvo.dano += Number(contra.passiva.slice(36)) * 10;
         const fimContra = afterAction(state, i, {});
         if (state.fase === 'fim' || state.pendente) return fimContra;
-        break;
+        // Gengar ex: sem "doesn't stack", cópias acumulam (H3).
       }
     }
     const contadoresAnexar = (alvo.efeitos || []).find((e) =>
@@ -1670,7 +2230,8 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
       aplicarDano(state, {
         atacante: alvo, atacanteDono: 1 - i, defensor: alvo, defensorDono: i,
         dano: contadoresAnexar.n * 10, contadores: true,
-        ctx: { danoBase: 0, danoExtra: 0, escolhaIdx: 0, choices },
+        ctx: { danoBase: 0, danoExtra: 0, escolhaIdx: 0, choices,
+          deAtaque: true },
       });
       const fim = afterAction(state, i, {});
       if (state.fase === 'fim' || state.pendente) return fim;
@@ -1680,7 +2241,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
     if (passivaAnexar && !habilidadesSuprimidas(state, alvo) &&
         cardDef(state, id)?.name ===
           passivaAnexar.passiva.split(':').slice(1).join(':')) {
-      const ctxTroca = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, choices };
+      const ctxTroca = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, choices, deHabilidade: true };
       const rTroca = runActions(state, i, alvo,
         [{ tipo: 'trocarBancoOponente' }], choices, ctxTroca);
       if (!rTroca.ok) return rTroca;
@@ -1690,7 +2251,7 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
     const eff = effectDef(state, id)?.energia;
     if (eff?.aoAnexarMao && (eff.aoAnexarSemRestricaoTipo ||
         tiposDe(state, alvo).includes(eff.tipo))) {
-      const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, choices };
+      const ctx = { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0, choices, deEnergia: true };
       const r = runActions(state, i, alvo, eff.aoAnexarMao.acoes,
         choices, ctx);
       if (!r.ok) return r;
@@ -1712,6 +2273,20 @@ export function attachEnergy(state, i, maoIndex, alvoUid, choices = {}) {
 }
 function anexarEnergia(state, i, alvo, id) {
   const effQ = effectDef(state, id)?.energia;
+  // Team Rocket's Energy: "can only be attached to a Team Rocket's
+  // Pokémon. If this card is attached to anything other than a Team
+  // Rocket's Pokémon, discard this card" (auditoria Energias E7).
+  // A anexação manual já bloqueia; efeito de carta que busca/move/
+  // anexa sem checar o nome cai aqui e a carta vai p/ o descarte
+  // do dono do Pokémon, sem ficar em campo valendo 2 Energias.
+  if (effQ?.somenteNomeContem &&
+      !(cardDef(state, alvo.id)?.name || '')
+        .includes(effQ.somenteNomeContem)) {
+    const dono = donoDe(state, alvo);
+    pushAnim(state, state.jogadores[dono >= 0 ? dono : i],
+      'descarte', [id], null, 'campo', alvo.uid);
+    return false;
+  }
   const ehEstagio2 = estagioDe(state, alvo.id) === 'Stage2';
   const ehBasico = isBasicPokemon(state, alvo.id);
   const quantidade = effQ?.quantidadeSeEstagio2 && ehEstagio2
@@ -1761,6 +2336,35 @@ export function canPayCost(energias, custo) {
   return pool.length >= custo.length - especificos.length;
 }
 
+// Wild Growth (Meganium) e afins: tipo da Energia Básica que vale
+// dobrado p/ os Pokémon do dono (habilidade suprimida não vale; o
+// efeito não empilha — o primeiro portador basta).
+function tipoEnergiaBasicaDobrada(state, dono) {
+  if (dono == null || dono < 0) return null;
+  const dobro = allPokemon(state.jogadores[dono])
+    .filter((x) => !habilidadesSuprimidas(state, x))
+    .flatMap((x) => habilidadesDef(state, x.id))
+    .find((h) => /^energiaBasicaTipoValeDobro:/.test(h?.passiva || ''));
+  return dobro ? dobro.passiva.split(':')[1] : null;
+}
+// Unidades que UMA Energia anexada fornece neste Pokémon: a
+// quantidade da carta (Team Rocket's/Neo Upper 2, Ignition 3) e,
+// na Básica do tipo dobrado, o dobro do Wild Growth (c12: vale
+// p/ ataque, recuo e contagens de Energia anexada).
+function unidadesDaEnergia(state, inst, e) {
+  const dobro = tipoEnergiaBasicaDobrada(state, donoDe(state, inst));
+  return (e.quantidade || 1) *
+    (dobro && isBasicEnergyId(e.id) && e.tipo === dobro ? 2 : 1);
+}
+// Total de UNIDADES de Energia anexadas (não cartas): é a conta
+// do Ancient Bulwark (c10), do custo de recuo (c12) e da IA/UI.
+export function unidadesEnergiaAnexadas(state, inst) {
+  if (!inst?.energias?.length) return 0;
+  const dobro = tipoEnergiaBasicaDobrada(state, donoDe(state, inst));
+  return inst.energias.reduce((soma, e) => soma + (e.quantidade || 1) *
+    (dobro && isBasicEnergyId(e.id) && e.tipo === dobro ? 2 : 1), 0);
+}
+
 export function canPayCostInst(state, inst, custo) {
   const dono = donoDe(state, inst);
   let energias = inst.energias.map((e) => {
@@ -1771,15 +2375,11 @@ export function canPayCostInst(state, inst, custo) {
     }
     return e;
   });
-  if (dono >= 0) {
-    const dobro = allPokemon(state.jogadores[dono])
-      .flatMap((x) => habilidadesDef(state, x.id))
-      .find((h) => /^energiaBasicaTipoValeDobro:/.test(h?.passiva || ''));
-    if (dobro) {
-      const tipo = dobro.passiva.split(':')[1];
-      energias = energias.map((e) => isBasicEnergyId(e.id) &&
-        e.tipo === tipo ? { ...e, quantidade: (e.quantidade || 1) * 2 } : e);
-    }
+  const tipoDobro = tipoEnergiaBasicaDobrada(state, dono);
+  if (tipoDobro) {
+    energias = energias.map((e) => isBasicEnergyId(e.id) &&
+      e.tipo === tipoDobro
+      ? { ...e, quantidade: (e.quantidade || 1) * 2 } : e);
   }
   return canPayCost(energias, custo);
 }
@@ -1916,7 +2516,7 @@ export function attackCost(state, inst, ataqueIndex) {
   if (ignora && !habilidadesSuprimidas(state, inst)) {
     const dono = donoDe(state, inst);
     if (dono >= 0 && state.jogadores[1 - dono].mao.length ===
-        Number(ignora.passiva.slice(24))) {
+        Number(ignora.passiva.slice(25))) {
       custo = custo.filter((c) => c !== 'Colorless');
     }
   }
@@ -1981,22 +2581,26 @@ export function ataquesDisponiveis(state, inst) {
   }
   return lista;
 }
-function acoesAtaque(state, inst, ataqueIndex) {
+// Objeto do ataque em efeitos.json ({ acoes, ...campos }), da
+// mesma fonte que ataqueDef resolve (próprio, evolução anterior,
+// Banco, Ferramenta). Campos fora de acoes (ex.:
+// naoSeUsouTurnoAnterior do Angelite, M1) moram aqui.
+function efeitoAtaqueDef(state, inst, ataqueIndex) {
   if (ataqueIndex === -1) {
     const fid = ferramentasDe(inst).find((f) =>
       effectDef(state, f)?.ferramenta?.ataque);
-    return fid ? effectDef(state, fid).ferramenta.ataque.acoes || [] : [];
+    return fid ? effectDef(state, fid).ferramenta.ataque : null;
   }
   const proprios = cardDef(state, inst.id)?.attacks || [];
   if (ataqueIndex < proprios.length) {
-    return effectDef(state, inst.id)?.ataques?.[String(ataqueIndex)]?.acoes || null;
+    return effectDef(state, inst.id)?.ataques?.[String(ataqueIndex)] || null;
   }
   if (temPassiva(state, inst, 'usaAtaquesEvolucoesAnteriores')) {
     let resto = ataqueIndex - proprios.length;
     for (const pid of [...(inst.pilha || [])].reverse()) {
       const atks = cardDef(state, pid)?.attacks || [];
       if (resto < atks.length) {
-        return effectDef(state, pid)?.ataques?.[String(resto)]?.acoes || null;
+        return effectDef(state, pid)?.ataques?.[String(resto)] || null;
       }
       resto -= atks.length;
     }
@@ -2008,13 +2612,18 @@ function acoesAtaque(state, inst, ataqueIndex) {
       for (const banco of state.jogadores[dono].banco) {
         const atks = cardDef(state, banco.id)?.attacks || [];
         if (resto < atks.length) {
-          return effectDef(state, banco.id)?.ataques?.[String(resto)]?.acoes || null;
+          return effectDef(state, banco.id)?.ataques?.[String(resto)] || null;
         }
         resto -= atks.length;
       }
     }
   }
   return null;
+}
+function acoesAtaque(state, inst, ataqueIndex) {
+  const objeto = efeitoAtaqueDef(state, inst, ataqueIndex);
+  if (ataqueIndex === -1) return objeto?.acoes || [];
+  return objeto?.acoes || null;
 }
 
 // Ataque/Treinador suportado? Sem texto de efeito = só dano, suportado.
@@ -2044,35 +2653,63 @@ export function trainerSupported(state, id) {
 }
 
 // ---------- Dano, cura, condições ----------
-// Hide 'n' Sneak: previne efeitos (não dano) de ataques/habilidades do
-// oponente feitos a este Pokémon.
-function previneEfeitos(state, inst) {
-  // Sparkling Scales: sem dano nem efeitos de ataque de Tera oponente
-  // (o atacante atual é marcado em executarAtaque).
+// Fonte do efeito a partir do ctx (ataque/item/apoiador/estádio/
+// habilidade/ferramenta/energia); null = sem fonte declarada.
+function fonteDeCtx(ctx) {
+  return ctx?.deAtaque ? 'ataque'
+    : ctx?.deItem ? 'item'
+    : ctx?.deApoiador ? 'apoiador'
+    : ctx?.deEstadio ? 'estadio'
+    : ctx?.deHabilidade ? 'habilidade'
+    : ctx?.deFerramenta ? 'ferramenta'
+    : ctx?.deEnergia ? 'energia'
+    : null;
+}
+// Prevenção de efeitos NÃO-condição, por fonte (auditoria
+// previne-efeitos-fontes): cada passiva vale só p/ a fonte do
+// texto e só contra efeito do oponente — só-ataque (Empoleon ex,
+// Skeledirge, Cover Fossil, Banco/BancoSeus/BasicoNome, marcador,
+// Energia Especial, Mist/Rocky, Acerola, efeito temporário) não
+// barra Habilidade/Treinador/Estádio; Hide 'n' Sneak barra ataque
+// e Habilidade; Mega Clefable ex só Habilidade; Cetitan ex/
+// Fraxure só Item/Apoiador; Sail Fossil só Apoiador. Estádio,
+// Ferramenta e Energia não são barrados por nenhuma delas.
+// fonte/origemDono explícitos vencem o contexto corrente
+// (_fonteEfeito/_fonteDono de runActions, _atacanteAtual).
+function previneEfeitos(state, inst, fonteArg, origemDonoArg) {
+  if (!inst) return false;
   const atacanteAtual = state._atacanteAtual;
-  if (atacanteAtual && atacanteAtual !== inst &&
-      donoDe(state, atacanteAtual) >= 0 &&
-      donoDe(state, atacanteAtual) !== donoDe(state, inst)) {
-    const prevMarc = habilidadesDef(state, inst.id)
-      .find((h) => /^previneDanoEfeitosDeMarcador:/.test(h?.passiva || ''));
-    if (prevMarc && !habilidadesSuprimidas(state, inst) &&
-        temMarcador(state, atacanteAtual, prevMarc.passiva.split(':')[1])) {
-      return true;
-    }
+  const fonte = fonteArg || state._fonteEfeito ||
+    (atacanteAtual ? 'ataque' : null);
+  const dono = donoDe(state, inst);
+  const origemDono = origemDonoArg ?? state._fonteDono ??
+    (atacanteAtual ? donoDe(state, atacanteAtual) : undefined);
+  if (origemDono !== undefined && origemDono === dono) return false;
+  if (fonte === 'apoiador' &&
+      state._previneApoiadorPara !== undefined &&
+      dono === state._previneApoiadorPara) return true;
+  if (fonte === 'habilidade') {
+    return temPassiva(state, inst, 'previneEfeitosAtaqueHabilidade') ||
+      temPassiva(state, inst, 'previneEfeitosHabilidades');
   }
-  if (state._previneApoiadorPara !== undefined &&
-      donoDe(state, inst) === state._previneApoiadorPara) return true;
-  if (temPassiva(state, inst, 'previneEfeitos')) return true;
-  if (atacanteAtual && atacanteAtual !== inst &&
-      donoDe(state, atacanteAtual) >= 0 &&
-      donoDe(state, atacanteAtual) !== donoDe(state, inst) &&
-      temPassiva(state, inst, 'previneDanoEfeitosDeComEnergiaEspecial') &&
-      atacanteAtual.energias.some((e) => !isBasicEnergyId(e.id))) {
-    return true;
+  if (fonte === 'item') {
+    return temPassiva(state, inst, 'previneEfeitosItemApoiador');
   }
-  const donoPrev = donoDe(state, inst);
-  if (donoPrev >= 0 && isBasicPokemon(state, inst.id)) {
-    for (const holder of allPokemon(state.jogadores[donoPrev])) {
+  if (fonte === 'apoiador') {
+    return temPassiva(state, inst, 'previneEfeitosApoiador') ||
+      temPassiva(state, inst, 'previneEfeitosItemApoiador');
+  }
+  if (fonte !== 'ataque') return false;
+  // Daqui: só efeitos de ataque do oponente.
+  if (temPassiva(state, inst, 'previneEfeitos') ||
+      temPassiva(state, inst, 'previneEfeitosAtaqueHabilidade')) return true;
+  // Efeito temporário "prevent all damage from and effects of
+  // attacks done to this Pokémon" (moeda/previneSeNocaute): o dano
+  // já era prevenido em aplicarDano; o efeito também é.
+  if ((inst.efeitos || []).some((e) => e.tipo === 'previneDanoEfeitos' &&
+      e.expiraContagem >= state.contagemTurnos)) return true;
+  if (dono >= 0 && isBasicPokemon(state, inst.id)) {
+    for (const holder of allPokemon(state.jogadores[dono])) {
       const prev = habilidadesDef(state, holder.id)
         .find((h) => /^previneEfeitosBasicoNome:/.test(h?.passiva || ''));
       if (prev && !habilidadesSuprimidas(state, holder) &&
@@ -2080,22 +2717,129 @@ function previneEfeitos(state, inst) {
             .includes(prev.passiva.split(':').slice(1).join(':'))) return true;
     }
   }
-  const dono = donoDe(state, inst);
   if (dono >= 0 && state.jogadores[dono].banco.includes(inst) &&
       temPassiva(state, inst, 'previneDanoEfeitosBanco')) return true;
   if (dono >= 0 && state.jogadores[dono].banco.includes(inst) &&
       algumComPassiva(state, dono, 'previneDanoEfeitosBancoSeus').length) {
     return true;
   }
+  // Ramos que dependem de QUEM ataca: só com atacante atual do
+  // oponente (_atacanteAtual só existe durante o ataque).
+  if (!atacanteAtual || atacanteAtual === inst ||
+      donoDe(state, atacanteAtual) < 0 ||
+      donoDe(state, atacanteAtual) === dono) return false;
+  // Sparkling Scales: sem dano nem efeitos de ataque de Tera oponente.
+  const prevMarc = habilidadesDef(state, inst.id)
+    .find((h) => /^previneDanoEfeitosDeMarcador:/.test(h?.passiva || ''));
+  if (prevMarc && !habilidadesSuprimidas(state, inst) &&
+      temMarcador(state, atacanteAtual, prevMarc.passiva.split(':')[1])) {
+    return true;
+  }
+  // Acerola's Mischief: previneDeEx com efeitos:true também previne
+  // os efeitos do ataque de ex, não só o dano.
+  if (isEx(state, atacanteAtual.id) &&
+      (inst.efeitos || []).some((e) => e.tipo === 'previneDeEx' &&
+        e.efeitos &&
+        e.expiraContagem >= state.contagemTurnos &&
+        (!e.origemUid ||
+          state.jogadores[dono]?.ativo?.uid === e.origemUid))) return true;
+  if (temPassiva(state, inst, 'previneDanoEfeitosDeComEnergiaEspecial') &&
+      atacanteAtual.energias.some((e) => !isBasicEnergyId(e.id))) {
+    return true;
+  }
+  // Mist/Rocky Energy: "prevent all effects of attacks used by
+  // your opponent's Pokémon".
   return inst.energias.some((e) => {
     const eff = effectDef(state, e.id)?.energia;
     return eff?.previneEfeitos &&
       (eff.semRestricaoTipo || tiposDe(state, inst).includes(eff.tipo));
   });
 }
-function aplicarCondicao(state, donoAlvo, alvo, condicao, origemDono, contadoresVeneno, contadoresQueimado, contadoresConfuso) {
+// Condição prevenida p/ este alvo/fonte? (C2) Imunidade a Condição
+// (habilidade/Festival/Bubbly/Ancient/fóssil) vale p/ qualquer
+// fonte, inclusive a própria; prevenção de efeitos depende da
+// fonte: só-ataque (Empoleon ex, Mist Energy, Acerola) não barra
+// Habilidade/Treinador/Ferramenta, e Hide 'n' Sneak barra ataque
+// e Habilidade, não Treinador/Ferramenta/Estádio.
+function condicaoPrevenida(state, donoAlvo, alvo, condicao, origemDono, fonte) {
+  if (!alvo) return true;
+  if (temPassiva(state, alvo, 'imuneCondicoes')) return true;
+  if (condicao === 'adormecido' &&
+      temPassiva(state, alvo, 'naoPodeAdormecer')) return true;
+  if (condicao === 'confuso' &&
+      temPassiva(state, alvo, 'naoPodeConfundir')) return true;
+  if (state.estadio && alvo.energias.length &&
+      effectDef(state, state.estadio)?.treinador?.passiva === 'energiaImuneCondicoes') {
+    return true;
+  }
+  if (isFossil(state, alvo.id)) return true; // fóssil não é afetado
+  // Bubbly Water Energy: Pokémon de Água não pode ser afetado.
+  if (alvo.energias.some((e) => {
+    const eff = effectDef(state, e.id)?.energia;
+    return eff?.imuneCondicoes && tiposDe(state, alvo).includes(eff.tipo);
+  })) return true;
+  // Ancient Booster Energy Capsule: imune a condições especiais.
+  if (ferramentasDe(alvo).some((fid) => {
+    const ferr = effectDef(state, fid)?.ferramenta;
+    return ferr?.imuneCondicoes && (!ferr.marcadorPokemon ||
+      temMarcador(state, alvo, ferr.marcadorPokemon));
+  })) return true;
+  if (origemDono === donoAlvo) return false;
+  return previneEfeitos(state, alvo, fonte, origemDono);
+}
+// Battle Cage em jogo: sem contadores no Banco por efeito de
+// ataque/Habilidade do oponente (C5 — checkup e Dugtrio inclusos).
+function battleCagePrevine(state) {
+  return Boolean(state.estadio &&
+    effectDef(state, state.estadio)?.treinador?.passiva ===
+      'previneContadoresBanco');
+}
+// Imunidade ganhada remove a condição existente (C6): supressão
+// que acaba, Tome p/ Hoothoot/Slowpoke, energia/ferramenta movida
+// ou buscada por efeito. Banco é imune: condição lá sai também.
+function removerCondicoesImunes(state) {
+  for (let d = 0; d < 2; d++) {
+    const p = state.jogadores[d];
+    for (const inst of allPokemon(p)) {
+      const presentes = Object.keys(inst.condicoes || {});
+      if (!presentes.length) continue;
+      if (p.banco.includes(inst)) {
+        inst.condicoes = {};
+        inst.venenoContadores = 1;
+        continue;
+      }
+      for (const c of presentes) {
+        if (condicaoPrevenida(state, d, inst, c, d, 'habilidade')) {
+          delete inst.condicoes[c];
+          if (c === 'envenenado') inst.venenoContadores = 1;
+        }
+      }
+    }
+  }
+}
+// "remove/recover from A Special Condition" (C1): uma só, à
+// escolha do dono (Lumiose Galette, Indeedee). IA tira a que mais
+// trava: Paralisado/Adormecido primeiro.
+function removerUmaCondicao(state, i, alvo, choices, ctx) {
+  const presentes = Object.keys(alvo?.condicoes || {});
+  if (!presentes.length) return;
+  let escolhida = presentes[0];
+  if (presentes.length > 1) {
+    const sel = pedirEscolha(state, i, choices, ctx, 'escolhaOpcoes',
+      presentes.map((c) => ({ valor: c, rotuloChave: `cond_${c}` })),
+      { max: 1, textoChave: 'escolhaCondicaoTitulo' },
+      () => [['paralisado', 'adormecido', 'confuso', 'queimado',
+        'envenenado'].find((c) => presentes.includes(c))]);
+    const valor = Array.isArray(sel) ? sel[0] : sel;
+    if (presentes.includes(valor)) escolhida = valor;
+  }
+  delete alvo.condicoes[escolhida];
+  if (escolhida === 'envenenado') alvo.venenoContadores = 1;
+}
+function aplicarCondicao(state, donoAlvo, alvo, condicao, origemDono, contadoresVeneno, contadoresQueimado, contadoresConfuso, fonte) {
   const aplicada = aplicarCondicaoInterna(state, donoAlvo, alvo, condicao,
-    origemDono, contadoresVeneno, contadoresQueimado, contadoresConfuso);
+    origemDono, contadoresVeneno, contadoresQueimado, contadoresConfuso,
+    fonte || state._fonteEfeito || 'habilidade');
   // v0.13 (bug Onix me01-070): moeda cara e condição que não entra
   // por imunidade/prevenção (Festival Grounds, Bubbly Water Energy,
   // Ancient Booster, habilidade etc.) era silêncio total — parecia
@@ -2106,31 +2850,11 @@ function aplicarCondicao(state, donoAlvo, alvo, condicao, origemDono, contadores
   }
   return aplicada;
 }
-function aplicarCondicaoInterna(state, donoAlvo, alvo, condicao, origemDono, contadoresVeneno, contadoresQueimado, contadoresConfuso) {
+function aplicarCondicaoInterna(state, donoAlvo, alvo, condicao, origemDono, contadoresVeneno, contadoresQueimado, contadoresConfuso, fonte) {
   if (!alvo) return false;
-  if (temPassiva(state, alvo, 'imuneCondicoes')) return false;
-  if (condicao === 'adormecido' &&
-      temPassiva(state, alvo, 'naoPodeAdormecer')) return false;
-  if (condicao === 'confuso' &&
-      temPassiva(state, alvo, 'naoPodeConfundir')) return false;
-  if (state.estadio && alvo.energias.length &&
-      effectDef(state, state.estadio)?.treinador?.passiva === 'energiaImuneCondicoes') {
+  if (condicaoPrevenida(state, donoAlvo, alvo, condicao, origemDono, fonte)) {
     return false;
   }
-  if (isFossil(state, alvo.id)) return false; // fóssil não é afetado
-  // Bubbly Water Energy: Pokémon de Água não pode ser afetado.
-  const imune = alvo.energias.some((e) => {
-    const eff = effectDef(state, e.id)?.energia;
-    return eff?.imuneCondicoes && tiposDe(state, alvo).includes(eff.tipo);
-  });
-  if (imune) return false;
-  // Ancient Booster Energy Capsule: imune a condições especiais.
-  if (ferramentasDe(alvo).some((fid) => {
-    const ferr = effectDef(state, fid)?.ferramenta;
-    return ferr?.imuneCondicoes && (!ferr.marcadorPokemon ||
-      temMarcador(state, alvo, ferr.marcadorPokemon));
-  })) return false;
-  if (origemDono !== donoAlvo && previneEfeitos(state, alvo)) return false;
   // Dormindo/Paralisado/Confuso se substituem; Envenenado/Queimado coexistem.
   if (['adormecido', 'paralisado', 'confuso'].includes(condicao)) {
     delete alvo.condicoes.adormecido;
@@ -2211,8 +2935,26 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
   ignorarFraqueza = false, ignorarResistencia = false, ctx = null }) {
   if (!defensor || dano <= 0) return 0;
   normalizarInst(defensor); if (atacante) normalizarInst(atacante);
+  // Ferramenta/Estádio escritos p/ "dano de ataque" não valem p/
+  // dano de Habilidade/Treinador/Estádio (F9).
+  const deAtaque = Boolean(ctx?.deAtaque);
   if (contadores) {
-    if (atacanteDono !== defensorDono && previneEfeitos(state, defensor)) {
+    // Battle Cage: previne contadores no Banco por efeitos de
+    // ataques/Habilidades do oponente. A checagem vivia depois do
+    // ramo de dano, inalcançável p/ contadores (código morto, F2).
+    // Contador de Treinador/Estádio não é prevenido.
+    if (atacanteDono !== defensorDono &&
+        state.jogadores[defensorDono].banco.includes(defensor) &&
+        state.estadio &&
+        effectDef(state, state.estadio)?.treinador?.passiva ===
+          'previneContadoresBanco' &&
+        !ctx?.deItem && !ctx?.deApoiador && !ctx?.deEstadio) {
+      log(state, 'logEfeitoPrevenido', { jogador: defensorDono, carta: defensor.id });
+      registrarDanoPrevia(state, defensor, defensorDono, 0, principal, true);
+      return 0;
+    }
+    if (atacanteDono !== defensorDono &&
+        previneEfeitos(state, defensor, fonteDeCtx(ctx), atacanteDono)) {
       log(state, 'logEfeitoPrevenido', { jogador: defensorDono, carta: defensor.id });
       registrarDanoPrevia(state, defensor, defensorDono, 0, principal, true);
       return 0;
@@ -2237,7 +2979,8 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       const ferramenta = effectDef(state, fid)?.ferramenta;
       if (ferramenta?.danoExtraContraEx && !hasRuleBox(state, atacante.id) &&
           isEx(state, defensor.id)) total += ferramenta.danoExtraContraEx;
-      if (ferramenta?.danoExtra && (!ferramenta.nomePokemon ||
+      if (ferramenta?.danoExtra && (!ferramenta.contraEx ||
+          isEx(state, defensor.id)) && (!ferramenta.nomePokemon ||
           (cardDef(state, atacante.id)?.name || '').includes(ferramenta.nomePokemon)) &&
           (!ferramenta.marcadorPokemon ||
             temMarcador(state, atacante, ferramenta.marcadorPokemon))) {
@@ -2257,7 +3000,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     if (maoIgual && !habilidadesSuprimidas(state, atacante) &&
         state.jogadores[atacanteDono].mao.length ===
         state.jogadores[defensorDono].mao.length) {
-      total += Number(maoIgual.passiva.slice(16));
+      total += Number(maoIgual.passiva.slice(17));
     }
     for (const e of state.jogadores[atacanteDono].efeitosJogador || []) {
       if (e.tipo === 'danoExtraContraExV' &&
@@ -2284,7 +3027,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
         const n = Number(partes.pop());
         const nome = partes.slice(1).join(':');
         if ((cardDef(state, atacante.id)?.name || '').includes(nome)) total += n;
-        break;
+        break; // Extra Helpings: "doesn't stack" 
       }
     }
     const contadoresExtra = habilidadesDef(state, atacante.id)
@@ -2298,8 +3041,8 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
         .find((h) => /^danoExtraTipoSeus:/.test(h?.passiva || ''));
       if (extraTipo && !habilidadesSuprimidas(state, holder)) {
         const [, tipo, n] = extraTipo.passiva.split(':');
+        // Garganacl: sem "doesn't stack", cópias acumulam (H3).
         if (tiposDe(state, atacante).includes(tipo)) total += Number(n);
-        break;
       }
     }
     // Cobalt Command: +N dos seus com o marcador, exceto quem tem o
@@ -2328,8 +3071,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
         .find((h) => /^danoExtraContraEvolucao\d+$/.test(h?.passiva || ''));
       if (extraEvo && !habilidadesSuprimidas(state, holder) &&
           isEvolution(state, defensor.id)) {
-        total += Number(extraEvo.passiva.slice(23));
-        break;
+        total += Number(extraEvo.passiva.slice(23)); // Carracosta empilha (H3)
       }
     }
     const danoEnergiaTipo = habilidadesDef(state, atacante.id)
@@ -2357,8 +3099,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       if (extraEvoTipo && !habilidadesSuprimidas(state, holder)) {
         const [, tipo, n] = extraEvoTipo.passiva.split(':');
         if (isEvolution(state, atacante.id) &&
-            tiposDe(state, atacante).includes(tipo)) total += Number(n);
-        break;
+            tiposDe(state, atacante).includes(tipo)) total += Number(n); // Victini empilha (H3)
       }
     }
     for (const holder of allPokemon(state.jogadores[atacanteDono])) {
@@ -2367,8 +3108,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       if (extraTipos && !habilidadesSuprimidas(state, holder)) {
         const [, tipos, n] = extraTipos.passiva.split(':');
         if (tipos.split(',').some((tipo) =>
-            tiposDe(state, atacante).includes(tipo))) total += Number(n);
-        break;
+            tiposDe(state, atacante).includes(tipo))) total += Number(n); // Lilligant empilha (H3)
       }
     }
     const extraComHab = habilidadesDef(state, atacante.id)
@@ -2399,7 +3139,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     }
     const ferramentaMenos = algumComPassiva(state, defensorDono,
       'ataquesOponenteComFerramentaMenos20');
-    if (ferramentaMenos.length && atacante.ferramenta &&
+    if (ferramentaMenos.length && ferramentasDe(atacante).length &&
         state.jogadores[atacanteDono].ativo === atacante) {
       total = Math.max(0, total - 20);
     }
@@ -2436,7 +3176,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       const danoPremio = habilidadesDef(state, atacante.id)
         .find((h) => /^danoExtraPorPremioTomado\d+$/.test(h?.passiva || ''));
       if (danoPremio && !habilidadesSuprimidas(state, atacante)) {
-        total += Number(danoPremio.passiva.slice(22)) *
+        total += Number(danoPremio.passiva.slice(24)) *
           premiosTomadosDe(state, defensorDono);
       }
       for (const fid of ferramentasDe(atacante)) {
@@ -2487,8 +3227,22 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       if (e.tipo === 'previneDanoEfeitos') prevenido = true;
       if (e.tipo === 'previneDano' && !e.de) prevenido = true;
       if (e.tipo === 'previneDano' && e.de === 'basico' && isBasicPokemon(state, atacante.id)) prevenido = true;
+      // Crown Opal e afins: Básico que não é do tipo Incolor.
+      if (e.tipo === 'previneDano' && e.de === 'basicoNaoIncolor' &&
+          isBasicPokemon(state, atacante.id) &&
+          !tiposDe(state, atacante).includes('Colorless')) prevenido = true;
       if (e.tipo === 'previneDano' && e.de === 'evolucao' && isEvolution(state, atacante.id)) prevenido = true;
       if (e.tipo === 'previneDano' && e.de === 'queimado' && atacante.condicoes.queimado) prevenido = true;
+      // Deoxys: de Pokémon que tem Habilidade (mesmo critério da
+      // passiva previneDanoDeComHabilidade).
+      if (e.tipo === 'previneDano' && e.de === 'comHabilidade' &&
+          (cardDef(state, atacante.id)?.abilities || []).length) prevenido = true;
+      // Iron Moth: de Pokémon Ancient (marcador, não nome).
+      if (e.tipo === 'previneDano' && e.de === 'antigo' &&
+          temMarcador(state, atacante, 'Ancient')) prevenido = true;
+      // de:'danoAte' é avaliado no fim do cálculo (abaixo), com o
+      // dano que seria causado já com Fraqueza/Resistência e
+      // reduções — aqui o total ainda pode mudar.
       if (e.tipo === 'reduzDano') total = Math.max(0, total - e.n);
       if (e.tipo === 'reduzDanoDeEvolucao' && isEvolution(state, atacante.id)) {
         total = Math.max(0, total - e.n);
@@ -2518,7 +3272,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     if (total > 0 &&
         temPassiva(state, defensor, 'previneDanoEfeitosDeComEnergiaEspecial') &&
         atacante.energias.some((e) => !isBasicEnergyId(e.id))) total = 0;
-    if (total > 0 && state.estadio &&
+    if (total > 0 && deAtaque && state.estadio &&
         effectDef(state, state.estadio)?.treinador?.passiva ===
           'previneDanoSemCaixaDeExV' &&
         !hasRuleBox(state, defensor.id) &&
@@ -2544,7 +3298,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     }
     for (const fid of ferramentasDe(defensor)) {
       const ferr = effectDef(state, fid)?.ferramenta;
-      if (total > 0 && ferr?.reducaoTipoContraTipos &&
+      if (total > 0 && deAtaque && ferr?.reducaoTipoContraTipos &&
           tiposDe(state, defensor).includes(ferr.reducaoTipoContraTipos.tipo) &&
           tiposDe(state, atacante).some((t) =>
             ferr.reducaoTipoContraTipos.tipos.includes(t))) {
@@ -2584,13 +3338,18 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
         temPassiva(state, state.jogadores[defensorDono].ativo, 'armaduraProtetora')) {
       total = Math.max(0, total - 10);
     }
+    // Ancient Bulwark (c10): "2 or less Energy attached" conta
+    // UNIDADES — Energia que vale 2 (ou Básica dobrada) conta 2.
     if (total > 0 && algumComPassiva(state, defensorDono, 'baluarteAntigo')
         .some((x) => state.jogadores[defensorDono].banco.includes(x)) &&
-        atacante.energias.length <= 2) {
+        unidadesEnergiaAnexadas(state, atacante) <= 2) {
       total = 0;
     }
-    // Shadowy Darkness Energy: no Banco, previne todo o dano.
-    if (total > 0 && state.jogadores[defensorDono].banco.includes(defensor) &&
+    // Shadowy Darkness Energy: no Banco, previne todo o dano de
+    // ataques do oponente (auditoria Energias E3: dano de
+    // Habilidade/Treinador e do próprio ataque não é prevenido).
+    if (total > 0 && deAtaque && atacanteDono !== defensorDono &&
+        state.jogadores[defensorDono].banco.includes(defensor) &&
         defensor.energias.some((e) => {
           const eff = effectDef(state, e.id)?.energia;
           return eff?.previneDanoNoBanco && tiposDe(state, defensor).includes(eff.tipo);
@@ -2600,7 +3359,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     // Custom Vest: -60 de Mega ex se o portador não for Mega ex.
     for (const fid of ferramentasDe(defensor)) {
       const red = effectDef(state, fid)?.ferramenta?.reducaoDano;
-      if (total > 0 && red && (!red.contraMegaEx || isMegaEx(state, atacante.id)) &&
+      if (total > 0 && deAtaque && red && (!red.contraMegaEx || isMegaEx(state, atacante.id)) &&
           (!red.seNaoForMegaEx || !isMegaEx(state, defensor.id)) &&
           (!red.deTipo || tiposDe(state, atacante).includes(red.deTipo)) &&
           (!red.deComHabilidade ||
@@ -2627,16 +3386,40 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
         break;
       }
     }
-    const estRed = state.estadio &&
-      effectDef(state, state.estadio)?.treinador?.reducaoNomeAmbos;
-    if (estRed && (cardDef(state, defensor.id)?.name || '').includes(estRed.nome)) {
-      total = Math.max(0, total - estRed.n);
+    // Full Metal Lab: Pokémon de Metal (dos dois lados) recebem
+    // 30 a menos. Codificação nova: passiva
+    // 'reducaoTipoAmbos:Metal' (n opcional ':Metal:30') ou campo
+    // reducaoTipoAmbos 'Metal'/{ tipo, n }. A antiga
+    // reducaoNomeAmbos continua valendo p/ os demais Estádios;
+    // se as duas vierem juntas, vale só a de tipo (sem dobrar).
+    const treinadorEstadio = state.estadio &&
+      effectDef(state, state.estadio)?.treinador;
+    let reducaoTipo = null;
+    const passivaRedTipo = /^reducaoTipoAmbos:([^:]+)(?::(\d+))?$/
+      .exec(treinadorEstadio?.passiva || '');
+    if (passivaRedTipo) {
+      reducaoTipo = { tipo: passivaRedTipo[1],
+        n: Number(passivaRedTipo[2] || treinadorEstadio.n || 30) };
+    } else if (typeof treinadorEstadio?.reducaoTipoAmbos === 'string') {
+      const [tipo, n] = treinadorEstadio.reducaoTipoAmbos.split(':');
+      reducaoTipo = { tipo, n: Number(n || 30) };
+    } else if (treinadorEstadio?.reducaoTipoAmbos?.tipo) {
+      reducaoTipo = { tipo: treinadorEstadio.reducaoTipoAmbos.tipo,
+        n: treinadorEstadio.reducaoTipoAmbos.n ?? 30 };
+    }
+    if (deAtaque && reducaoTipo && tiposDe(state, defensor).includes(reducaoTipo.tipo)) {
+      total = Math.max(0, total - reducaoTipo.n);
+    } else if (!reducaoTipo) {
+      const estRed = treinadorEstadio?.reducaoNomeAmbos;
+      if (deAtaque && estRed && (cardDef(state, defensor.id)?.name || '').includes(estRed.nome)) {
+        total = Math.max(0, total - estRed.n);
+      }
     }
     const reduzEnergia = habilidadesDef(state, defensor.id)
       .find((h) => /^reduzDanoSeEnergia\d+$/.test(h?.passiva || ''));
     if (reduzEnergia && defensor.energias.length &&
         !habilidadesSuprimidas(state, defensor)) {
-      total = Math.max(0, total - Number(reduzEnergia.passiva.slice(17)));
+      total = Math.max(0, total - Number(reduzEnergia.passiva.slice(18)));
     }
     // Parede: quem tem Energia do tipo recebe N a menos (após Fraqueza).
     for (const donoPassiva of [defensorDono]) {
@@ -2667,26 +3450,21 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       }
     }
   }
-  if (contadores && atacanteDono !== defensorDono &&
-      state.jogadores[defensorDono].banco.includes(defensor) &&
-      state.estadio &&
-      effectDef(state, state.estadio)?.treinador?.passiva === 'previneContadoresBanco') {
-    total = 0;
-  }
-  if (contadores && ctx?.deHabilidade &&
-      temPassiva(state, defensor, 'previneEfeitosHabilidades')) total = 0;
   if (ctx?.deApoiador && atacanteDono !== defensorDono &&
       state.jogadores[defensorDono].ativo &&
       temPassiva(state, state.jogadores[defensorDono].ativo,
         'ativoPrevineEfeitosApoiadorTodos')) total = 0;
-  if (contadores && ctx?.deApoiador &&
-      temPassiva(state, defensor, 'previneEfeitosApoiador')) total = 0;
-  if (contadores && (ctx?.deApoiador || ctx?.deItem) &&
-      temPassiva(state, defensor, 'previneEfeitosItemApoiador')) total = 0;
+  // Dano direto (não contador) de Habilidade/Item/Apoiador é
+  // efeito daquela fonte: prevenção da fonte o barra. Dano de
+  // ataque NÃO é efeito ("Damage is not an effect").
+  const fonteDano = fonteDeCtx(ctx);
+  if (total > 0 && atacanteDono !== defensorDono &&
+      ['habilidade', 'item', 'apoiador'].includes(fonteDano) &&
+      previneEfeitos(state, defensor, fonteDano, atacanteDono)) total = 0;
   const previne200 = habilidadesDef(state, defensor.id)
     .find((h) => /^previneDanoSeMinimo\d+$/.test(h?.passiva || ''));
   if (previne200 && !habilidadesSuprimidas(state, defensor) &&
-      total >= Number(previne200.passiva.slice(18))) total = 0;
+      total >= Number(previne200.passiva.slice(19))) total = 0;
   for (const holder of allPokemon(state.jogadores[defensorDono])) {
     const parede = habilidadesDef(state, holder.id)
       .find((h) => /^reduzDanoBasicoTipoSeOutroNome:/.test(h?.passiva || ''));
@@ -2704,6 +3482,18 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       break;
     }
   }
+  // Metapod/Roggenrola: previne se o dano que seria causado é
+  // até o teto. Comparação no fim do cálculo: já entraram
+  // Fraqueza (dobra antes: 40->80 não previne com teto 60),
+  // Resistência (90->60 previne) e as reduções/prevenções acima;
+  // comparar o dano impresso erraria os dois casos.
+  if (total > 0 && !ignorarEfeitos && atacante &&
+      atacanteDono !== defensorDono &&
+      (defensor.efeitos || []).some((e) => e.tipo === 'previneDano' &&
+        e.de === 'danoAte' && e.expiraContagem >= state.contagemTurnos &&
+        total <= (e.teto ?? e.n ?? 0))) {
+    total = 0;
+  }
   if (total <= 0) {
     log(state, 'logDanoPrevenido', { jogador: defensorDono, carta: defensor.id });
     registrarDanoPrevia(state, defensor, defensorDono, 0, principal, contadores);
@@ -2712,7 +3502,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
   // HP cheio e seria nocauteado: sobra com 10 HP (passiva).
   const ferrSobrevive = ferramentasDe(defensor).find((fid) =>
     effectDef(state, fid)?.ferramenta?.sobreviveHpCheio);
-  if (atacanteDono !== defensorDono && defensor.dano === 0 &&
+  if (deAtaque && atacanteDono !== defensorDono && defensor.dano === 0 &&
       total >= hpMax(state, defensor) && ferrSobrevive) {
     defensor.dano = hpMax(state, defensor) - 10;
     pushAnim(state, state.jogadores[defensorDono], 'descarte',
@@ -2724,17 +3514,19 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, total, ctx);
     return total;
   }
-  if (atacanteDono !== defensorDono && defensor.dano === 0 &&
+  if (deAtaque && atacanteDono !== defensorDono && defensor.dano === 0 &&
       total >= hpMax(state, defensor) &&
       temPassiva(state, defensor, 'sobreviveHpCheio')) {
     defensor.dano = hpMax(state, defensor) - 10;
     log(state, 'logSobreviveu', { jogador: defensorDono, carta: defensor.id });
     registrarDanoPrevia(state, defensor, defensorDono, total, principal, contadores);
-    reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, total, ctx);
+    if (deAtaque) {
+      reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, total, ctx);
+    }
     return total;
   }
   // Durable Body: moeda para não ser nocauteado por dano de ataque.
-  if (atacanteDono !== defensorDono && temPassiva(state, defensor, 'corpoDuravel') &&
+  if (deAtaque && atacanteDono !== defensorDono && temPassiva(state, defensor, 'corpoDuravel') &&
       defensor.dano + total >= hpMax(state, defensor)) {
     const cara = moeda(state, defensorDono, ctx);
     if (cara) {
@@ -2757,7 +3549,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
   registrarDanoPrevia(state, defensor, defensorDono, total, principal, contadores);
   log(state, principal ? 'logDano' : 'logDanoBanco',
     { jogador: atacanteDono, carta: defensor.id, n: total });
-  if (atacanteDono !== defensorDono) {
+  if (deAtaque && atacanteDono !== defensorDono) {
     reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, total, ctx);
   }
   return total;
@@ -2775,7 +3567,8 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
       if (contadores > 0) aplicarDano(state, {
         atacante: defensor, atacanteDono: defensorDono,
         defensor: atacante, defensorDono: atacanteDono,
-        dano: contadores, contadores: true, ctx,
+        dano: contadores, contadores: true,
+        ctx: { ...ctx, deAtaque: false, deHabilidade: true },
       });
     }
     return;
@@ -2809,19 +3602,21 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
         ehPokemonForaDeJogo(state, id));
       if (idx < 0) break;
       const [id] = pl.deck.splice(idx, 1);
-      pl.banco.push(makePokemon(state, id));
-      log(state, 'logBaixou', { jogador: defensorDono, carta: id });
+      baixarNoBanco(state, defensorDono, makePokemon(state, id));
     }
     shuffle(state, pl.deck);
   }
   // Tremendous Bomb: 240+ de Mega ex, portador não-Mega ex no Ativo.
-  const bomba = defensor.ferramenta &&
-    effectDef(state, defensor.ferramenta)?.ferramenta;
-  if (bomba?.contraDanoSeDanoMinimo && dano >= bomba.contraDanoSeDanoMinimo.minimo &&
-      isMegaEx(state, atacante.id) && !isMegaEx(state, defensor.id)) {
-    contadores += bomba.contraDanoSeDanoMinimo.contadores * 10;
-    pushAnim(state, state.jogadores[defensorDono], 'descarte', [defensor.ferramenta], null, 'campo', defensor.uid);
-    defensor.ferramenta = null;
+  // Qualquer slot de ferramenta (F6: Rotom com 2 Tools).
+  for (const fid of ferramentasDe(defensor)) {
+    const bomba = effectDef(state, fid)?.ferramenta;
+    if (bomba?.contraDanoSeDanoMinimo && dano >= bomba.contraDanoSeDanoMinimo.minimo &&
+        isMegaEx(state, atacante.id) && !isMegaEx(state, defensor.id)) {
+      contadores += bomba.contraDanoSeDanoMinimo.contadores * 10;
+      pushAnim(state, state.jogadores[defensorDono], 'descarte', [fid], null, 'campo', defensor.uid);
+      if (defensor.ferramenta === fid) defensor.ferramenta = null;
+      if (defensor.ferramenta2 === fid) defensor.ferramenta2 = null;
+    }
   }
   const contraEnergia = habilidadesDef(state, defensor.id)
     .find((h) => /^contraAtaquePorEnergia:/.test(h?.passiva || ''));
@@ -2839,9 +3634,8 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
       const nomes = partes.slice(1).join(':').split('|');
       if (nomes.some((nome) =>
           (cardDef(state, defensor.id)?.name || '').includes(nome))) {
-        contadores += n * 10;
+        contadores += n * 10; // Wishiwashi: cópias acumulam (H3)
       }
-      break;
     }
   }
   for (const fid of ferramentasDe(defensor)) {
@@ -2850,7 +3644,8 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
         (cardDef(state, defensor.id)?.name || '')
           .includes(ferr.contraCondicaoSeNome.nome)) {
       aplicarCondicao(state, atacanteDono, atacante,
-        ferr.contraCondicaoSeNome.condicao, defensorDono);
+        ferr.contraCondicaoSeNome.condicao, defensorDono,
+        undefined, undefined, undefined, 'ferramenta');
     }
   }
   if (temPassiva(state, defensor, 'contraDescartarEnergiaAtacante') &&
@@ -2866,15 +3661,15 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
     if (contraTipo && !habilidadesSuprimidas(state, holder)) {
       const [, tipo, n] = contraTipo.passiva.split(':');
       if (state.jogadores[defensorDono].ativo === defensor &&
-          tiposDe(state, defensor).includes(tipo)) contadores += Number(n) * 10;
-      break;
+          tiposDe(state, defensor).includes(tipo)) contadores += Number(n) * 10; // Spiritomb empilha (H3)
     }
   }
   const contraCond = habilidadesDef(state, defensor.id)
     .find((h) => /^contraCondicao:/.test(h?.passiva || ''));
   if (contraCond && !habilidadesSuprimidas(state, defensor)) {
     aplicarCondicao(state, atacanteDono, atacante,
-      contraCond.passiva.split(':')[1], defensorDono);
+      contraCond.passiva.split(':')[1], defensorDono,
+      undefined, undefined, undefined, 'habilidade');
   }
   for (const e of defensor.energias) {
     const effE = effectDef(state, e.id)?.energia;
@@ -2901,7 +3696,15 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
     if (fc?.contraComprar) comprarCartas(state, defensorDono, fc.contraComprar);
     if (fc?.contraMoverEnergiaAtacanteBanco && atacante.energias.length &&
         state.jogadores[atacanteDono].banco.length) {
-      const destino = state.jogadores[atacanteDono].banco[0];
+      // Destino é escolha do dono da ferramenta (F7), não o 1º do
+      // Banco; com 1 só no Banco não há o que perguntar.
+      const bancoAtacante = state.jogadores[atacanteDono].banco;
+      const destino = bancoAtacante.length === 1 ? bancoAtacante[0]
+        : findPokemon(state.jogadores[atacanteDono],
+            escolherAlvo(state, defensorDono, ctx?.choices || {},
+              ctx || { escolhaIdx: 0 },
+              opcoesDe(bancoAtacante, atacanteDono),
+              (ops) => ops[0])?.uid) || bancoAtacante[0];
       const [idx] = escolherEnergiasAnexadas(state, defensorDono,
         ctx?.choices || {}, ctx || { escolhaIdx: 0 }, atacante, 1,
         { modo: 'moverOponente', destino,
@@ -2911,9 +3714,10 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
       log(state, 'logMoveuEnergia', { jogador: atacanteDono, carta: atacante.id });
     }
   }
-  const ferrContra = defensor.ferramenta &&
-    effectDef(state, defensor.ferramenta)?.ferramenta;
-  if (ferrContra?.comprarSeFraquezaAoAtacante) {
+  const ferrContra = ferramentasDe(defensor)
+    .map((fid) => effectDef(state, fid)?.ferramenta)
+    .find((f) => f?.comprarSeFraquezaAoAtacante);
+  if (ferrContra) {
     let fraqueza = (cardDef(state, defensor.id)?.weaknesses || [])
       .some((w) => canonicalEnergyType(w.type) === tiposDe(state, atacante)[0]);
     for (const holder of allPokemon(state.jogadores[atacanteDono])) {
@@ -2933,7 +3737,8 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
     aplicarDano(state, {
       atacante: defensor, atacanteDono: defensorDono,
       defensor: atacante, defensorDono: atacanteDono,
-      dano: contadores, contadores: true, ctx,
+      dano: contadores, contadores: true,
+        ctx: { ...ctx, deAtaque: false, deHabilidade: true },
     });
   }
 }
@@ -3150,15 +3955,250 @@ function autoSearchPick(state, i, acao, candidatos) {
     }
     return picks;
   }
-  // IA prefere Pokémon de maior HP / cartas de maior raridade simples.
+  // Pontuação por contexto (auditoria IA 08, achado 3): antes era
+  // só maior HP — a Ultra Ball pegava um Mega Básico de 340 HP em
+  // vez da evolução do Ativo que atacava neste turno, e carta sem
+  // HP (Item/Energia) saía na ordem do deck. Evolução de quem está
+  // em campo > Básico com evolução acessível > potencial de ataque
+  // (dano/custo, HP, habilidade) descontando Prêmios entregues.
+  const emCampo = allPokemon(p);
+  const nomesEmCampo = new Set(emCampo
+    .map((x) => cardDef(state, x.id)?.name).filter(Boolean));
+  const evoluiDeNaMao = new Set(p.mao
+    .map((id) => cardDef(state, id)?.evolveFrom).filter(Boolean));
+  const evoluiDeNoDeck = new Set(p.deck
+    .map((id) => cardDef(state, id)?.evolveFrom).filter(Boolean));
+  const nomesNaMao = new Set(p.mao
+    .map((id) => cardDef(state, id)?.name).filter(Boolean));
+  // Tipos de Energia que os ataques em campo ainda pedem.
+  const tiposQueFaltam = new Set();
+  for (const inst of emCampo) {
+    (cardDef(state, inst.id)?.attacks || []).forEach((atk, idx) => {
+      for (const c of attackCost(state, inst, idx) || []) {
+        if (c !== 'Colorless' &&
+            !inst.energias.some((e) => e.tipo === c)) {
+          tiposQueFaltam.add(c);
+        }
+      }
+    });
+  }
+  const valor = (idx) => {
+    const id = p.deck[idx];
+    const def = cardDef(state, id);
+    if (!def) return 0;
+    if (def.category === 'Pokemon') {
+      let v = (def.hp || 0) * 0.4;
+      const melhorAtaque = Math.max(0, ...(def.attacks || [])
+        .map((a) => parseDamage(a.damage) - (a.cost?.length || 0) * 12));
+      v += melhorAtaque * 0.9;
+      if ((def.abilities || []).length) v += 45;
+      v -= (isMegaEx(state, id) ? 3 : isEx(state, id) ? 2 : 1) * 35;
+      if (def.evolveFrom && nomesEmCampo.has(def.evolveFrom) &&
+          acao.destino !== 'banco') {
+        // Evolução pronta p/ quem está em campo: a jogada do turno.
+        // Se já tem cópia na mão, outra cópia vale menos.
+        v += nomesNaMao.has(def.name) ? 2500 : 9000;
+        const base = emCampo.find((x) =>
+          cardDef(state, x.id)?.name === def.evolveFrom);
+        if (base === p.ativo) v += 800;
+        if (base && canEvolveOnto(state, i, id, base)) v += 800;
+      } else if (def.stage === 'Basic') {
+        if (evoluiDeNaMao.has(def.name)) v += 4200;
+        else if (evoluiDeNoDeck.has(def.name)) v += 1800;
+        if (!p.banco.length && acao.destino === 'banco') v += 300;
+        if (nomesEmCampo.has(def.name)) v -= 250; // duplicata em campo
+      } else if (def.evolveFrom && evoluiDeNaMao.has(def.name)) {
+        v += 1500; // elo do meio com o próximo estágio na mão
+      }
+      return v;
+    }
+    if (def.category === 'Energy' || isBasicEnergyId(id)) {
+      const tipo = energyTypeOf(state, id);
+      return (tiposQueFaltam.has(tipo) ? 900 : 120) +
+        (isBasicEnergyId(id) ? 0 : 60);
+    }
+    if (def.category === 'Trainer') {
+      if (def.trainerType === 'Supporter') {
+        return p.apoiadorUsado ? 250 : 1100;
+      }
+      if (def.trainerType === 'Stadium') {
+        return state.estadio === id ? 40 : 420;
+      }
+      if (def.trainerType === 'Tool') {
+        return emCampo.some((x) => !x.ferramenta) ? 520 : 120;
+      }
+      return 620; // Item
+    }
+    return 100;
+  };
   const ordenados = [...candidatos].sort((a, b) =>
-    (cardDef(state, p.deck[b])?.hp || 0) - (cardDef(state, p.deck[a])?.hp || 0));
+    valor(b) - valor(a) || a - b);
   return ordenados.slice(0, acao.max);
 }
+// ---- Distribuição de dano/contadores (Dragapult ex e família) ----
+// "Coloque N contadores ... como desejar": o humano escolhe um a
+// um (pode repetir o mesmo Pokémon e até passar do nocaute, como
+// na mesa); a IA planeja a alocação inteira antes, em vez de
+// perseguir o menor HP restante a cada contador — o guloso antigo
+// continuava colocando contador no Pokémon já nocauteado (HP
+// restante negativo era o "menor") e desperdiçava o resto do
+// efeito. O plano pontua cada alocação possível: Prêmios do
+// nocaute (fechar o jogo vale mais), ameaça removida (Energias,
+// Ferramenta, Habilidade, estágio, maior ataque, Ativo), progresso
+// rumo a limiares de nocaute futuro (60/30/10 de HP restante) e
+// penalidade por excesso além do nocaute e por alvo prevenido.
+function ameacaPokemon(state, inst) {
+  const def = cardDef(state, inst.id);
+  const maiorAtaque = Math.max(0, ...(def?.attacks || [])
+    .map((a) => parseDamage(a.damage)));
+  const estagio = estagioDe(state, inst.id);
+  return inst.energias.length * 130 +
+    ferramentasDe(inst).length * 70 +
+    ((def?.abilities || []).length ? 190 : 0) +
+    (estagio === 'Stage2' ? 230 : estagio === 'Stage1' ? 120 : 40) +
+    maiorAtaque * 0.9 +
+    (hasRuleBox(state, inst.id) ? 120 : 0);
+}
+// Dano que uma unidade realmente causa neste alvo (estimativa p/ o
+// plano; quem aplica de verdade continua sendo aplicarDano).
+function danoUnidadeEstimado(state, i, alvo, danoUnidade, contadores) {
+  const dono = donoDe(state, alvo);
+  if (contadores) {
+    return dono !== i && previneEfeitos(state, alvo, 'ataque', i)
+      ? 0 : danoUnidade;
+  }
+  let total = danoUnidade;
+  const noBanco = dono >= 0 &&
+    state.jogadores[dono].banco.includes(alvo);
+  if (noBanco && (temPassiva(state, alvo, 'previneDanoEfeitosBanco') ||
+      temPassiva(state, alvo, 'previneDanoBanco') ||
+      algumComPassiva(state, dono, 'previneDanoEfeitosBancoSeus').length ||
+      (!hasRuleBox(state, alvo.id) &&
+        algumComPassiva(state, dono,
+          'previneDanoBancoSemCaixaRegras').length))) return 0;
+  for (const e of alvo.efeitos || []) {
+    if (e.expiraContagem < state.contagemTurnos) continue;
+    if (e.tipo === 'previneDanoEfeitos' ||
+        (e.tipo === 'previneDano' && !e.de)) return 0;
+    if (e.tipo === 'reduzDano') total = Math.max(0, total - e.n);
+  }
+  const redPassiva = habilidadesDef(state, alvo.id)
+    .find((h) => /^reduzDano\d+$/.test(h?.passiva || ''));
+  if (redPassiva && !habilidadesSuprimidas(state, alvo)) {
+    total = Math.max(0, total - Number(redPassiva.passiva.slice(9)));
+  }
+  return total;
+}
+function pontuarAlocacaoDano(state, i, alvos, alocacao, danoUnidade,
+  contadores) {
+  let pontos = 0;
+  let premios = 0;
+  alvos.forEach((alvo, idx) => {
+    const unidades = alocacao[idx];
+    if (!unidades) return;
+    const restante = remainingHp(state, alvo);
+    const porUnidade = danoUnidadeEstimado(state, i, alvo,
+      danoUnidade, contadores);
+    if (restante <= 0 || porUnidade <= 0) {
+      // Desperdício: alvo já nocauteado ou prevenido.
+      pontos -= unidades * 4000;
+      return;
+    }
+    const dano = unidades * porUnidade;
+    const ameaca = ameacaPokemon(state, alvo);
+    const premio = prizeValue(state, alvo);
+    const ehAtivo = state.jogadores[donoDe(state, alvo)]?.ativo === alvo;
+    if (dano >= restante) {
+      premios += premio;
+      pontos += premio * 10000 + ameaca * 4 + (ehAtivo ? 900 : 0);
+      pontos -= (dano - restante) * 25; // excesso além do nocaute
+    } else {
+      const sobra = restante - dano;
+      pontos += dano * (2.2 + premio * 1.6 + ameaca / 260);
+      // Limiares: deixar em 60/30/10 prepara o nocaute do próximo
+      // efeito/ataque; concentrar p/ cruzar limiar vale mais que
+      // espalhar dano que não ameaça ninguém.
+      if (sobra <= 60) pontos += 260 + ameaca * 0.55;
+      if (sobra <= 30) pontos += 260 + ameaca * 0.55;
+      if (sobra <= 10) pontos += 320 + ameaca * 0.6;
+      if (ehAtivo) pontos += dano * 0.8;
+    }
+  });
+  // Fechar o jogo com os Prêmios desta distribuição domina tudo.
+  if (premios > 0 && premios >= state.jogadores[i].premios.length) {
+    pontos += 100000;
+  }
+  return pontos;
+}
+// Melhor sequência de uids (uma entrada por unidade) p/ a IA.
+// distintos: cada alvo recebe no máximo uma unidade (efeitos de
+// "escolha K Pokémon, N em cada um"). Busca exaustiva nas
+// alocações (família tem no máximo 6 unidades); acima disso, guloso
+// pelo ganho marginal da mesma pontuação.
+function planejarDistribuicaoDano(state, i, alvos, unidades,
+  danoUnidade, { contadores = false, distintos = false } = {}) {
+  if (!alvos.length || unidades <= 0) return [];
+  const total = distintos ? Math.min(unidades, alvos.length) : unidades;
+  const alocacao = new Array(alvos.length).fill(0);
+  let melhor = null;
+  let melhorPontos = -Infinity;
+  const avaliar = () => {
+    const pontos = pontuarAlocacaoDano(state, i, alvos, alocacao,
+      danoUnidade, contadores);
+    if (pontos > melhorPontos) {
+      melhorPontos = pontos;
+      melhor = [...alocacao];
+    }
+  };
+  if (total <= 8) {
+    const rec = (restantes, desde) => {
+      if (desde === alvos.length - 1) {
+        if (!distintos || restantes <= 1) {
+          alocacao[desde] = restantes;
+          avaliar();
+          alocacao[desde] = 0;
+        }
+        return;
+      }
+      const maximo = distintos ? Math.min(1, restantes) : restantes;
+      for (let n = 0; n <= maximo; n++) {
+        alocacao[desde] = n;
+        rec(restantes - n, desde + 1);
+      }
+      alocacao[desde] = 0;
+    };
+    rec(total, 0);
+  } else {
+    for (let k = 0; k < total; k++) {
+      let melhorIdx = -1;
+      let melhorGanho = -Infinity;
+      alvos.forEach((alvo, idx) => {
+        if (distintos && alocacao[idx]) return;
+        const antes = pontuarAlocacaoDano(state, i, alvos, alocacao,
+          danoUnidade, contadores);
+        alocacao[idx]++;
+        const ganho = pontuarAlocacaoDano(state, i, alvos, alocacao,
+          danoUnidade, contadores) - antes;
+        alocacao[idx]--;
+        if (ganho > melhorGanho) { melhorGanho = ganho; melhorIdx = idx; }
+      });
+      if (melhorIdx < 0) break;
+      alocacao[melhorIdx]++;
+    }
+    melhor = [...alocacao];
+  }
+  const sequencia = [];
+  (melhor || alocacao).forEach((n, idx) => {
+    for (let k = 0; k < n; k++) sequencia.push(alvos[idx].uid);
+  });
+  return sequencia;
+}
 // Escolha de alvo em campo (1 Pokémon). opcoes: [{uid, carta, dono}]
-function escolherAlvo(state, i, choices, ctx, opcoes, auto) {
+// extra: título/semântica da escolha (textoChave, posicao, total).
+function escolherAlvo(state, i, choices, ctx, opcoes, auto, extra = {}) {
   if (!opcoes.length) return null;
-  const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemon', opcoes, { max: 1 },
+  const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemon', opcoes,
+    { max: 1, ...extra },
     () => [auto(opcoes).uid]);
   const uid = Array.isArray(sel) ? sel[0] : sel;
   return opcoes.find((o) => o.uid === uid) || null;
@@ -3169,8 +4209,10 @@ function escolherAlvo(state, i, choices, ctx, opcoes, auto) {
 // expressa a recusa. Seleção vazia/'pular'/inválida = recusou.
 function escolherAlvoOpcional(state, i, choices, ctx, opcoes, auto) {
   if (!opcoes.length) return null;
+  // auto pode devolver null: a IA recusou o efeito opcional (M3).
   const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemon', opcoes,
-    { max: 1, min: 0, opcional: true }, () => [auto(opcoes).uid]);
+    { max: 1, min: 0, opcional: true },
+    () => { const a = auto(opcoes); return a ? [a.uid] : []; });
   const uid = Array.isArray(sel) ? sel[0] : sel;
   return opcoes.find((o) => o.uid === uid) || null;
 }
@@ -3201,7 +4243,11 @@ function identidadeEnergiaAnexada(e) {
 function pontosEnergiaAuto(state, cand, { modo, inst, destino }) {
   const tipo = cand.energia?.tipo || energyTypeOf(state, cand.carta);
   const basica = isBasicEnergyId(cand.carta);
-  const quantidade = cand.energia?.quantidade || 1;
+  // No recuo, a Básica dobrada pelo Wild Growth vale 2 (c12):
+  // descartá-la custa o dobro, como uma Especial dupla.
+  const quantidade = modo === 'recuo' && inst && cand.energia
+    ? unidadesDaEnergia(state, inst, cand.energia)
+    : cand.energia?.quantidade || 1;
   const tiposInst = inst ? tiposDe(state, inst) : [];
   const tiposDestino = destino ? tiposDe(state, destino) : [];
   let pontos = 0;
@@ -3246,7 +4292,7 @@ function pontosEnergiaAuto(state, cand, { modo, inst, destino }) {
 // Retorna os índices escolhidos (n deles, ou menos se não houver).
 function escolherEnergias(state, jogador, choices, ctx, candidatos, n,
   { textoChave = 'escolhaEnergiaDescartar', modo = 'descartarPropria',
-    inst = null, destino = null } = {}) {
+    inst = null, destino = null, ate = false } = {}) {
   const total = Math.min(n, candidatos.length);
   if (total <= 0) return [];
   const ordenados = [...candidatos].sort((a, b) =>
@@ -3255,10 +4301,13 @@ function escolherEnergias(state, jogador, choices, ctx, candidatos, n,
     a.indice - b.indice);
   const auto = ordenados.slice(0, total).map((c) => c.indice);
   // Todas tomadas ou todas idênticas: não há o que perguntar.
-  if (total >= candidatos.length ||
-      new Set(candidatos.map((c) => c.identidade)).size === 1) {
+  // Com ate ("up to N"), a quantidade é escolha: pergunta mesmo
+  // com candidatas idênticas.
+  if (!ate && (total >= candidatos.length ||
+      new Set(candidatos.map((c) => c.identidade)).size === 1)) {
     return auto;
   }
+  if (ate && total <= 1) return auto;
   // 1 Energia: cópias idênticas aparecem uma vez só no modal.
   let opcoes = candidatos;
   if (total === 1) {
@@ -3272,12 +4321,12 @@ function escolherEnergias(state, jogador, choices, ctx, candidatos, n,
   const sel = pedirEscolha(state, jogador, choices, ctx,
     'descartarEnergiaSi',
     opcoes.map((c) => ({ indice: c.indice, carta: c.carta })),
-    { max: total, min: total, textoChave }, () => auto);
+    { max: total, min: ate ? 1 : total, textoChave }, () => auto);
   const validos = new Set(candidatos.map((c) => c.indice));
   const escolhidos = [...new Set(Array.isArray(sel) ? sel : [sel])]
     .filter((idx) => validos.has(idx)).slice(0, total);
   for (const idx of auto) {
-    if (escolhidos.length >= total) break;
+    if (escolhidos.length >= (ate ? 1 : total)) break;
     if (!escolhidos.includes(idx)) escolhidos.push(idx);
   }
   return escolhidos;
@@ -3351,7 +4400,8 @@ function instPorUid(state, uid) {
 // ---------- Condições de dano extra / contagem ----------
 function contarHideSneakDescarte(state, i) {
   return state.jogadores[i].descarte.filter((id) =>
-    habilidadesDef(state, id).some((h) => h.passiva === 'previneEfeitos')).length;
+    habilidadesDef(state, id).some((h) =>
+      h.passiva === 'previneEfeitosAtaqueHabilidade')).length;
 }
 function condicaoVerdadeira(state, i, origem, condicao) {
   const p = state.jogadores[i];
@@ -3547,6 +4597,28 @@ function condicaoVerdadeira(state, i, origem, condicao) {
       m = condicao.match(/^energiaBasicaTipoDescarteMinimo:(.+):(\d+)$/);
       if (m) return p.descarte.filter((id) =>
         BASIC_ENERGY[id] === m[1]).length >= Number(m[2]);
+      // Reshiram/Zekrom/Galvantula/Stunfisk: Energia do tipo ligada
+      // em si (tipo EN da Energia anexada, não nome "{L} Energy").
+      m = condicao.match(/^siComEnergiaTipo:(.+)$/);
+      if (m) return Boolean(origem?.energias.some((e) => e.tipo === m[1]));
+      // Team Rocket's Kangaskhan ex: jogou Apoiador com o trecho
+      // no nome neste turno (ids jogados; nomes só como reserva
+      // de estado antigo sem ids).
+      m = condicao.match(/^jogouApoiadorNomeContem:(.+)$/);
+      if (m) {
+        const ids = p.cartasJogadasTurnoIds || [];
+        if (ids.length) return ids.some((id) =>
+          cardDef(state, id)?.trainerType === 'Supporter' &&
+          (cardDef(state, id)?.name || '').includes(m[1]));
+        return (p.cartasJogadasTurno || [])
+          .some((nome) => nome.includes(m[1]));
+      }
+      // Iron Valiant: jogou Apoiador com marcador (Future) neste
+      // turno — marcador da carta jogada, via ids.
+      m = condicao.match(/^jogouApoiadorMarcador:(.+)$/);
+      if (m) return (p.cartasJogadasTurnoIds || []).some((id) =>
+        cardDef(state, id)?.trainerType === 'Supporter' &&
+        temMarcador(state, id, m[1]));
       if (condicao === 'ativoOponenteComEnergiaEspecial') {
         return Boolean(opp.ativo && opp.ativo.energias
           .some((e) => !isBasicEnergyId(e.id)));
@@ -3572,6 +4644,44 @@ function contagemDano(state, i, origem, fonte) {
     return allPokemon(p).filter((x) =>
       (cardDef(state, x.id)?.name || '').includes(nome)).length;
   }
+  // Fontes G2: prefixo do nome (Erika's/Team Rocket's/Cynthia's),
+  // tipo EN, marcador e estágio — nunca frase do texto como nome.
+  if (fonte?.startsWith('pokemonPrefixoSeus:')) {
+    const prefixo = fonte.slice('pokemonPrefixoSeus:'.length);
+    return allPokemon(p).filter((x) =>
+      (cardDef(state, x.id)?.name || '').startsWith(prefixo)).length;
+  }
+  if (fonte?.startsWith('pokemonTipoSeus:')) {
+    const tipo = fonte.slice('pokemonTipoSeus:'.length);
+    return allPokemon(p).filter((x) => tiposDe(state, x).includes(tipo)).length;
+  }
+  if (fonte?.startsWith('pokemonMarcadorSeus:')) {
+    const marcador = fonte.slice('pokemonMarcadorSeus:'.length);
+    return allPokemon(p).filter((x) => temMarcador(state, x, marcador)).length;
+  }
+  if (fonte?.startsWith('pokemonEstagioSeus:')) {
+    const estagio = fonte.slice('pokemonEstagioSeus:'.length);
+    return allPokemon(p).filter((x) => estagioDe(state, x.id) === estagio).length;
+  }
+  if (fonte === 'pokemonExOponente') {
+    return allPokemon(opp).filter((x) => isEx(state, x.id)).length;
+  }
+  if (fonte === 'pokemonExVOponente') {
+    return allPokemon(opp).filter((x) => isEx(state, x.id) ||
+      /\bV(MAX|STAR|UNION)?$/.test(cardDef(state, x.id)?.name || '')).length;
+  }
+  if (fonte?.startsWith('contadoresBancoPrefixo:')) {
+    const prefixo = fonte.slice('contadoresBancoPrefixo:'.length);
+    return p.banco.filter((b) =>
+      (cardDef(state, b.id)?.name || '').startsWith(prefixo))
+      .reduce((soma, b) => soma + Math.floor(b.dano / 10), 0);
+  }
+  if (fonte?.startsWith('contadoresBancoTipo:')) {
+    const tipo = fonte.slice('contadoresBancoTipo:'.length);
+    return p.banco.filter((b) => tiposDe(state, b).includes(tipo))
+      .reduce((soma, b) => soma + Math.floor(b.dano / 10), 0);
+  }
+  if (!fonte) return 0;
   switch (fonte) {
     case 'energiaOponenteAtivo': return opp.ativo ? opp.ativo.energias.length : 0;
     case 'oponenteComHabilidade':
@@ -3594,10 +4704,6 @@ function contagemDano(state, i, origem, fonte) {
       return p.banco.filter((b) => /Antique/.test(cardDef(state, b.id)?.name || '')).length;
     case 'recuoAtivoOponente':
       return opp.ativo ? Math.min(retreatCost(state, opp.ativo), 10) : 0;
-    case 'energiaEletricaSi':
-      return origem ? origem.energias.filter((e) => e.tipo === 'Lightning').length : 0;
-    case 'energiaAguaSi':
-      return origem ? origem.energias.filter((e) => e.tipo === 'Water').length : 0;
     // v0.9: fontes genéricas
     case 'energiaSi': return origem ? origem.energias.length : 0;
     case 'energiaTodos': return [...allPokemon(p), ...allPokemon(opp)]
@@ -3884,7 +4990,42 @@ function buscaAgrupavel(acao) {
     Object.keys(acao).every((k) =>
       ['tipo', 'max', 'filtro', 'destino'].includes(k));
 }
+// Drag Off e família (G3): danoNovoAtivo é o dano do ataque ao
+// NOVO Ativo, aplicado logo após a troca como dano principal
+// (Fraqueza/Resistência, prevenção e redução do ataque, com os
+// ignorar* do próprio ataque). Suprime o dano principal impresso
+// p/ não duplicar — esses ataques não têm dano impresso, o número
+// só existe no texto. Sem troca (sem Banco), quem chama também
+// suprime o principal: o dano não acerta o Ativo atual.
+function aplicarDanoNovoAtivo(state, i, origem, ctx, n) {
+  ctx.semDanoPrincipal = true;
+  const alvo = state.jogadores[1 - i].ativo;
+  if (!n || !alvo) return;
+  aplicarDano(state, {
+    atacante: origem, atacanteDono: i, defensor: alvo,
+    defensorDono: 1 - i, dano: n,
+    principal: ctx.ataqueIndex >= 0,
+    ignorarEfeitos: Boolean(ctx.ignorarEfeitosDefensor),
+    ignorarFraqueza: Boolean(ctx.ignorarFraqueza),
+    ignorarResistencia: Boolean(ctx.ignorarResistencia),
+    ctx,
+  });
+}
+// Fonte do efeito p/ prevenção de Condição (C2): ataque, item,
+// apoiador, estádio ou habilidade, conforme o ctx da ação externa.
 function runActions(state, i, origem, acoes, choices, ctx) {
+  const anterior = state._fonteEfeito;
+  const donoAnterior = state._fonteDono;
+  state._fonteEfeito = fonteDeCtx(ctx) || anterior;
+  state._fonteDono = i;
+  try {
+    return runActionsInterna(state, i, origem, acoes, choices, ctx);
+  } finally {
+    state._fonteEfeito = anterior;
+    state._fonteDono = donoAnterior;
+  }
+}
+function runActionsInterna(state, i, origem, acoes, choices, ctx) {
   if (!ctx.cartaId && origem?.id) ctx.cartaId = origem.id;
   const p = state.jogadores[i];
   const opp = state.jogadores[1 - i];
@@ -3934,6 +5075,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         // de novo na confirmação (nunca mistura, nunca passa).
         const { grupos, uniao } =
           candidatosAlternativas(state, i, acao, origem?.id);
+        // Destino Banco: grupos limitados pelas vagas (c3); sem
+        // vaga, sem busca.
+        if (acao.destino === 'banco') {
+          const vagas = Math.max(0,
+            limiteBanco(state, i) - p.banco.length);
+          if (!vagas) break;
+          for (const g of grupos) g.max = Math.min(g.max, vagas);
+        }
         let escolhidos = [];
         if (uniao.length) {
           const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
@@ -3964,8 +5113,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (acao.destino === 'banco' &&
               (isBasicPokemon(state, id) || acao.bancoQualquer) &&
               p.banco.length < limiteBanco(state, i)) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           } else {
             // Alternativas sempre têm filtro (Brock: revela p/ a
             // mão); destino público (Banco) que falhou e caiu na
@@ -3978,20 +5126,32 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'buscarNoDeck': {
+        // Destino Banco (c3, Telepathic Energy e afins): a busca é
+        // limitada pelo espaço livre do Banco — com 1 vaga busca
+        // no máximo 1, com Banco cheio não há busca (nem modal,
+        // nem embaralhar, nem carta caindo na mão revelada).
+        const vagasBanco = acao.destino === 'banco'
+          ? Math.max(0, limiteBanco(state, i) - p.banco.length)
+          : Infinity;
+        if (vagasBanco === 0) break;
         const candidatos = searchCandidates(state, i, acao.filtro || {},
           origem?.id, origem);
+        const maxBusca = Math.min(acao.max ?? candidatos.length,
+          vagasBanco);
         let escolhidos = [];
-        if (candidatos.length) {
+        if (candidatos.length && maxBusca > 0) {
           const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
             candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
-            { max: acao.max ?? candidatos.length, min: 0,
+            { max: maxBusca,
+              min: acao.filtro && !Object.keys(acao.filtro).length ? 1 : 0,
               acao: 'pegar' },
-            () => autoSearchPick(state, i, acao, candidatos));
+            () => autoSearchPick(state, i,
+              { ...acao, max: maxBusca }, candidatos));
           escolhidos = (Array.isArray(sel) ? sel : [sel])
             .filter((idx) => candidatos.includes(idx));
         }
         escolhidos = [...new Set(escolhidos)].sort((a, b) => b - a)
-          .slice(0, acao.max ?? escolhidos.length);
+          .slice(0, maxBusca);
         if (acao.filtro?.umDeCada) {
           const vistos = new Set();
           escolhidos = escolhidos.filter((idx) => {
@@ -4035,9 +5195,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
             } else pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else if (acao.destino === 'banco' && (isBasicPokemon(state, id) || acao.bancoQualquer) && p.banco.length < limiteBanco(state, i)) {
-            const inst = makePokemon(state, id);
-            p.banco.push(inst);
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           } else if (acao.destino === 'anexarSi' && origem) {
             anexarEnergia(state, i, origem, id);
             log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: energyTypeOf(state, id) });
@@ -4045,8 +5203,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             anexarEnergia(state, i, alvoAnexar, id);
             log(state, 'logAnexouEnergia', { jogador: i, carta: alvoAnexar.id, energia: energyTypeOf(state, id) });
           } else {
-            // Sem alvo/Banco cheio p/ destino público: cai na mão
-            // revelada + log (grupo 5); destino mão, regra normal.
+            // Sem alvo p/ destino público (ex.: não-Básico sem
+            // bancoQualquer): cai na mão revelada + log (grupo 5);
+            // destino mão, regra normal. Banco cheio não chega
+            // aqui: a busca já foi limitada pelas vagas (c3).
             pegarBuscadaParaMao(state, p, i, id,
               acao.destino === 'mao' || acao.destino === undefined
                 ? buscaRevela(acao) : true, ctx);
@@ -4070,7 +5230,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             origem.pilha.push(origem.id);
             origem.id = id;
             origem.evoluiuTurno = state.turno;
-            origem.condicoes = {};
+            origem.condicoes = condicoesAposEvoluirOuDevolver(state, origem);
+            recalcularEnergiasAnexadas(state, origem);
             log(state, 'logEvoluiu', { jogador: i, carta: id });
           }
         }
@@ -4084,35 +5245,32 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const candidatos = topo.map((id, idx) => ({ id, idx }))
           .filter(({ id }) => cartaCombina(state, id, acao.filtro || {}, origem?.id))
           .map(({ idx }) => idx);
+        // Destino Banco: no máximo as vagas livres (c3); sem vaga,
+        // ninguém é escolhido p/ cair na mão — o topo só volta.
+        const maxTopo = Math.min(acao.max ?? candidatos.length,
+          acao.destino === 'banco'
+            ? Math.max(0, limiteBanco(state, i) - p.banco.length)
+            : Infinity);
         let escolhidos = [];
-        if (candidatos.length) {
+        if (candidatos.length && maxTopo > 0) {
           const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
             topo.map((id, idx) => ({ indice: idx, carta: id })),
-            { max: acao.max ?? candidatos.length, candidatos },
-            () => candidatos.slice(0, acao.max ?? candidatos.length));
+            { max: maxTopo, candidatos,
+              min: (ctx.deItem || ctx.deApoiador) &&
+                acao.filtro && !Object.keys(acao.filtro).length ? 1 : 0 },
+            () => candidatos.slice(0, maxTopo));
           escolhidos = (Array.isArray(sel) ? sel : [sel])
             .filter((idx) => candidatos.includes(idx))
-            .slice(0, acao.max ?? candidatos.length);
+            .slice(0, maxTopo);
         }
         const resto = [];
         topo.forEach((id, idx) => {
           if (!escolhidos.includes(idx)) { resto.push(id); return; }
           if (acao.destino === 'banco' && (isBasicPokemon(state, id) || acao.bancoQualquer) && p.banco.length < limiteBanco(state, i)) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           } else if (acao.destino === 'anexarSi' && origem) {
             anexarEnergia(state, i, origem, id);
             log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: energyTypeOf(state, id) });
-          } else if (acao.destino === 'anexarDragao') {
-            const dragoes = allPokemon(p).filter((x) => tiposDe(state, x).includes('Dragon'));
-            const op = dragoes.length
-              ? escolherAlvo(state, i, choices, ctx, opcoesDe(dragoes, i), (ops) => ops[0])
-              : null;
-            const alvo = op && findPokemon(p, op.uid);
-            if (alvo) {
-              anexarEnergia(state, i, alvo, id);
-              log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: energyTypeOf(state, id) });
-            } else pegarBuscadaParaMao(state, p, i, id, true, ctx);
           } else {
             pegarBuscadaParaMao(state, p, i, id,
               acao.destino === 'mao' || acao.destino === undefined
@@ -4155,8 +5313,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const resto = [];
         topo.forEach((id, idx) => {
           if (escolhidos.includes(idx)) {
-            opp.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: 1 - i, carta: id });
+            baixarNoBanco(state, 1 - i, makePokemon(state, id));
           } else resto.push(id);
         });
         opp.deck.splice(0, topo.length);
@@ -4188,6 +5345,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'danoExtraSe':
         if (condicaoVerdadeira(state, i, origem, acao.condicao)) ctx.danoExtra += acao.n;
+        break;
+      case 'danoExtraFixo':
+        // Bewear/Magikarp dentro de moedasAmbas: bônus fixo.
+        ctx.danoExtra += acao.n || 0;
         break;
       case 'danoExtraPor':
         ctx.danoExtra += contagemDano(state, i, origem, acao.fonte) * acao.n -
@@ -4273,9 +5434,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const alvos = opp.banco.filter((b) => !acao.comDano || b.dano > 0);
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
-          (ops) => [...ops].sort((a, b) =>
-            remainingHp(state, findPokemon(opp, a.uid)) -
-            remainingHp(state, findPokemon(opp, b.uid)))[0]);
+          (ops) => ops.find((o) => o.uid ===
+            planejarDistribuicaoDano(state, i, alvos, 1, acao.n)[0]) ||
+            ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (alvo) aplicarDano(state, {
           atacante: origem, atacanteDono: i, defensor: alvo, defensorDono: 1 - i,
@@ -4302,17 +5463,17 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           alvos = alvos.filter((x) => x.energias.some((e) => !isBasicEnergyId(e.id)));
         }
         if (!alvos.length) { ctx.semDanoPrincipal = true; break; }
+        const dano = acao.porContadorSi
+          ? Math.floor((origem?.dano || 0) / 10) * acao.n
+          : acao.porEnergiaTipo
+            ? contagemDano(state, i, origem, acao.porEnergiaTipo) * acao.n
+            : acao.n;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
-          (ops) => [...ops].sort((a, b) =>
-            remainingHp(state, findPokemon(opp, a.uid)) -
-            remainingHp(state, findPokemon(opp, b.uid)))[0]);
+          (ops) => ops.find((o) => o.uid ===
+            planejarDistribuicaoDano(state, i, alvos, 1, dano)[0]) ||
+            ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (alvo) {
-          const dano = acao.porContadorSi
-            ? Math.floor((origem?.dano || 0) / 10) * acao.n
-            : acao.porEnergiaTipo
-              ? contagemDano(state, i, origem, acao.porEnergiaTipo) * acao.n
-              : acao.n;
           aplicarDano(state, {
             atacante: origem, atacanteDono: i, defensor: alvo, defensorDono: 1 - i,
             dano, principal: alvo === opp.ativo, ctx,
@@ -4337,9 +5498,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const alvos = acao.banco ? opp.banco : allPokemon(opp);
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
-          (ops) => [...ops].sort((a, b) =>
-            remainingHp(state, findPokemon(opp, a.uid)) -
-            remainingHp(state, findPokemon(opp, b.uid)))[0]);
+          (ops) => ops.find((o) => o.uid ===
+            planejarDistribuicaoDano(state, i, alvos, 1, acao.n * 10,
+              { contadores: true })[0]) || ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (alvo) aplicarDano(state, {
           atacante: origem, atacanteDono: i, defensor: alvo, defensorDono: 1 - i,
@@ -4505,24 +5666,70 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: acao.tipoEnergia });
         break;
       }
-      case 'trocarAtivoOponente':
+      case 'trocarAtivoOponente': {
         // O dono escolhe o novo Ativo.
+        if (acao.danoNovoAtivo) ctx.semDanoPrincipal = true;
         if (opp.banco.length && opp.ativo) {
-          if (opp.ia) promoteBest(state, 1 - i, true);
-          else enfileirarPendente(state, {
+          // "You may switch..." (M3): quem usa o efeito decide se
+          // troca; quem entra continua sendo escolha do dono, por
+          // isso a recusa é sim/não e não alvo opcional (escolher
+          // um do Banco aqui induziria a achar que ele entra).
+          if (acao.opcional) {
+            const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
+              [{ valor: 'sim' }, { valor: 'nao' }],
+              { max: 1, opcional: true },
+              () => {
+                // IA: força a troca p/ desmontar Ativo carregado
+                // com Banco parado; não salva Ativo quase nocauteado
+                // nem troca sem ganho (recusa).
+                const ativoOpp = opp.ativo;
+                const bancoParado = opp.banco.some((b) =>
+                  b.energias.length <= ativoOpp.energias.length - 2);
+                const vale = ativoOpp.energias.length >= 2 &&
+                  bancoParado && remainingHp(state, ativoOpp) > 40;
+                return [vale ? 'sim' : 'nao'];
+              });
+            if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
+          }
+          if (opp.ia) {
+            promoteBest(state, 1 - i, true);
+            if (acao.danoNovoAtivo) {
+              aplicarDanoNovoAtivo(state, i, origem, ctx,
+                acao.danoNovoAtivo);
+            }
+          } else enfileirarPendente(state, {
             tipo: 'trocarAtivo', jogador: 1 - i,
             opcoes: opp.banco.map((b) => b.uid),
+            // Dano ao novo Ativo só depois da escolha do dono
+            // (resolvePending aplica e resolve o nocaute).
+            ...(acao.danoNovoAtivo ? {
+              danoNovoAtivo: acao.danoNovoAtivo,
+              danoAtacanteUid: origem?.uid, danoAtacanteDono: i,
+              danoIgnorarEfeitos: Boolean(ctx.ignorarEfeitosDefensor),
+              danoIgnorarFraqueza: Boolean(ctx.ignorarFraqueza),
+              danoIgnorarResistencia: Boolean(ctx.ignorarResistencia),
+              danoAtaqueIndex: ctx.ataqueIndex,
+            } : {}),
           });
           log(state, 'logTrocouAtivoOponente', { jogador: i });
         }
         break;
+      }
       case 'moedaTrocarBancoOponente':
+        if (acao.danoNovoAtivo) ctx.semDanoPrincipal = true;
         if (moeda(state, i, ctx)) {
-          runActions(state, i, origem, [{ tipo: 'trocarBancoOponente' }], choices, ctx);
+          runActions(state, i, origem, [{ tipo: 'trocarBancoOponente',
+            danoNovoAtivo: acao.danoNovoAtivo }], choices, ctx);
         }
+        break;
+      case 'terminaTurno':
+        // Boxed Order: o fim de turno é resolvido no playTrainer
+        // depois das ações (ctx.terminaTurno), como Misty.
+        ctx.terminaTurno = true;
         break;
       case 'trocarBancoOponente': {
         // Atacante escolhe quem entra (gust).
+        if (acao.danoNovoAtivo) ctx.semDanoPrincipal = true;
         if (!opp.banco.length || !opp.ativo) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(opp.banco, 1 - i),
           (ops) => [...ops].sort((a, b) =>
@@ -4531,26 +5738,48 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const novo = op && findPokemon(opp, op.uid);
         if (novo) {
           opp.banco = opp.banco.filter((b) => b !== novo);
-          opp.ativo.condicoes = {};
+          limparEfeitosAoMoverBanco(opp.ativo);
           opp.banco.push(opp.ativo);
           opp.ativo = novo;
+          ctx.gustTrocou = true; // Prime Catcher: "If you do..."
           log(state, 'logTrocouAtivoOponente', { jogador: i });
+          if (acao.danoNovoAtivo) {
+            aplicarDanoNovoAtivo(state, i, origem, ctx,
+              acao.danoNovoAtivo);
+          }
         }
         break;
       }
       case 'trocarSiBanco': {
         if (!origem || p.ativo !== origem || !p.banco.length) break;
-        const op = escolherAlvo(state, i, choices, ctx, opcoesDe(p.banco, i),
-          (ops) => ops[0]);
+        // "You may switch this Pokémon with 1 of your Benched"
+        // (M3): alvo opcional direto, Pular = recusar, sem
+        // "quer usar?" antes. IA só troca p/ proteger Ativo
+        // ferido/com Condição (mesmo limiar da avaliação em
+        // ai.js); saudável, recusa em vez de trocar à toa.
+        const autoTrocaSi = (ops) => {
+          if (!acao.opcional) return ops[0];
+          const querTrocar = origem.dano >= 50 ||
+            Object.keys(origem.condicoes || {}).length > 0;
+          if (!querTrocar) return null;
+          return [...ops].sort((a, b) =>
+            remainingHp(state, findPokemon(p, b.uid)) -
+            remainingHp(state, findPokemon(p, a.uid)))[0];
+        };
+        const op = acao.opcional
+          ? escolherAlvoOpcional(state, i, choices, ctx,
+              opcoesDe(p.banco, i), autoTrocaSi)
+          : escolherAlvo(state, i, choices, ctx, opcoesDe(p.banco, i),
+              autoTrocaSi);
         const novo = op && findPokemon(p, op.uid);
         if (novo) {
           p.banco = p.banco.filter((b) => b !== novo);
-          origem.condicoes = {};
+          limparEfeitosAoMoverBanco(origem);
           p.banco.push(origem);
           p.ativo = novo;
           log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
           gatilhoAoMoverBanco(state, i, origem);
-          gatilhoAoMoverAtivo(state, i, novo);
+          gatilhoAoMoverAtivo(state, i, novo, true);
         }
         break;
       }
@@ -4563,7 +5792,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!novo) break;
         const antigo = p.ativo;
         p.banco = p.banco.filter((b) => b !== novo);
-        antigo.condicoes = {};
+        limparEfeitosAoMoverBanco(antigo);
         p.banco.push(antigo);
         p.ativo = novo;
         if (antigo.energias.length) {
@@ -4574,24 +5803,27 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           anexarEnergia(state, i, novo, movida.id);
         }
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
-        gatilhoAoMoverAtivo(state, i, novo);
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, novo, true);
         break;
       }
       case 'voltarParaMao':
-        if (origem && p.ativo === origem) {
+        // Milotic do oponente: não volta (fica em jogo).
+        if (origem && p.ativo === origem && !naoPodeVoltarMao(state, i)) {
           pushAnim(state, p, 'mao', [...origem.pilha, origem.id,
-            ...origem.energias.map((e) => e.id)], null, 'campo', origem.uid);
-          if (origem.ferramenta) pushAnim(state, p, 'mao', [origem.ferramenta], null, 'campo', origem.uid);
+            ...origem.energias.map((e) => e.id),
+            ...ferramentasDe(origem)], null, 'campo', origem.uid);
           p.ativo = null;
           ctx.precisaPromover = i;
           log(state, 'logVoltouParaMao', { jogador: i, carta: origem.id });
         }
         break;
       case 'embaralharSiNoDeck':
+        // Embaralhar no deck não é voltar à mão: Milotic não bloqueia.
         if (origem && p.ativo === origem) {
           pushAnim(state, p, 'deck', [...origem.pilha, origem.id,
-            ...origem.energias.map((e) => e.id)], null, 'campo', origem.uid);
-          if (origem.ferramenta) pushAnim(state, p, 'deck', [origem.ferramenta], null, 'campo', origem.uid);
+            ...origem.energias.map((e) => e.id),
+            ...ferramentasDe(origem)], null, 'campo', origem.uid);
           shuffle(state, p.deck);
           p.ativo = null;
           ctx.precisaPromover = i;
@@ -4630,12 +5862,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (acao.seMoeda && !moeda(state, i, ctx)) break;
         if (origem) origem.efeitos.push({
           tipo: acao.efeito, n: acao.n, de: acao.de,
-          expiraContagem: state.contagemTurnos + 1,
-        });
-        break;
-      case 'moedaEfeitoDefensivoSi':
-        if (moeda(state, i, ctx) && origem) origem.efeitos.push({
-          tipo: acao.efeito, n: acao.n, de: acao.de,
+          // de:'danoAte' traz o teto numérico em `teto` (ou `n`).
+          teto: acao.teto ?? (acao.de === 'danoAte' ? acao.n : undefined),
           expiraContagem: state.contagemTurnos + 1,
         });
         break;
@@ -4692,8 +5920,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'cartasMao',
           candidatos.map((idx) => ({ indice: idx, carta: p.mao[idx] })),
-          { max: Math.min(acao.max, candidatos.length), min: 0,
-            acao: 'descartar', opcional: true },
+          { max: Math.min(acao.max, candidatos.length), min: 1,
+            acao: 'descartar' },
           () => candidatos.slice(0, acao.max));
         const indices = (Array.isArray(sel) ? sel : [sel])
           .filter((idx) => candidatos.includes(idx))
@@ -4772,10 +6000,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEstadio':
         if (state.estadio) {
-          const donoEstadio = state.estadioDono ?? i;
-          pushAnim(state, state.jogadores[donoEstadio], 'descarte', [...state.estadioCartas], null, 'estadio');
-          log(state, 'logDescartouEstadio', { jogador: i, carta: state.estadio });
-          state.estadio = null; state.estadioDono = null; state.estadioCartas = [];
+          const cartaEstadio = state.estadio;
+          const donoEstadio = descartarEstadioEmJogo(state, i);
+          log(state, 'logDescartouEstadio', { jogador: i, carta: cartaEstadio });
           verificarLimiteBanco(state, [donoEstadio, 1 - donoEstadio]);
         }
         break;
@@ -4794,7 +6021,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       case 'anexarEnergiaCap': {
         // Mega Rayquaza Cap: p/ cada Pokémon seu com o Cap, busca Energia
         // Básica e anexa àquele Pokémon.
-        const comCap = allPokemon(p).filter((x) => x.ferramenta === acao.ferramentaId);
+        const comCap = allPokemon(p).filter((x) =>
+          ferramentasDe(x).includes(acao.ferramentaId));
         for (const alvo of comCap) {
           const candidatos = searchCandidates(state, i, { energiaBasica: true }, null);
           if (!candidatos.length) break;
@@ -4811,8 +6039,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'trocarAtivoOponenteMoeda':
+        if (acao.danoNovoAtivo) ctx.semDanoPrincipal = true;
         if (moeda(state, i, ctx)) {
-          runActions(state, i, origem, [{ tipo: 'trocarBancoOponente' }], choices, ctx);
+          runActions(state, i, origem, [{ tipo: 'trocarBancoOponente',
+            danoNovoAtivo: acao.danoNovoAtivo }], choices, ctx);
         }
         break;
       case 'danoPorEnergiaDescarte': {
@@ -4893,22 +6123,26 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'anexarEnergiaDescarteBanco': {
         const jaEscolhidos = new Set();
+        // incluirAtivo (Philippe: "1 of your {M} Pokémon"): o Ativo
+        // também é alvo; sem a marca é só Banco (Glass Trumpet,
+        // Wondrous Patch).
+        const universo = acao.incluirAtivo ? allPokemon(p) : p.banco;
         for (let k = 0; k < (acao.max || 1); k++) {
           const temEnergia = p.descarte.some((id) =>
             acao.tipoEnergia ? BASIC_ENERGY[id] === acao.tipoEnergia
               : isBasicEnergyId(id));
-          if (!temEnergia || !p.banco.length) break;
+          if (!temEnergia || !universo.length) break;
           let alvos = acao.tipoPokemon
-            ? p.banco.filter((x) => tiposDe(state, x).includes(acao.tipoPokemon))
-            : p.banco;
+            ? universo.filter((x) => tiposDe(state, x).includes(acao.tipoPokemon))
+            : universo;
           // Glass Trumpet: até 2 Pokémon distintos, 1 Energia cada.
           if (acao.distintos) {
             alvos = alvos.filter((x) => !jaEscolhidos.has(x.uid));
           }
           if (!alvos.length) break;
-          // Glass Trumpet (distintos): o 2º anexo é opcional —
-          // alvo opcional com Pular, sem "quer usar?" antes.
-          const op = (acao.distintos && k > 0)
+          // "Up to 2" (Glass Trumpet/Philippe): o 2º anexo é
+          // opcional — alvo opcional com Pular, sem "quer usar?".
+          const op = (k > 0)
             ? escolherAlvoOpcional(state, i, choices, ctx,
                 opcoesDe(alvos, i), (ops) => ops[0])
             : escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
@@ -4927,7 +6161,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'curarUmTipo': {
-        const feridos = allPokemon(p).filter((x) =>
+        const feridos = (acao.somenteAtivo ? [p.ativo].filter(Boolean)
+          : allPokemon(p)).filter((x) =>
           (x.dano > 0 || (acao.condicoes && temCondicao(x))) &&
           (!acao.tipoPokemon || tiposDe(state, x).includes(acao.tipoPokemon)));
         if (feridos.length) {
@@ -4942,15 +6177,6 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       }
-      case 'descartarCartaAleatoriaMaoOponente2':
-        if (opp.mao.length) {
-          const idx = Math.floor(rng(state) * opp.mao.length);
-          const [id] = opp.mao.splice(idx, 1);
-          pushAnim(state, opp, 'descarte', [id]);
-          // Descarte é público: Registro nomeia (grupo 5).
-          log(state, 'logDescartouMaoOponente', { jogador: i, carta: id });
-        }
-        break;
       case 'descartarFerramentaDefensor':
         if (opp.ativo?.ferramenta && !previneEfeitos(state, opp.ativo)) {
           pushAnim(state, opp, 'descarte', [opp.ativo.ferramenta], null, 'campo', opp.ativo.uid);
@@ -4978,6 +6204,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       // ---- v0.6: ações genéricas p/ coleções novas ----
       case 'trocarAtivoProprio': {
+        // Prime Catcher: "If you do, switch your Active Pokémon"
+        // (seTrocou) — só troca se o gust trocou (ctx.gustTrocou).
+        if (acao.seTrocou && !ctx.gustTrocou) break;
         if (!p.ativo || !p.banco.length) break;
         if (acao.tipoPokemon &&
             !tiposDe(state, p.ativo).includes(acao.tipoPokemon)) break;
@@ -4989,12 +6218,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const novo = op && findPokemon(p, op.uid);
         if (novo) {
+          const antigo = p.ativo;
           p.banco = p.banco.filter((b) => b !== novo);
-          p.ativo.condicoes = {};
-          p.banco.push(p.ativo);
+          limparEfeitosAoMoverBanco(antigo);
+          p.banco.push(antigo);
           p.ativo = novo;
           log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
-          gatilhoAoMoverAtivo(state, i, novo);
+          gatilhoAoMoverBanco(state, i, antigo);
+          gatilhoAoMoverAtivo(state, i, novo, true);
         }
         break;
       }
@@ -5082,8 +6313,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'curarCondicaoAtivo': {
+        // acao.uma: "remove A Special Condition" (Lumiose Galette)
+        // tira uma só; sem uma, "all Special Conditions" (C1).
         if (p.ativo) {
-          p.ativo.condicoes = {};
+          if (acao.uma) removerUmaCondicao(state, i, p.ativo, choices, ctx);
+          else {
+            p.ativo.condicoes = {};
+            p.ativo.venenoContadores = 1;
+          }
           if (acao.n) curar(state, i, p.ativo, acao.n);
         }
         break;
@@ -5152,7 +6389,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         for (const inst of p.banco) curar(state, i, inst, acao.n);
         break;
       case 'energiaParaMaoSi': {
-        if (!origem?.energias.length) break;
+        if (!origem?.energias.length || naoPodeVoltarMao(state, i)) break;
         if (acao.tipoEnergia && !origem.energias
             .some((e) => e.tipo === acao.tipoEnergia)) break;
         if (acao.opcional && !p.ia) {
@@ -5241,11 +6478,12 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!alvos.length) { ctx.semDanoPrincipal = true; break; }
         const sel = pedirEscolha(state, i, choices, ctx, 'alvoPokemonMulti',
           opcoesDe(alvos, 1 - i),
-          { max: Math.min(acao.quantidade || 2, alvos.length), min: 0,
+          { max: Math.min(acao.quantidade || acao.alvos || 2,
+              alvos.length), min: 0,
             textoChave: 'escolhaAlvosDano' },
-          () => [...alvos].sort((a, b) =>
-            remainingHp(state, a) - remainingHp(state, b))
-            .slice(0, acao.quantidade || 2).map((x) => x.uid));
+          () => planejarDistribuicaoDano(state, i, alvos,
+            acao.quantidade || acao.alvos || 2, acao.n,
+            { distintos: true }));
         for (const uid of (Array.isArray(sel) ? sel : [sel])) {
           const alvo = findPokemon(opp, uid);
           if (alvo) aplicarDano(state, {
@@ -5258,13 +6496,17 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'contadoresBancoOponenteDistribuir': {
-        // N contadores no Banco do oponente, distribuídos como quiser:
-        // uma escolha por contador (IA concentra no mais fraco).
+        // N contadores no Banco do oponente, distribuídos como quiser
+        // (Dragapult ex/Flutter Mane): humano escolhe um a um, podendo
+        // repetir o mesmo Pokémon; IA segue o plano de distribuição.
+        const plano = p.ia ? planejarDistribuicaoDano(state, i,
+          [...opp.banco], acao.n, 10, { contadores: true }) : [];
         for (let k = 0; k < acao.n && opp.banco.length; k++) {
-          const op = escolherAlvo(state, i, choices, ctx, opcoesDe(opp.banco, 1 - i),
-            (ops) => [...ops].sort((a, b) =>
-              remainingHp(state, findPokemon(opp, a.uid)) -
-              remainingHp(state, findPokemon(opp, b.uid)))[0]);
+          const op = escolherAlvo(state, i, choices, ctx,
+            opcoesDe(opp.banco, 1 - i),
+            (ops) => ops.find((o) => o.uid === plano[k]) || ops[0],
+            { textoChave: 'escolhaDistribuirContadores',
+              posicao: k + 1, total: acao.n });
           const alvo = op && findPokemon(opp, op.uid);
           if (alvo) aplicarDano(state, {
             atacante: origem, atacanteDono: i, defensor: alvo,
@@ -5422,12 +6664,13 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const novo = op && findPokemon(p, op.uid);
         if (!novo) break;
         p.banco = p.banco.filter((b) => b !== novo);
-        antigo.condicoes = {};
+        limparEfeitosAoMoverBanco(antigo);
         p.banco.push(antigo);
         p.ativo = novo;
         if (isEx(state, antigo.id)) curar(state, i, antigo, acao.n);
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
-        gatilhoAoMoverAtivo(state, i, novo);
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, novo, true);
         break;
       }
       case 'efeitoJogadorOponente':
@@ -5437,9 +6680,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       case 'devolveAtivoOponente':
         if (opp.ativo && isEvolution(state, opp.ativo.id) &&
-            opp.ativo.pilha.length && !previneEfeitos(state, opp.ativo)) {
+            opp.ativo.pilha.length && !previneEfeitos(state, opp.ativo) &&
+            !naoPodeVoltarMao(state, 1 - i)) {
           const topo = opp.ativo.id;
           opp.ativo.id = opp.ativo.pilha.pop();
+          opp.ativo.condicoes =
+            condicoesAposEvoluirOuDevolver(state, opp.ativo);
+          recalcularEnergiasAnexadas(state, opp.ativo);
+          opp.ativo.venenoContadores = 1;
           pushAnim(state, opp, 'mao', [topo], null, 'campo', opp.ativo.uid);
           log(state, 'logVoltouParaMao', { jogador: 1 - i, carta: topo });
         }
@@ -5490,8 +6738,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const idx = Array.isArray(sel) ? sel[0] : sel;
           if (!candidatos.includes(idx)) break;
           const [id] = p.descarte.splice(idx, 1);
-          p.banco.push(makePokemon(state, id));
-          log(state, 'logBaixou', { jogador: i, carta: id });
+          baixarNoBanco(state, i, makePokemon(state, id));
         }
         break;
       }
@@ -5556,19 +6803,38 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'descartarFerramentasEscolhidas': {
+        // Tool Scrapper: até 2 Ferramentas (1..2 — pode parar em 1),
+        // incluindo o 2º slot (Rotom com 2 Ferramentas).
         for (let k = 0; k < (acao.max || 2); k++) {
-          const alvos = [...allPokemon(p), ...allPokemon(opp)]
-            .filter((x) => x.ferramenta);
-          if (!alvos.length) break;
-          const op = escolherAlvo(state, i, choices, ctx,
-            alvos.map((x) => ({ uid: x.uid, carta: x.ferramenta,
-              dono: donoDe(state, x) })),
-            (ops) => ops.find((o) => o.dono !== i) || ops[0]);
+          const opcoes = [];
+          for (const x of [...allPokemon(p), ...allPokemon(opp)]) {
+            for (const slot of ['ferramenta', 'ferramenta2']) {
+              if (x[slot]) {
+                opcoes.push({ uid: x.uid, carta: x[slot], slot,
+                  dono: donoDe(state, x) });
+              }
+            }
+          }
+          if (!opcoes.length) break;
+          const auto = (ops) => ops.find((o) => o.dono !== i) || ops[0];
+          const sel = pedirEscolha(state, i, choices, ctx,
+            'descartarCartaEmJogo',
+            opcoes.map((o) => ({ ...o, valor: `${o.uid}:${o.slot}`,
+              tipo: 'ferramenta',
+              nome: cardDef(state, instPorUid(state, o.uid)?.inst.id)
+                ?.name })),
+            k > 0 ? { max: 1, min: 0, opcional: true,
+                textoChave: 'escolhaDescartarEmJogo' }
+              : { max: 1, min: 1, textoChave: 'escolhaDescartarEmJogo' },
+            () => [`${auto(opcoes).uid}:${auto(opcoes).slot}`]);
+          const escolhido = Array.isArray(sel) ? sel[0] : sel;
+          const op = opcoes.find((o) =>
+            `${o.uid}:${o.slot}` === escolhido);
           const alvo = op && instPorUid(state, op.uid)?.inst;
-          if (!alvo?.ferramenta) break;
+          if (!alvo || !op.slot || !alvo[op.slot]) break;
           pushAnim(state, state.jogadores[donoDe(state, alvo)], 'descarte',
-            [alvo.ferramenta], null, 'campo', alvo.uid);
-          alvo.ferramenta = null;
+            [alvo[op.slot]], null, 'campo', alvo.uid);
+          alvo[op.slot] = null;
         }
         break;
       }
@@ -5601,7 +6867,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         origem.pilha.push(origem.id);
         origem.id = id;
         origem.evoluiuTurno = state.turno;
-        origem.condicoes = {};
+        origem.condicoes = condicoesAposEvoluirOuDevolver(state, origem);
+        recalcularEnergiasAnexadas(state, origem);
         if (acao.contadores) origem.dano += acao.contadores * 10;
         log(state, 'logEvoluiu', { jogador: i, carta: id });
         break;
@@ -5790,15 +7057,17 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'anexarEnergiaDescarteEstagio': {
+        // Rosa: estágio normalizado ("Stage 2" e "Stage2" são o
+        // mesmo; a comparação crua escondia 128 cartas do Padrão).
         const alvos = allPokemon(p).filter((x) =>
-          cardDef(state, x.id)?.stage === acao.estagio);
+          estagioDe(state, x.id) === acao.estagio);
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
           (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
         const indices = escolherEnergiasCartas(state, i, choices, ctx,
-          p.descarte, acao.max, { destino: alvo,
+          p.descarte, acao.max, { destino: alvo, ate: true,
             filtro: (id) => isBasicEnergyId(id) });
         for (const idx of indices.sort((a, b) => b - a)) {
           const [id] = p.descarte.splice(idx, 1);
@@ -6122,8 +7391,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const escolhido = opcoes.find((o) => o.valor ===
           (Array.isArray(sel) ? sel[0] : sel)) || opcoes[0];
         if (escolhido.tipo === 'estadio') {
-          pushAnim(state, state.jogadores[state.estadioDono ?? i], 'descarte', [state.estadio]);
-          state.estadio = null;
+          const donoEstadio = descartarEstadioEmJogo(state, i);
+          verificarLimiteBanco(state, [donoEstadio, 1 - donoEstadio]);
         } else {
           const alvo = findPokemon(opp, escolhido.uid);
           if (alvo && escolhido.tipo === 'ferramenta') {
@@ -6154,8 +7423,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             p.banco.length < limiteBanco(state, i);
           const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
             topo.map((id, idx) => ({ indice: idx, carta: id })),
-            { max: podeBaixar ? 1 : 0, candidatos,
-              textoChave: 'escolhaBaixarTopoBanco' },
+            { max: podeBaixar ? 1 : 0, min: podeBaixar ? 1 : 0,
+              candidatos, textoChave: 'escolhaBaixarTopoBanco' },
             () => podeBaixar ? [candidatos[0]] : []);
           const idx = Array.isArray(sel) ? sel[0] : sel;
           if (podeBaixar && candidatos.includes(idx)) escolhido = idx;
@@ -6163,8 +7432,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const resto = [];
         topo.forEach((id, idx) => {
           if (idx === escolhido) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           } else resto.push(id);
         });
         shuffle(state, resto);
@@ -6261,11 +7529,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'trocarSiAtivo': {
         if (!origem || !p.banco.includes(origem) || !p.ativo) break;
+        const antigo = p.ativo;
         p.banco = p.banco.filter((b) => b !== origem);
-        p.ativo.condicoes = {};
-        p.banco.push(p.ativo);
+        limparEfeitosAoMoverBanco(antigo);
+        p.banco.push(antigo);
         p.ativo = origem;
         log(state, 'logTrocouAtivo', { jogador: i, carta: origem.id });
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, origem, true);
         break;
       }
       case 'buscarEnergiaCadaBanco':
@@ -6313,7 +7584,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
           (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
-        if (alvo) alvo.efeitos.push({ tipo: 'previneDeEx',
+        // efeitos:true (M7): Acerola previne dano E efeitos de
+        // ataques de ex; sem a marca (C.O.D.E. Protect) é só dano.
+        if (alvo) alvo.efeitos.push({ tipo: 'previneDeEx', efeitos: true,
           expiraContagem: state.contagemTurnos + 1 });
         break;
       }
@@ -6353,7 +7626,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!alvo) break;
         const curou = alvo.dano > 0;
         curar(state, i, alvo, 9999);
-        if (curou && alvo.energias.length) {
+        if (curou && alvo.energias.length && !naoPodeVoltarMao(state, i)) {
           const energias = alvo.energias.map((e) => e.id);
           alvo.energias = [];
           pushAnim(state, p, 'mao', energias, null, 'campo', alvo.uid);
@@ -6475,7 +7748,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'energiaTipoParaMaoSi': {
-        if (!origem) break;
+        if (!origem || naoPodeVoltarMao(state, i)) break;
         const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
           origem, acao.n,
           { filtro: (e) => e.tipo === acao.tipoEnergia,
@@ -6488,8 +7761,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
       }
       case 'descartarEstadioOponenteBloquear':
         if (state.estadio && state.estadioDono === 1 - i) {
-          pushAnim(state, opp, 'descarte', [...state.estadioCartas], null, 'estadio');
-          state.estadio = null; state.estadioDono = null; state.estadioCartas = [];
+          descartarEstadioEmJogo(state, i);
           opp.efeitosJogador = opp.efeitosJogador || [];
           opp.efeitosJogador.push({ tipo: 'naoJogaEstadio',
             expiraContagem: state.contagemTurnos + 1 });
@@ -6605,6 +7877,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'devolveProprioTipo': {
+        if (naoPodeVoltarMao(state, i)) break;
         const alvos = allPokemon(p).filter((x) =>
           isEvolution(state, x.id) && tiposDe(state, x).includes(acao.tipoPokemon));
         if (!alvos.length) break;
@@ -6616,6 +7889,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         alvo.id = alvo.pilha[0];
         alvo.pilha = [];
         alvo.evoluiuTurno = state.turno;
+        alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+        recalcularEnergiasAnexadas(state, alvo);
+        alvo.venenoContadores = 1;
         pushAnim(state, p, 'mao', evolucoes, null, 'campo', alvo.uid);
         break;
       }
@@ -6654,14 +7930,24 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'contadoresMultiOponente': {
+        // K Pokémon distintos, N contadores em cada um: quem já
+        // recebeu sai das opções (antes o guloso repetia o mesmo
+        // alvo, inclusive já nocauteado).
+        const plano = p.ia ? planejarDistribuicaoDano(state, i,
+          allPokemon(opp), acao.alvos, acao.contadores * 10,
+          { contadores: true, distintos: true }) : [];
+        const jaEscolhidos = new Set();
         for (let k = 0; k < acao.alvos; k++) {
-          const alvos = allPokemon(opp);
+          const alvos = allPokemon(opp)
+            .filter((x) => !jaEscolhidos.has(x.uid));
           if (!alvos.length) break;
-          const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
-            (ops) => [...ops].sort((a, b) =>
-              remainingHp(state, findPokemon(opp, a.uid)) -
-              remainingHp(state, findPokemon(opp, b.uid)))[0]);
+          const op = escolherAlvo(state, i, choices, ctx,
+            opcoesDe(alvos, 1 - i),
+            (ops) => ops.find((o) => o.uid === plano[k]) || ops[0],
+            { textoChave: 'escolhaDistribuirContadoresMulti',
+              posicao: k + 1, total: acao.alvos, n: acao.contadores });
           const alvo = op && findPokemon(opp, op.uid);
+          if (alvo) jaEscolhidos.add(alvo.uid);
           if (alvo) aplicarDano(state, {
             atacante: origem, atacanteDono: i, defensor: alvo,
             defensorDono: 1 - i, dano: acao.contadores * 10,
@@ -6722,12 +8008,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (ops) => ops[0]);
         const novo = op && findPokemon(p, op.uid);
         if (!novo) break;
+        const antigo = p.ativo;
         p.banco = p.banco.filter((b) => b !== novo);
-        p.ativo.condicoes = {};
-        p.banco.push(p.ativo);
+        limparEfeitosAoMoverBanco(antigo);
+        p.banco.push(antigo);
         p.ativo = novo;
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
-        gatilhoAoMoverAtivo(state, i, novo);
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, novo, true);
         if (opp.banco.length) {
           runActions(state, i, origem, [{ tipo: 'trocarBancoOponente' }],
             choices, ctx);
@@ -6768,13 +8056,18 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'escolherOponenteVezesDano': {
+        // Arboliva ex: escolher 1 Pokémon do oponente K vezes (pode
+        // repetir), N de dano em cada escolha — mesma distribuição.
+        const plano = p.ia ? planejarDistribuicaoDano(state, i,
+          allPokemon(opp), acao.vezes, acao.n) : [];
         for (let k = 0; k < acao.vezes; k++) {
           const alvos = allPokemon(opp);
           if (!alvos.length) break;
-          const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
-            (ops) => [...ops].sort((a, b) =>
-              remainingHp(state, findPokemon(opp, a.uid)) -
-              remainingHp(state, findPokemon(opp, b.uid)))[0]);
+          const op = escolherAlvo(state, i, choices, ctx,
+            opcoesDe(alvos, 1 - i),
+            (ops) => ops.find((o) => o.uid === plano[k]) || ops[0],
+            { textoChave: 'escolhaDistribuirDano',
+              posicao: k + 1, total: acao.vezes, n: acao.n });
           const alvo = op && findPokemon(opp, op.uid);
           if (alvo) aplicarDano(state, {
             atacante: origem, atacanteDono: i, defensor: alvo,
@@ -6812,9 +8105,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         }
-        pushAnim(state, state.jogadores[state.estadioDono ?? i], 'descarte',
-          [...state.estadioCartas], null, 'estadio');
-        state.estadio = null; state.estadioDono = null; state.estadioCartas = [];
+        descartarEstadioEmJogo(state, i);
         ctx.danoExtra += acao.n;
         break;
       }
@@ -6891,8 +8182,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             .map((idx) => p.descarte.splice(idx, 1)[0]);
           for (const idRec of cartasRec) {
             if (acao.destino === 'banco') {
-              p.banco.push(makePokemon(state, idRec));
-              log(state, 'logBaixou', { jogador: i, carta: idRec });
+              baixarNoBanco(state, i, makePokemon(state, idRec));
             } else {
               pushAnim(state, p, 'mao', [idRec], null, 'descarte');
               log(state, 'logRecuperouDescarte',
@@ -6910,8 +8200,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (idx < 0) break;
           const [idRec] = p.descarte.splice(idx, 1);
           if (acao.destino === 'banco') {
-            p.banco.push(makePokemon(state, idRec));
-            log(state, 'logBaixou', { jogador: i, carta: idRec });
+            baixarNoBanco(state, i, makePokemon(state, idRec));
           } else {
             pushAnim(state, p, 'mao', [idRec], null, 'descarte');
             log(state, 'logRecuperouDescarte',
@@ -6956,17 +8245,6 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           (cardDef(state, id)?.name || '').includes(acao.nomeContem)).length;
         if (topo.length) pushAnim(state, p, 'descarte', topo, null, 'deck');
         ctx.danoExtra += achados * acao.porCarta - ctx.danoBase;
-        break;
-      }
-      case 'danoBancoProprioUm': {
-        if (!p.banco.length) break;
-        const op = escolherAlvo(state, i, choices, ctx, opcoesDe(p.banco, i),
-          (ops) => ops[0]);
-        const alvo = op && findPokemon(p, op.uid);
-        if (alvo) aplicarDano(state, {
-          atacante: origem, atacanteDono: i, defensor: alvo,
-          defensorDono: i, dano: acao.n, ctx,
-        });
         break;
       }
       case 'descartarEnergiasDanoBancoExOponente': {
@@ -7086,7 +8364,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           alvo.pilha.push(alvo.id);
           alvo.id = id;
           alvo.evoluiuTurno = state.turno;
-          alvo.condicoes = {};
+          alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+          recalcularEnergiasAnexadas(state, alvo);
           log(state, 'logEvoluiu', { jogador: i, carta: id });
           feitos++;
         }
@@ -7196,27 +8475,35 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'premioVirarTrocarMao': {
-        if (!opp.premios.length || !opp.mao.length) break;
+        // Bother-Bot: vira 1 Prêmio virado p/ baixo (o próximo
+        // ainda virado, não sempre o [0] já virado por outra
+        // cópia); sem carta na mão do oponente, o Prêmio ainda vira.
         opp.premiosVirados = opp.premiosVirados || [];
-        if (!opp.premiosVirados.includes(0)) opp.premiosVirados.push(0);
+        const idxPremio = opp.premios.findIndex((_, idx) =>
+          !opp.premiosVirados.includes(idx));
+        if (idxPremio < 0) break;
+        opp.premiosVirados.push(idxPremio);
+        if (!opp.mao.length) break;
         const idx = Math.floor(rng(state) * opp.mao.length);
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
             [{ valor: 'sim' }, { valor: 'nao' }],
             { max: 1, textoChave: 'escolhaPremioTrocarMao',
-              objetoCarta: opp.mao[idx], objetoPremio: opp.premios[0] },
+              objetoCarta: opp.mao[idx],
+              objetoPremio: opp.premios[idxPremio] },
             () => ['sim']);
           if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
         }
         // As duas cartas da troca são reveladas (a da mão e o
         // Prêmio virado): IA usando, o jogador vê qual carta saiu
         // da mão dele e qual entrou; jogador usando já viu no modal.
-        revelarCartas(state, i, 1 - i, [opp.mao[idx], opp.premios[0]], ctx,
+        revelarCartas(state, i, 1 - i,
+          [opp.mao[idx], opp.premios[idxPremio]], ctx,
           { zona: 'trocaPremio', tituloChave: 'revelarTrocaPremioTitulo',
             vistoNaEscolha: !p.ia });
         log(state, 'logTrocouPremioMao', { jogador: i });
-        const premio = opp.premios[0];
-        opp.premios[0] = opp.mao[idx];
+        const premio = opp.premios[idxPremio];
+        opp.premios[idxPremio] = opp.mao[idx];
         opp.mao[idx] = premio;
         break;
       }
@@ -7313,9 +8600,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const idx = Array.isArray(sel) ? sel[0] : sel;
           if (!candidatos.includes(idx)) break;
           const [id] = opp.mao.splice(idx, 1);
-          opp.banco.push(makePokemon(state, id));
+          baixarNoBanco(state, 1 - i, makePokemon(state, id));
           baixados++;
-          log(state, 'logBaixou', { jogador: 1 - i, carta: id });
           const restam = opp.mao.some((id) =>
             ehBasicoForaDeJogo(state, id) &&
             (!acao.hpMax || (cardDef(state, id)?.hp || 0) <= acao.hpMax));
@@ -7344,22 +8630,42 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'descartarFerramentaEEnergiaEspecialUmOponente': {
+        // Ruffian: Ferramenta e Energia Especial do MESMO Pokémon
+        // do oponente; se ele só tem uma das duas, descarta a que
+        // houver (fazer o máximo possível).
         const alvos = allPokemon(opp).filter((x) =>
-          ferramentasDe(x).length &&
+          ferramentasDe(x).length ||
           x.energias.some((e) => !isBasicEnergyId(e.id)));
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
           (ops) => ops[0]);
         const alvo = op && findPokemon(opp, op.uid);
         if (!alvo || previneEfeitos(state, alvo)) break;
-        const fid = ferramentasDe(alvo)[0];
-        pushAnim(state, opp, 'descarte', [fid], null, 'campo', alvo.uid);
-        if (alvo.ferramenta === fid) alvo.ferramenta = null;
-        if (alvo.ferramenta2 === fid) alvo.ferramenta2 = null;
-        descartarEnergiasEscolhidas(state, 1 - i, alvo,
-          escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1,
-            { filtro: (e) => !isBasicEnergyId(e.id),
-              modo: 'descartarOponente' }), ctx);
+        const slots = ['ferramenta', 'ferramenta2']
+          .filter((slot) => alvo[slot]);
+        if (slots.length) {
+          let slot = slots[0];
+          if (slots.length > 1) {
+            const sel = pedirEscolha(state, i, choices, ctx,
+              'descartarCartaEmJogo',
+              slots.map((sl) => ({ valor: sl, uid: alvo.uid,
+                carta: alvo[sl], dono: 1 - i, tipo: 'ferramenta',
+                slot: sl, nome: cardDef(state, alvo.id)?.name })),
+              { max: 1, min: 1, textoChave: 'escolhaDescartarEmJogo' },
+              () => [slots[0]]);
+            const escolhido = Array.isArray(sel) ? sel[0] : sel;
+            if (slots.includes(escolhido)) slot = escolhido;
+          }
+          pushAnim(state, opp, 'descarte', [alvo[slot]], null, 'campo',
+            alvo.uid);
+          alvo[slot] = null;
+        }
+        if (alvo.energias.some((e) => !isBasicEnergyId(e.id))) {
+          descartarEnergiasEscolhidas(state, 1 - i, alvo,
+            escolherEnergiasAnexadas(state, i, choices, ctx, alvo, 1,
+              { filtro: (e) => !isBasicEnergyId(e.id),
+                modo: 'descartarOponente' }), ctx);
+        }
         break;
       }
       case 'moedasDanoCondicaoSeMinimo': {
@@ -7413,7 +8719,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'energiaDefensorParaMao': {
-        if (!opp.ativo?.energias.length) break;
+        if (!opp.ativo?.energias.length ||
+            naoPodeVoltarMao(state, 1 - i)) break;
         if (!p.ia && !acao.n) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
@@ -7521,8 +8828,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const cartas = indices.sort((a, b) => b - a)
             .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
           for (const id of cartas) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           }
         }
         shuffle(state, p.deck);
@@ -7789,7 +9095,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const novo = op && findPokemon(opp, op.uid);
         if (!novo) break;
         opp.banco = opp.banco.filter((b) => b !== novo);
-        opp.ativo.condicoes = {};
+        limparEfeitosAoMoverBanco(opp.ativo);
         opp.banco.push(opp.ativo);
         opp.ativo = novo;
         log(state, 'logTrocouAtivoOponente', { jogador: i });
@@ -7818,7 +9124,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           alvo.pilha.push(alvo.id);
           alvo.id = id;
           alvo.evoluiuTurno = state.turno;
-          alvo.condicoes = {};
+          alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+          recalcularEnergiasAnexadas(state, alvo);
           log(state, 'logEvoluiu', { jogador: i, carta: id });
         }
         shuffle(state, p.deck);
@@ -7959,8 +9266,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const resto = [];
         topo.forEach((id, idx) => {
           if (escolhidos.includes(idx)) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           } else resto.push(id);
         });
         p.deck.splice(0, topo.length);
@@ -7985,6 +9291,9 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'trocarAtivoComprarAte': {
+        // Surfer: "Switch... If you do, draw until you have 5" —
+        // sem Banco não troca e não compra.
+        if (!p.ativo || !p.banco.length) break;
         runActions(state, i, origem, [{ tipo: 'trocarAtivoProprio' }], choices, ctx);
         const falta = Math.max(0, acao.n - p.mao.length);
         if (falta) comprarCartas(state, i, falta);
@@ -7999,7 +9308,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'opcionalEnergiasSiParaMaoDanoExtra': {
-        if (!origem?.energias.length) break;
+        if (!origem?.energias.length || naoPodeVoltarMao(state, i)) break;
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
@@ -8040,7 +9349,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'energiasDefensorEstagioParaMao': {
-        if (!opp.ativo || estagioDe(state, opp.ativo.id) !== acao.estagio) break;
+        if (!opp.ativo || estagioDe(state, opp.ativo.id) !== acao.estagio ||
+            naoPodeVoltarMao(state, 1 - i)) break;
         if (previneEfeitos(state, opp.ativo)) break;
         const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
           opp.ativo, acao.n, { modo: 'paraMaoOponente',
@@ -8115,13 +9425,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'curarAtivoRecuperarCondicao':
+        // Indeedee: "recover from A Special Condition" — uma só (C1).
         if (p.ativo) {
           curar(state, i, p.ativo, acao.n);
-          p.ativo.condicoes = {};
-          p.ativo.venenoContadores = 1;
+          removerUmaCondicao(state, i, p.ativo, choices, ctx);
         }
         break;
       case 'desevoluirOponente': {
+        if (naoPodeVoltarMao(state, 1 - i)) break;
         const alvos = allPokemon(opp).filter((x) => x.pilha.length);
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
@@ -8130,7 +9441,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!alvo || previneEfeitos(state, alvo)) break;
         const topo = alvo.id;
         alvo.id = alvo.pilha.pop();
-        alvo.condicoes = {};
+        alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+        recalcularEnergiasAnexadas(state, alvo);
         alvo.venenoContadores = 1;
         pushAnim(state, opp, 'mao', [topo], null, 'campo', alvo.uid);
         log(state, 'logVoltouParaMao', { jogador: 1 - i, carta: topo });
@@ -8238,7 +9550,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
           candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
-          { max: Math.min(acao.n, candidatos.length), min: 0,
+          { max: Math.min(acao.n, candidatos.length),
+            min: Math.min(acao.n, candidatos.length),
             ordem: true, textoChave: 'escolhaOrdenarBuscaTopo' },
           () => candidatos.slice(0, acao.n));
         // Ordem de clique preservada (auditoria 1.6): a 1ª escolhida
@@ -8287,7 +9600,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
           candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
-          { max: Math.min(acao.max, candidatos.length) },
+          { max: Math.min(acao.max, candidatos.length), min: 1 },
           () => candidatos.slice(0, acao.max));
         const indices = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((idx) => candidatos.includes(idx))
@@ -8299,6 +9612,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'energiaOponenteParaMao': {
+        if (naoPodeVoltarMao(state, 1 - i)) break;
         const alvos = allPokemon(opp).filter((x) => x.energias.length);
         if (!alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
@@ -8433,8 +9747,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const cartas = indices.sort((a, b) => b - a)
             .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
           for (const id of cartas) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           }
         }
         shuffle(state, p.deck);
@@ -8448,7 +9761,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const novo = op && findPokemon(p, op.uid);
         if (!novo) break;
         p.banco = p.banco.filter((b) => b !== novo);
-        antigo.condicoes = {};
+        limparEfeitosAoMoverBanco(antigo);
         p.banco.push(antigo);
         p.ativo = novo;
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
@@ -8466,7 +9779,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const [movida] = antigo.energias.splice(idx, 1);
           anexarEnergia(state, i, novo, movida.id);
         }
-        gatilhoAoMoverAtivo(state, i, novo);
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, novo, true);
         break;
       }
       case 'adivinharHpPokemonMao': {
@@ -8475,7 +9789,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'cartasMao',
           candidatos.map((idx) => ({ indice: idx, carta: p.mao[idx] })),
-          { max: 1 }, () => [candidatos[0]]);
+          { max: 1, min: 1 }, () => [candidatos[0]]);
         const idx = Array.isArray(sel) ? sel[0] : sel;
         if (!candidatos.includes(idx)) break;
         const id = p.mao[idx];
@@ -8509,11 +9823,12 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (origem && p.banco.includes(origem) && p.ativo) {
           const antigo = p.ativo;
           p.banco = p.banco.filter((b) => b !== origem);
-          antigo.condicoes = {};
+          limparEfeitosAoMoverBanco(antigo);
           p.banco.push(antigo);
           p.ativo = origem;
           log(state, 'logTrocouAtivo', { jogador: i, carta: origem.id });
-          gatilhoAoMoverAtivo(state, i, origem);
+          gatilhoAoMoverBanco(state, i, antigo);
+          gatilhoAoMoverAtivo(state, i, origem, true);
         }
         break;
 
@@ -8560,6 +9875,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'trocarBancoOponenteHpMax': {
+        if (acao.danoNovoAtivo) ctx.semDanoPrincipal = true;
         const alvos = opp.banco.filter((b) => remainingHp(state, b) <= acao.hp);
         if (!alvos.length || !opp.ativo) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, 1 - i),
@@ -8567,10 +9883,13 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const novo = op && findPokemon(opp, op.uid);
         if (!novo) break;
         opp.banco = opp.banco.filter((b) => b !== novo);
-        opp.ativo.condicoes = {};
+        limparEfeitosAoMoverBanco(opp.ativo);
         opp.banco.push(opp.ativo);
         opp.ativo = novo;
         log(state, 'logTrocouAtivoOponente', { jogador: i });
+        if (acao.danoNovoAtivo) {
+          aplicarDanoNovoAtivo(state, i, origem, ctx, acao.danoNovoAtivo);
+        }
         break;
       }
       case 'olharTopoAnexarEnergiasQualquer': {
@@ -8644,7 +9963,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'buscarNoDeck',
           candidatos.map((idx) => ({ indice: idx, carta: p.deck[idx] })),
-          { max: Math.min(acao.max, candidatos.length) },
+          { max: Math.min(acao.max, candidatos.length), min: 1 },
           () => {
             const vistos = new Set(); const picks = [];
             for (const idx of candidatos) {
@@ -8793,7 +10112,13 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         comprarCartas(state, 1 - i, acao.n);
         break;
       case 'trocarAtivoOponenteBancoDanoPrincipal': {
-        // Oponente escolhe novo Ativo; dano principal acerta o novo.
+        // Oponente escolhe novo Ativo. Sem danoNovoAtivo, o dano
+        // impresso já acertou o Ativo original antes desta troca
+        // (executarAtaqueInterna adia a troca p/ depois do dano
+        // principal, M5). Com danoNovoAtivo (sem dano impresso), o
+        // dano é esse, aplicado após a troca em quem entra — sem
+        // duplicar com o principal.
+        if (acao.danoNovoAtivo) ctx.semDanoPrincipal = true;
         if (!opp.banco.length || !opp.ativo) break;
         if (opp.ia) promoteBest(state, 1 - i, true);
         else {
@@ -8803,11 +10128,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const uid = Array.isArray(sel) ? sel[0] : sel;
           const novo = findPokemon(opp, uid) || opp.banco[0];
           opp.banco = opp.banco.filter((b) => b !== novo);
-          opp.ativo.condicoes = {};
+          limparEfeitosAoMoverBanco(opp.ativo);
           opp.banco.push(opp.ativo);
           opp.ativo = novo;
         }
         log(state, 'logTrocouAtivoOponente', { jogador: i });
+        if (acao.danoNovoAtivo) {
+          aplicarDanoNovoAtivo(state, i, origem, ctx, acao.danoNovoAtivo);
+        }
         break;
       }
       case 'descartarFerramentasSiSeNaoNada': {
@@ -8856,7 +10184,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           alvo.pilha.push(alvo.id);
           alvo.id = id;
           alvo.evoluiuTurno = state.turno;
-          alvo.condicoes = {};
+          alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+          recalcularEnergiasAnexadas(state, alvo);
           log(state, 'logEvoluiu', { jogador: i, carta: id });
         }
         shuffle(state, p.deck);
@@ -9293,8 +10622,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         for (const idx of indices) {
           const [id] = p.descarte.splice(idx, 1);
-          p.banco.push(makePokemon(state, id));
-          log(state, 'logBaixou', { jogador: i, carta: id });
+          baixarNoBanco(state, i, makePokemon(state, id));
         }
         break;
       }
@@ -9379,6 +10707,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'desevoluirTodosOponente': {
+        if (acao.destino !== 'deck' && naoPodeVoltarMao(state, 1 - i)) break;
         for (const alvo of allPokemon(opp)) {
           if (!alvo.pilha.length || previneEfeitos(state, alvo)) continue;
           const topo = alvo.id;
@@ -9388,7 +10717,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           } else {
             pushAnim(state, opp, 'mao', [topo], null, 'campo', alvo.uid);
           }
-          alvo.condicoes = {};
+          alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+          recalcularEnergiasAnexadas(state, alvo);
           alvo.venenoContadores = 1;
         }
         if (acao.destino === 'deck') shuffle(state, opp.deck);
@@ -9518,26 +10848,6 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: acao.tipoEnergia });
         break;
       }
-      case 'danoDoisOponente': {
-        const alvos = allPokemon(opp);
-        if (!alvos.length) break;
-        const escolhidos = [];
-        for (let k = 0; k < Math.min(acao.alvos || 2, alvos.length); k++) {
-          const restantes = alvos.filter((x) => !escolhidos.includes(x));
-          const op = escolherAlvo(state, i, choices, ctx,
-            opcoesDe(restantes, 1 - i), (ops) => ops[0]);
-          const alvo = op && findPokemon(opp, op.uid);
-          if (!alvo) break;
-          escolhidos.push(alvo);
-        }
-        for (const alvo of escolhidos) aplicarDano(state, {
-          atacante: origem, atacanteDono: i, defensor: alvo,
-          defensorDono: 1 - i, dano: acao.n, ctx,
-          principal: alvo === opp.ativo,
-        });
-        ctx.semDanoPrincipal = true;
-        break;
-      }
       case 'opcionalDescartarEnergiaTipoSiCondicao': {
         if (!origem) break;
         const disponiveis = origem.energias
@@ -9563,7 +10873,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'moedaEnergiaDefensorParaMao':
-        if (moeda(state, i, ctx) && opp.ativo?.energias.length &&
+        if (!naoPodeVoltarMao(state, 1 - i) &&
+            moeda(state, i, ctx) && opp.ativo?.energias.length &&
             !previneEfeitos(state, opp.ativo)) {
           const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
             opp.ativo, 1, { modo: 'paraMaoOponente',
@@ -9727,8 +11038,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const cartas = indices.sort((a, b) => b - a)
             .map((idx) => p.deck.splice(idx, 1)[0]).reverse();
           for (const id of cartas) {
-            p.banco.push(makePokemon(state, id));
-            log(state, 'logBaixou', { jogador: i, carta: id });
+            baixarNoBanco(state, i, makePokemon(state, id));
           }
         }
         shuffle(state, p.deck);
@@ -9822,6 +11132,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
             topo.map((id, idx) => ({ indice: idx, carta: id })),
             { max: allPokemon(p).length && candidatos.length ? 1 : 0,
+              min: allPokemon(p).length && candidatos.length ? 1 : 0,
               candidatos, textoChave: 'escolhaAnexarEnergiasTopo' },
             () => candidatos.slice(0, 1));
           const idx = Array.isArray(sel) ? sel[0] : sel;
@@ -9850,10 +11161,11 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         const antigo = p.ativo;
         p.banco = p.banco.filter((b) => b !== origem);
-        if (antigo) { antigo.condicoes = {}; antigo.venenoContadores = 1; p.banco.push(antigo); }
+        if (antigo) { limparEfeitosAoMoverBanco(antigo); p.banco.push(antigo); }
         p.ativo = origem;
         log(state, 'logTrocouAtivo', { jogador: i, carta: origem.id });
-        gatilhoAoMoverAtivo(state, i, origem);
+        if (antigo) gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, origem, Boolean(antigo));
         for (;;) {
           const fontes = p.banco.filter((b) => b.energias.length);
           if (!fontes.length) break;
@@ -9949,6 +11261,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'revelarMaoDescartarItens': {
+        // Eri: até 2 Itens (1..2 — pode parar em 1).
         revelarMaoInteira(state, i, ctx);
         for (let k = 0; k < (acao.max || 2); k++) {
           const candidatos = opp.mao.map((id, idx) => ({ id, idx }))
@@ -9957,7 +11270,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           if (!candidatos.length) break;
           const sel = pedirEscolha(state, i, choices, ctx, 'cartasMao',
             candidatos.map((idx) => ({ indice: idx, carta: opp.mao[idx] })),
-            { max: 1 }, () => [candidatos[0]]);
+            k > 0 ? { max: 1, min: 0, opcional: true } : { max: 1 },
+            () => [candidatos[0]]);
           const idx = Array.isArray(sel) ? sel[0] : sel;
           if (!candidatos.includes(idx)) break;
           const [id] = opp.mao.splice(idx, 1);
@@ -10059,7 +11373,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         alvo.pilha.push(alvo.id);
         alvo.id = id;
         alvo.evoluiuTurno = state.turno;
-        alvo.condicoes = {};
+        alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+        recalcularEnergiasAnexadas(state, alvo);
         alvo.venenoContadores = 1;
         shuffle(state, p.deck);
         log(state, 'logEvoluiu', { jogador: i, carta: id });
@@ -10158,7 +11473,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!topo.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'olharTopo',
           topo.map((id, idx) => ({ indice: idx, carta: id })),
-          { max: Math.min(acao.max, topo.length) },
+          { max: Math.min(acao.max, topo.length),
+            min: Math.min(acao.max, topo.length) },
           () => topo.map((_, idx) => idx).slice(0, acao.max));
         const escolhidos = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((idx) => idx >= 0 && idx < topo.length)
@@ -10417,7 +11733,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         origem.pilha.push(origem.id);
         origem.id = id;
         origem.evoluiuTurno = state.turno;
-        origem.condicoes = {};
+        origem.condicoes = condicoesAposEvoluirOuDevolver(state, origem);
+        recalcularEnergiasAnexadas(state, origem);
         origem.venenoContadores = 1;
         shuffle(state, p.deck);
         log(state, 'logEvoluiu', { jogador: i, carta: id });
@@ -10433,7 +11750,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
               const sel = pedirEscolha(state, idxJogador, choices, ctx,
                 'cartasMao',
                 candidatos.map((k) => ({ indice: k, carta: jogador.mao[k] })),
-                { max: 1 }, () => [candidatos[0]]);
+                { max: 1, min: 1, acao: 'descartar' },
+                () => [candidatos[0]]);
               idx = Array.isArray(sel) ? sel[0] : sel;
               if (!candidatos.includes(idx)) idx = candidatos[0];
             }
@@ -10545,8 +11863,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         if (!candidatos.length) break;
         const sel = pedirEscolha(state, i, choices, ctx, 'cartasMao',
           candidatos.map((idx) => ({ indice: idx, carta: p.mao[idx] })),
-          { max: Math.min(acao.max, candidatos.length), min: 0,
-            acao: 'voltarDeck', opcional: true },
+          { max: Math.min(acao.max, candidatos.length), min: 1,
+            acao: 'voltarDeck' },
           () => candidatos.slice(0, acao.max));
         const indices = [...new Set(Array.isArray(sel) ? sel : [sel])]
           .filter((idx) => candidatos.includes(idx))
@@ -10670,12 +11988,16 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'contadoresOponenteDistribuir': {
+        // Gengar/Sinistcha: N contadores nos Pokémon do oponente
+        // (Ativo incluído) como desejar — mesma distribuição.
+        const plano = p.ia ? planejarDistribuicaoDano(state, i,
+          allPokemon(opp), acao.total, 10, { contadores: true }) : [];
         for (let k = 0; k < acao.total && allPokemon(opp).length; k++) {
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(allPokemon(opp), 1 - i),
-            (ops) => [...ops].sort((a, b) =>
-              remainingHp(state, findPokemon(opp, a.uid)) -
-              remainingHp(state, findPokemon(opp, b.uid)))[0]);
+            (ops) => ops.find((o) => o.uid === plano[k]) || ops[0],
+            { textoChave: 'escolhaDistribuirContadores',
+              posicao: k + 1, total: acao.total });
           const alvo = op && findPokemon(opp, op.uid);
           if (!alvo) break;
           aplicarDano(state, {
@@ -10778,14 +12100,28 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         ctx.danoExtra += colocados * acao.porCarta - ctx.danoBase;
         break;
       }
-      case 'moedaTrocarBancoOponenteCondicao':
-        if (moeda(state, i, ctx)) {
+      case 'moedaTrocarBancoOponenteCondicao': {
+        // Florges: só o NOVO Ativo fica Confuso — sem Banco do
+        // oponente não há troca e o Ativo atual não é afetado (C4).
+        if (moeda(state, i, ctx) && opp.banco.length) {
+          const ativoAntes = opp.ativo;
           runActions(state, i, origem,
             [{ tipo: 'trocarBancoOponente' }], choices, ctx);
-          if (opp.ativo) aplicarCondicao(state, 1 - i, opp.ativo, acao.condicao, i);
+          if (opp.ativo && opp.ativo !== ativoAntes) {
+            aplicarCondicao(state, 1 - i, opp.ativo, acao.condicao, i);
+          }
         }
         break;
+      }
       case 'moverContadoresSeuParaOponente': {
+        // IA: destino pelo plano de distribuição; fonte é o seu
+        // Pokémon que mais ganha ao ser aliviado (ameaça + perto do
+        // nocaute), não o primeiro da lista.
+        const disponiveis = allPokemon(p)
+          .reduce((s, x) => s + Math.floor(x.dano / 10), 0);
+        const plano = p.ia ? planejarDistribuicaoDano(state, i,
+          allPokemon(opp), Math.min(acao.max, disponiveis), 10,
+          { contadores: true }) : [];
         for (let k = 0; k < acao.max; k++) {
           const fontes = allPokemon(p).filter((x) => x.dano >= 10);
           if (!fontes.length || !allPokemon(opp).length) break;
@@ -10795,13 +12131,25 @@ function runActions(state, i, origem, acoes, choices, ctx) {
             if ((Array.isArray(sel) ? sel[0] : sel) !== 'sim') break;
           }
           const opF = escolherAlvo(state, i, choices, ctx, opcoesDe(fontes, i),
-            (ops) => ops[0]);
+            (ops) => [...ops].sort((a, b) => {
+              const valorFonte = (o) => {
+                const inst = findPokemon(p, o.uid);
+                return ameacaPokemon(state, inst) + inst.dano * 2 +
+                  (remainingHp(state, inst) <= 20 ? 600 : 0);
+              };
+              return valorFonte(b) - valorFonte(a);
+            })[0]);
           const fonte = opF && findPokemon(p, opF.uid);
           if (!fonte) break;
           const opA = escolherAlvo(state, i, choices, ctx,
-            opcoesDe(allPokemon(opp), 1 - i), (ops) => ops[0]);
+            opcoesDe(allPokemon(opp), 1 - i),
+            (ops) => ops.find((o) => o.uid === plano[k]) || ops[0],
+            { textoChave: 'escolhaDistribuirContadores',
+              posicao: k + 1, total: acao.max });
           const alvo = opA && findPokemon(opp, opA.uid);
-          if (!alvo || previneEfeitos(state, alvo)) break;
+          if (!alvo) break;
+          // Alvo prevenido gasta esta escolha, não encerra o efeito.
+          if (previneEfeitos(state, alvo)) continue;
           fonte.dano -= 10;
           alvo.dano += 10;
         }
@@ -10927,10 +12275,27 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const alvos = allPokemon(p).filter((x) =>
           isEx(state, x.id) &&
           (cardDef(state, x.id)?.name || '').includes(acao.nome));
-        const idxDescarte = p.descarte.findIndex((id) =>
-          isEx(state, id) &&
-          (cardDef(state, id)?.name || '').includes(acao.nome));
-        if (!alvos.length || idxDescarte < 0) break;
+        const candidatosDesc = p.descarte.map((id, idx) => ({ id, idx }))
+          .filter(({ id }) => isEx(state, id) &&
+            (cardDef(state, id)?.name || '').includes(acao.nome))
+          .map(({ idx }) => idx);
+        if (!alvos.length || !candidatosDesc.length) break;
+        // Ogre's Mask: quem joga escolhe qual Ogerpon ex do
+        // descarte entra (podem ser máscaras diferentes).
+        let idxDescarte = candidatosDesc[0];
+        if (candidatosDesc.length > 1) {
+          const selDesc = pedirEscolha(state, i, choices, ctx,
+            'buscarNoDeck',
+            candidatosDesc.map((idx) => ({ indice: idx,
+              carta: p.descarte[idx] })),
+            { max: 1, min: 1, acao: 'pegar' },
+            () => [candidatosDesc[0]]);
+          const escolhidoDesc = Array.isArray(selDesc)
+            ? selDesc[0] : selDesc;
+          if (candidatosDesc.includes(escolhidoDesc)) {
+            idxDescarte = escolhidoDesc;
+          }
+        }
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
           (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
@@ -10976,6 +12341,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'voltarPokemonSeuMao': {
+        if (naoPodeVoltarMao(state, i)) break;
         const alvosVoltar = acao.soBanco ? p.banco : allPokemon(p);
         if (!alvosVoltar.length) break;
         const op = escolherAlvo(state, i, choices, ctx,
@@ -11034,16 +12400,23 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'cadaMaoFundoMoedaComprar': {
+        // Lucian: "If either player put any cards on the bottom of
+        // their deck in this way, each player flips a coin" — mãos
+        // vazias, ninguém compra.
+        let posAlguma = false;
         for (let d = 0; d < 2; d++) {
           const pl = state.jogadores[d];
           const cartas = [...pl.mao];
+          if (cartas.length) posAlguma = true;
           pl.mao = [];
           shuffle(state, cartas);
           pushAnim(state, pl, 'deck', cartas, 'voltarDeck', 'mao');
         }
-        for (let d = 0; d < 2; d++) {
-          comprarCartas(state, d,
-            moeda(state, d, ctx) ? acao.caras : acao.coroas);
+        if (posAlguma) {
+          for (let d = 0; d < 2; d++) {
+            comprarCartas(state, d,
+              moeda(state, d, ctx) ? acao.caras : acao.coroas);
+          }
         }
         break;
       }
@@ -11062,7 +12435,76 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'moverContadoresOponenteQualquer': {
-        if (p.ia) break;
+        // Alakazam/Darkrai & Cresselia: rearranjar os contadores do
+        // oponente como quiser. IA (antes nem usava o efeito) move
+        // um a um só enquanto o quadro melhora: concentrar p/
+        // nocautear vale Prêmio+ameaça, aliviar um Pokémon que
+        // estava nocauteado desconta, excesso além do nocaute não
+        // entra. Humano segue escolhendo fonte/destino no loop.
+        if (p.ia) {
+          // Melhor alocação final dos contadores que já estão no
+          // oponente (total fixo): DP por alvo × contadores, com o
+          // mesmo valor de nocaute/limiar do plano de distribuição.
+          // Um passo guloso não enxerga o nocaute a vários
+          // movimentos de distância.
+          const alvos = allPokemon(opp);
+          const totalContadores = alvos
+            .reduce((s, x) => s + Math.floor(x.dano / 10), 0);
+          const valorAlvo = (x, contadores) => {
+            const dano = contadores * 10;
+            const restante = hpMax(state, x) - dano;
+            const ameaca = ameacaPokemon(state, x);
+            if (restante <= 0) {
+              return prizeValue(state, x) * 10000 + ameaca * 4 -
+                Math.max(0, dano - hpMax(state, x)) * 25;
+            }
+            let v = dano * (2.2 + prizeValue(state, x) * 1.6 +
+              ameaca / 260);
+            if (restante <= 60) v += 260 + ameaca * 0.55;
+            if (restante <= 30) v += 260 + ameaca * 0.55;
+            if (restante <= 10) v += 320 + ameaca * 0.6;
+            return v;
+          };
+          const valorAtual = alvos.reduce((s, x) =>
+            s + valorAlvo(x, Math.floor(x.dano / 10)), 0);
+          // dp[idx][usados] = melhor valor dos alvos a partir de idx.
+          const dp = Array.from({ length: alvos.length + 1 },
+            () => new Array(totalContadores + 1).fill(-Infinity));
+          dp[alvos.length][totalContadores] = 0;
+          for (let idx = alvos.length - 1; idx >= 0; idx--) {
+            const x = alvos[idx];
+            // Destino prevenido não recebe contador novo (só pode
+            // perder os que já tem).
+            const teto = previneEfeitos(state, x)
+              ? Math.floor(x.dano / 10) : totalContadores;
+            for (let usados = 0; usados <= totalContadores; usados++) {
+              for (let c = 0; c <= Math.min(teto,
+                totalContadores - usados); c++) {
+                const resto = dp[idx + 1][usados + c];
+                if (resto === -Infinity) continue;
+                dp[idx][usados] = Math.max(dp[idx][usados],
+                  valorAlvo(x, c) + resto);
+              }
+            }
+          }
+          if (dp[0][0] > valorAtual) {
+            let usados = 0;
+            alvos.forEach((x, idx) => {
+              const teto = previneEfeitos(state, x)
+                ? Math.floor(x.dano / 10) : totalContadores;
+              for (let c = 0; c <= Math.min(teto,
+                totalContadores - usados); c++) {
+                if (valorAlvo(x, c) + dp[idx + 1][usados + c] ===
+                    dp[idx][usados]) {
+                  x.dano = c * 10;
+                  usados += c;
+                  break;
+                }
+              }
+            });
+          }
+          break;
+        }
         for (;;) {
           const fontes = allPokemon(opp).filter((x) => x.dano >= 10);
           if (!fontes.length || allPokemon(opp).length < 2) break;
@@ -11077,7 +12519,10 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           const opA = escolherAlvo(state, i, choices, ctx,
             opcoesDe(destinos, 1 - i), (ops) => ops[0]);
           const alvo = opA && findPokemon(opp, opA.uid);
-          if (!alvo || previneEfeitos(state, alvo)) break;
+          if (!alvo) break;
+          // Destino prevenido não move este contador, mas o loop
+          // continua p/ o jogador escolher outro.
+          if (previneEfeitos(state, alvo)) continue;
           fonte.dano -= 10;
           alvo.dano += 10;
         }
@@ -11233,12 +12678,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           opcoesDe(alvos, i), (ops) => ops[0]);
         const novo = op && findPokemon(p, op.uid);
         if (!novo) break;
+        const antigo = p.ativo;
         p.banco = p.banco.filter((b) => b !== novo);
-        p.ativo.condicoes = {};
-        p.banco.push(p.ativo);
+        limparEfeitosAoMoverBanco(antigo);
+        p.banco.push(antigo);
         p.ativo = novo;
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
-        gatilhoAoMoverAtivo(state, i, novo);
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, novo, true);
         aplicarCondicao(state, i, novo, 'envenenado', i);
         break;
       }
@@ -11301,8 +12748,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           ctx.semDanoPrincipal = true;
           break;
         }
-        runActions(state, i, origem, [{ tipo: 'trocarBancoOponente' }],
-          choices, ctx);
+        runActions(state, i, origem, [{ tipo: 'trocarBancoOponente',
+          danoNovoAtivo: acao.danoNovoAtivo }], choices, ctx);
         break;
       case 'efeitoDefensorAnexarEnergiaTerminaTurno':
         // Hypno Daydream (checagem em attachEnergy).
@@ -11454,7 +12901,8 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         alvo.pilha.push(alvo.id);
         alvo.id = id;
         alvo.evoluiuTurno = state.turno;
-        alvo.condicoes = {};
+        alvo.condicoes = condicoesAposEvoluirOuDevolver(state, alvo);
+        recalcularEnergiasAnexadas(state, alvo);
         alvo.venenoContadores = 1;
         shuffle(state, p.deck);
         log(state, 'logEvoluiu', { jogador: i, carta: id });
@@ -11510,12 +12958,14 @@ function runActions(state, i, origem, acoes, choices, ctx) {
           opcoesDe(p.banco, i), (ops) => ops[0]);
         const novo = op && findPokemon(p, op.uid);
         if (!novo) break;
+        const antigo = p.ativo;
         p.banco = p.banco.filter((b) => b !== novo);
-        p.ativo.condicoes = {};
-        p.banco.push(p.ativo);
+        limparEfeitosAoMoverBanco(antigo);
+        p.banco.push(antigo);
         p.ativo = novo;
         log(state, 'logTrocouAtivo', { jogador: i, carta: novo.id });
-        gatilhoAoMoverAtivo(state, i, novo);
+        gatilhoAoMoverBanco(state, i, antigo);
+        gatilhoAoMoverAtivo(state, i, novo, true);
         runActions(state, i, origem, [{ tipo: 'trocarAtivoOponente' }],
           choices, ctx);
         break;
@@ -11632,8 +13082,7 @@ function runActions(state, i, origem, acoes, choices, ctx) {
         const idx = Array.isArray(sel) ? sel[0] : sel;
         if (!candidatos.includes(idx)) break;
         const [id] = p.descarte.splice(idx, 1);
-        p.banco.push(makePokemon(state, id));
-        log(state, 'logBaixou', { jogador: i, carta: id });
+        baixarNoBanco(state, i, makePokemon(state, id));
         break;
       }
       case 'harlequinEmbaralharMoedaComprar': {
@@ -11795,6 +13244,21 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
   if (treinadorSemAlvoCura(state, i, eff)) {
     return fail('condicaoUso');
   }
+  // Sem nenhum efeito possível (informação pública): não joga —
+  // Switch sem Banco, Boss sem Banco do oponente, compra/busca com
+  // deck vazio etc. (auditoria Apoiadores/Itens 2026-12-28).
+  if (treinadorSemAlvoGeral(state, i, eff)) {
+    return fail('condicaoUso');
+  }
+  // Acerola/Turo sob a Milotic do oponente: nenhum Pokémon seu
+  // pode voltar à mão, então o Treinador não tem alvo — não joga
+  // (em vez de descartar o Apoiador sem efeito).
+  if ((eff.treinador?.acoes || []).length &&
+      (eff.treinador.acoes || []).every((a) =>
+        a.tipo === 'voltarPokemonSeuMao') &&
+      naoPodeVoltarMao(state, i)) {
+    return fail('condicaoUso');
+  }
   if (eff.treinador?.requerEstadioNome &&
       cardDef(state, state.estadio)?.name !== eff.treinador.requerEstadioNome) {
     return fail('condicaoUso');
@@ -11818,6 +13282,15 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
   if (def.trainerType === 'Stadium' && state.jogadores[1 - i].ativo &&
       temPassiva(state, state.jogadores[1 - i].ativo,
         'ativoBloqueiaEstadioOponente')) {
+    return fail('condicaoUso');
+  }
+  // Regra oficial: só 1 Estádio por turno de cada jogador. A
+  // exceção é quem requer descartar o Estádio em jogo (Ange
+  // Floette: "you can put this card into play during the same turn
+  // you play Prism Tower").
+  if (def.trainerType === 'Stadium' &&
+      p.estadioJogadoContagem === state.contagemTurnos &&
+      !eff.treinador?.requerEstadioNome) {
     return fail('condicaoUso');
   }
   // Regra oficial (v0.13.3): não pode jogar Estádio de mesmo nome
@@ -11854,13 +13327,10 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
   if (def.trainerType === 'Tool' || eff.ferramenta) {
     const alvo = choices.alvo ? findPokemon(p, choices.alvo) : p.ativo;
     if (!alvo) return fail('alvoInvalido');
-    // Ancient/Future Booster e Sparkling Crystal: só no marcador certo.
-    if (eff.ferramenta?.marcadorPokemon &&
-        !temMarcador(state, alvo, eff.ferramenta.marcadorPokemon)) {
-      return fail('condicaoUso');
-    }
+    // Cristal Cintilante/Boosters (regra oficial): equipam em
+    // qualquer Pokémon; efeito só vale no marcador certo.
     const equipar = () => {
-      if (eff.ferramenta?.imuneCondicoes) {
+      if (eff.ferramenta?.imuneCondicoes && (!eff.ferramenta.marcadorPokemon || temMarcador(state, alvo, eff.ferramenta.marcadorPokemon))) {
         alvo.condicoes = {};
         alvo.venenoContadores = 1;
       }
@@ -11897,10 +13367,9 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
     } else {
       p.mao.splice(maoIndex, 1);
     }
+    p.estadioJogadoContagem = state.contagemTurnos;
     const donoEstadioAnterior = state.estadioDono ?? i;
-    if (state.estadio) {
-      pushAnim(state, state.jogadores[donoEstadioAnterior], 'descarte', [...state.estadioCartas], null, 'estadio');
-    }
+    if (state.estadio) descartarEstadioEmJogo(state, i);
     state.estadio = id;
     state.estadioDono = i;
     state.estadioCartas = cartas;
@@ -11928,8 +13397,28 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
     const maoAntes = p.mao.length;
     p.mao.splice(maoIndex, 1);
     if (mDescEnergia) {
-      const idx = p.mao.findIndex((x) => BASIC_ENERGY[x] === mDescEnergia[1]);
-      if (idx >= 0) pushAnim(state, p, 'descarte', [p.mao.splice(idx, 1)[0]]);
+      // Blowtorch: "discard a Basic {R} Energy card from your
+      // hand" — quem joga escolhe qual cópia quando há mais de uma.
+      const candidatosCusto = p.mao.map((x, idx) => ({ x, idx }))
+        .filter(({ x }) => BASIC_ENERGY[x] === mDescEnergia[1])
+        .map(({ idx }) => idx);
+      let idxCusto = candidatosCusto[0];
+      if (candidatosCusto.length > 1) {
+        const selCusto = pedirEscolha(state, i, choices, ctx,
+          'cartasMao',
+          candidatosCusto.map((idx) => ({ indice: idx,
+            carta: p.mao[idx] })),
+          { max: 1, min: 1, acao: 'descartar' },
+          () => [candidatosCusto[0]]);
+        const escolhidoCusto = Array.isArray(selCusto)
+          ? selCusto[0] : selCusto;
+        if (candidatosCusto.includes(escolhidoCusto)) {
+          idxCusto = escolhidoCusto;
+        }
+      }
+      if (idxCusto >= 0) {
+        pushAnim(state, p, 'descarte', [p.mao.splice(idxCusto, 1)[0]]);
+      }
     }
     // Custo primeiro: descartar exatamente N OUTRAS cartas (a carta
     // jogada já saiu da mão) e só depois rodar o efeito. Caixa
@@ -11978,10 +13467,13 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
       shuffle(state, p.deck);
     } else pushAnim(state, p, 'descarte', [id]);
     const fim = afterAction(state, i, ctx);
-    if (eff.treinador.terminaTurno && state.fase !== 'fim' && !state.pendente) {
+    // Boxed Order codifica o fim de turno como ação terminaTurno;
+    // Misty como treinador.terminaTurno. Os dois encerram.
+    const encerraTurno = eff.treinador.terminaTurno || ctx.terminaTurno;
+    if (encerraTurno && state.fase !== 'fim' && !state.pendente) {
       return finishTurn(state, i);
     }
-    if (eff.treinador.terminaTurno) state.aguardandoFimTurno = true;
+    if (encerraTurno) state.aguardandoFimTurno = true;
     return fim;
   });
 }
@@ -12009,6 +13501,15 @@ export function stadiumUsable(state, i) {
   // Estádio ativável só de cura sem ninguém ferido: não ativa
   // (Centro Comunitário, Celebratory Fanfare).
   if (efeitoSemAlvoCura(state, i, eff.acoes || [], p.ativo)) {
+    return false;
+  }
+  // Estádio ativável sem nenhum efeito possível (c7/c3): compra/
+  // busca com deck vazio (Team Rocket's Factory, Spikemuth Gym,
+  // Prism Tower, Mystery Garden), busca p/ o Banco com Banco
+  // cheio (Fossil Quarry, Lumiose City), troca sem Banco
+  // (Surfing Beach) — não ativa nem consome o uso do turno.
+  if ((eff.acoes || []).length &&
+      eff.acoes.every((a) => acaoTreinadorSemEfeito(state, i, a))) {
     return false;
   }
   for (const acao of eff.acoes || []) {
@@ -12058,8 +13559,8 @@ export function discardFossil(state, i, uid) {
   const p = state.jogadores[i];
   const inst = findPokemon(p, uid);
   if (!inst || !isFossil(state, inst.id)) return fail('alvoInvalido');
-  pushAnim(state, p, 'descarte', [...inst.pilha, inst.id, ...inst.energias.map((e) => e.id)], null, 'campo', inst.uid);
-  if (inst.ferramenta) pushAnim(state, p, 'descarte', [inst.ferramenta], null, 'campo', inst.uid);
+  pushAnim(state, p, 'descarte', [...inst.pilha, inst.id, ...inst.energias.map((e) => e.id),
+    ...ferramentasDe(inst)], null, 'campo', inst.uid);
   if (p.ativo === inst) p.ativo = null;
   p.banco = p.banco.filter((b) => b !== inst);
   log(state, 'logDescartouFossil', { jogador: i, carta: inst.id });
@@ -12067,6 +13568,17 @@ export function discardFossil(state, i, uid) {
 }
 
 // ---------- Habilidades ----------
+// Custo "descartar 1 Energia Básica {tipo} da mão" (Volcarona):
+// campo custoDescartarEnergiaBasicaTipo: '<tipo EN>' (aceita a
+// forma 'custoDescartarEnergiaBasicaTipo:<tipo>' no próprio campo
+// ou em hab.custo). Só Energia Básica daquele tipo paga — Energia
+// Especial do mesmo tipo, não.
+function custoEnergiaBasicaTipoDe(hab) {
+  const bruto = hab?.custoDescartarEnergiaBasicaTipo ||
+    (/^custoDescartarEnergiaBasicaTipo:(.+)$/.exec(hab?.custo || '') || [])[1];
+  if (!bruto) return null;
+  return String(bruto).replace(/^custoDescartarEnergiaBasicaTipo:/, '');
+}
 export function abilityUsable(state, i, inst, habIndex) {
   if (!inst || state.fase !== 'jogando' || state.jogadorAtual !== i || state.pendente) {
     return false;
@@ -12077,11 +13589,12 @@ export function abilityUsable(state, i, inst, habIndex) {
   // Damp: habilidade que exige o próprio nocaute não pode ser usada.
   if (dampEmJogo(state) &&
       (hab.acoes || []).some((a) => a.nocauteiaSi)) return false;
-  if (!hab.semLimite && inst.habilidadeUsadaContagem === state.contagemTurnos) return false;
+  if (!hab.semLimite && habilidadeJaUsada(state, inst)) return false;
   const p = state.jogadores[i];
   if (hab.custoDescartarMao && p.mao.length < hab.custoDescartarMao) return false;
-  if (hab.custoDescartarEnergiaBasicaTipo &&
-      !p.mao.some((id) => BASIC_ENERGY[id] === hab.custoDescartarEnergiaBasicaTipo)) {
+  const custoEnergiaTipo = custoEnergiaBasicaTipoDe(hab);
+  if (custoEnergiaTipo &&
+      !p.mao.some((id) => BASIC_ENERGY[id] === custoEnergiaTipo)) {
     return false;
   }
   if (hab.custoDescartarEnergiaBasicaTipoSi &&
@@ -12121,11 +13634,16 @@ export function abilityUsable(state, i, inst, habIndex) {
       state.jogadores[1 - i].premios.length >
         hab.condicaoPremiosOponenteAte) return false;
   if (hab.condicaoSiEnergiaQualquer && !inst.energias.length) return false;
+  // "You can't use more than 1 X Ability each turn" e VSTAR Power
+  // são por jogador (H1): chave leva o dono.
   if (hab.umaVezNome &&
-      state.habilidadeNomeUsadaContagem?.[hab.umaVezNome] ===
+      state.habilidadeNomeUsadaContagem?.[`${i}:${hab.umaVezNome}`] ===
         state.contagemTurnos) return false;
   if (hab.umaVezJogoNome &&
-      state.habilidadeJogoUsada?.[hab.umaVezJogoNome]) return false;
+      state.habilidadeJogoUsada?.[`${i}:${hab.umaVezJogoNome}`]) return false;
+  if ((hab.bloqueiaSeCondicao || []).some((c) => inst.condicoes[c])) {
+    return false;
+  }
   if (hab.condicaoNomeEmJogo && !allPokemon(p).some((x) =>
       cardDef(state, x.id)?.name === hab.condicaoNomeEmJogo)) return false;
   if (hab.condicao === 'banco' && !p.banco.includes(inst)) return false;
@@ -12135,6 +13653,12 @@ export function abilityUsable(state, i, inst, habIndex) {
   }
   // Habilidade só de cura sem alvo ferido/elegível: não ativa.
   if (efeitoSemAlvoCura(state, i, hab.acoes || [], inst)) return false;
+  // Milotic do oponente: habilidade cujo único efeito é voltar
+  // Pokémon/anexo p/ a mão não tem o que fazer — não ativa.
+  if ((hab.acoes || []).length &&
+      (hab.acoes || []).every((a) =>
+        ['voltarParaMao', 'voltarPokemonSeuMao'].includes(a.tipo)) &&
+      naoPodeVoltarMao(state, i)) return false;
   return true;
 }
 export function useAbility(state, i, uid, habIndex, choices = {}) {
@@ -12154,9 +13678,10 @@ function usarHabilidadeInterna(state, i, inst, habIndex, choices) {
       if (k < 0) return fail('habilidadeIndisponivel');
       descartarEnergiaDe(state, i, inst, k, ctx);
     }
-    if (hab.custoDescartarEnergiaBasicaTipo) {
+    const custoEnergiaTipo = custoEnergiaBasicaTipoDe(hab);
+    if (custoEnergiaTipo) {
       const idx = p.mao.findIndex((id) =>
-        BASIC_ENERGY[id] === hab.custoDescartarEnergiaBasicaTipo);
+        BASIC_ENERGY[id] === custoEnergiaTipo);
       if (idx < 0) return fail('habilidadeIndisponivel');
       pushAnim(state, p, 'descarte', [p.mao.splice(idx, 1)[0]]);
     }
@@ -12190,15 +13715,16 @@ function usarHabilidadeInterna(state, i, inst, habIndex, choices) {
       for (const idx of indices) pushAnim(state, p, 'descarte', [p.mao.splice(idx, 1)[0]]);
     }
     inst.habilidadeUsadaContagem = state.contagemTurnos;
+    inst.habilidadeUsadaId = inst.id;
     if (hab.umaVezNome) {
       state.habilidadeNomeUsadaContagem =
         state.habilidadeNomeUsadaContagem || {};
-      state.habilidadeNomeUsadaContagem[hab.umaVezNome] =
+      state.habilidadeNomeUsadaContagem[`${i}:${hab.umaVezNome}`] =
         state.contagemTurnos;
     }
     if (hab.umaVezJogoNome) {
       state.habilidadeJogoUsada = state.habilidadeJogoUsada || {};
-      state.habilidadeJogoUsada[hab.umaVezJogoNome] = true;
+      state.habilidadeJogoUsada[`${i}:${hab.umaVezJogoNome}`] = true;
     }
     ctx.deHabilidade = true;
     log(state, 'logHabilidade', { jogador: i, carta: inst.id, habilidade: habIndex });
@@ -12233,9 +13759,9 @@ export function useAbilityFromHand(state, i, maoIndex, choices = {}) {
   p.mao.splice(maoIndex, 1);
   const inst = makePokemon(state, id);
   inst.habilidadeUsadaContagem = state.contagemTurnos;
-  p.banco.push(inst);
+  inst.habilidadeUsadaId = inst.id;
   log(state, 'logHabilidade', { jogador: i, carta: id, habilidade: 0 });
-  log(state, 'logBaixou', { jogador: i, carta: id });
+  baixarNoBanco(state, i, inst);
   return ok();
 }
 
@@ -12249,7 +13775,12 @@ export function retreat(state, i, bancoUid, choices = {}) {
       e.tipo === 'envenenadosNaoRecuam' &&
       e.expiraContagem >= state.contagemTurnos)) return fail('recuoBloqueado');
   const custo = retreatCost(state, p.ativo);
-  if (!Number.isFinite(custo) || p.ativo.energias.length < custo) {
+  // Custo de recuo é em unidades de Energia, não em cartas
+  // (auditoria Energias E8): Team Rocket's/Neo Upper valem 2 e
+  // Ignition vale 3, então 1 carta pode pagar recuo 2/3. A Básica
+  // dobrada pelo Wild Growth também vale 2 aqui (c12).
+  const unidades = unidadesEnergiaAnexadas(state, p.ativo);
+  if (!Number.isFinite(custo) || unidades < custo) {
     return fail('semEnergiaRecuo');
   }
   if (!p.banco.some((b) => b.uid === bancoUid)) return fail('alvoInvalido');
@@ -12266,17 +13797,38 @@ export function retreat(state, i, bancoUid, choices = {}) {
       return { ...fail('recuoMoeda'), manter: true };
     }
     // Quais Energias pagam o custo é escolha de quem recua
-    // (auditoria 1.7); idênticas não perguntam.
-    const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
-      p.ativo, custo, { modo: 'recuo',
-        textoChave: 'escolhaEnergiaRecuo' });
+    // (auditoria 1.7); idênticas não perguntam. Com Energia que
+    // vale mais de 1 unidade, escolhe carta a carta até cobrir o
+    // custo (E8) — descartar a carta inteira paga o excedente.
+    let indices;
+    if (p.ativo.energias.some((e) =>
+        unidadesDaEnergia(state, p.ativo, e) > 1)) {
+      indices = [];
+      let pago = 0;
+      while (pago < custo) {
+        const restantes = p.ativo.energias
+          .map((e, idx) => idx).filter((idx) => !indices.includes(idx));
+        if (!restantes.length) break;
+        const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
+          p.ativo, 1, { modo: 'recuo',
+            textoChave: 'escolhaEnergiaRecuo',
+            filtro: (e) => restantes.includes(p.ativo.energias.indexOf(e)) });
+        if (idx === undefined) break;
+        indices.push(idx);
+        pago += unidadesDaEnergia(state, p.ativo,
+          p.ativo.energias[idx]);
+      }
+    } else {
+      indices = escolherEnergiasAnexadas(state, i, choices, ctx,
+        p.ativo, custo, { modo: 'recuo',
+          textoChave: 'escolhaEnergiaRecuo' });
+    }
     for (const idxE of indices.sort((a, b) => b - a)) {
       pushAnim(state, p, 'descarte',
         [p.ativo.energias.splice(idxE, 1)[0].id],
         null, 'campo', p.ativo.uid);
     }
-    p.ativo.condicoes = {};
-    p.ativo.venenoContadores = 1;
+    limparEfeitosAoMoverBanco(p.ativo);
     const idx = p.banco.findIndex((b) => b.uid === bancoUid);
     const [novo] = p.banco.splice(idx, 1);
     p.banco.push(p.ativo);
@@ -12284,7 +13836,7 @@ export function retreat(state, i, bancoUid, choices = {}) {
     p.recuoUsado = true;
     log(state, 'logRecuou', { jogador: i, carta: novo.id });
     gatilhoAoMoverBanco(state, i, p.banco[p.banco.length - 1]);
-    gatilhoAoMoverAtivo(state, i, novo);
+    gatilhoAoMoverAtivo(state, i, novo, true);
     return ok();
   });
 }
@@ -12360,6 +13912,18 @@ export function attackBlockReason(state, i, inst, ataqueIndex) {
       state.ultimoAtaque?.contagem === state.contagemTurnos - 2) {
     return 'ataqueBloqueado';
   }
+  // Angelite (M1): naoSeUsouTurnoAnterior:'Angelite' no objeto do
+  // ataque — se qualquer Pokémon deste jogador usou o ataque
+  // nomeado no turno anterior dele, este ataque não pode ser
+  // usado. attackBlockReason é a trava da listagem (UI mostra
+  // bloqueado, IA filtra) e da execução (attack() recusa aqui).
+  const travaAnterior = efeitoAtaqueDef(state, inst, ataqueIndex)
+    ?.naoSeUsouTurnoAnterior;
+  if (travaAnterior) {
+    const nomeTrava = travaAnterior === true ? atk.name : travaAnterior;
+    if ((state.jogadores[i].ataquesUsadosTurnoAnterior || [])
+      .includes(nomeTrava)) return 'ataqueBloqueado';
+  }
   return null;
 }
 // Dano estimado (sem moedas) p/ IA decidir: base + condicionais/contagem.
@@ -12386,8 +13950,351 @@ export function estimarDanoAtaque(state, i, inst, ataqueIndex) {
       dano += acao.ambasCaras ? acao.n / 4 : acao.moedas * acao.n / 2;
     }
     if (acao.tipo === 'danoUmOponente') dano = Math.max(dano, acao.n);
+    if (acao.tipo === 'danoExtraFixo') dano += acao.n || 0;
+    // Drag Off: o dano é o do novo Ativo (sem dano impresso).
+    if (acao.danoNovoAtivo) dano = Math.max(dano, acao.danoNovoAtivo);
   }
   return dano;
+}
+
+// Dano estimado de um ataque CONTRA um alvo específico, passando
+// pela mesma prevenção/redução que aplicarDano aplica (efeitos
+// temporários, passivas, Ferramenta, Estádio, sobreviveHpCheio),
+// além de Fraqueza/Resistência do alvo. Sem isso a IA contava
+// "nocaute" em alvo imune (Crustle previneDanoDeEx), atacava a
+// imunidade para sempre e nunca recuava (auditoria IA 08, achado
+// 1). É estimativa pura (não muta, não joga moeda): prevenção por
+// moeda entra pela metade (esperado) e corpoDuravel pelo valor
+// esperado, p/ não contar nocaute garantido onde há moeda.
+// Bônus de dano de Ferramenta/Apoiador já jogado continuam fora,
+// como já estavam na estimativa simples.
+export function danoEstimadoContraAlvo(state, atacanteDono, atacante,
+  ataqueIndex, defensor, defensorDono, danoBruto, opcoes = {}) {
+  if (!atacante || !defensor || !(danoBruto > 0)) return 0;
+  const acoes = ataqueIndex == null ? []
+    : acoesAtaque(state, atacante, ataqueIndex) || [];
+  const ignorarEfeitos = acoes.some((a) =>
+    a.tipo === 'ignorarEfeitosDefensor') ||
+    temPassiva(state, atacante, 'danoIgnoraEfeitosAtivoOponente');
+  const ignorarFraqueza = acoes.some((a) =>
+    ['ignorarFraqueza', 'ignorarFraquezaResistencia'].includes(a.tipo));
+  const ignorarResistencia = acoes.some((a) =>
+    ['ignorarResistencia', 'ignorarFraquezaResistencia'].includes(a.tipo));
+  let total = danoBruto;
+  const defDefensor = cardDef(state, defensor.id);
+  // comoAtivo: alvo do Banco avaliado como se fosse puxado p/ o
+  // Ativo (gust/promoção) — prevenção só-de-Banco não se aplica.
+  const noBanco = !opcoes.comoAtivo &&
+    state.jogadores[defensorDono]?.banco.includes(defensor);
+  // Reduções antes da Fraqueza (mesma ordem de aplicarDano).
+  if (!ignorarEfeitos && atacanteDono !== defensorDono) {
+    const ativoMenos = habilidadesDef(state, defensor.id)
+      .find((h) => /^ativoAtaquesOponenteMenos\d+$/.test(h?.passiva || ''));
+    if (ativoMenos && !habilidadesSuprimidas(state, defensor) &&
+        state.jogadores[defensorDono].ativo === defensor &&
+        state.jogadores[atacanteDono].ativo === atacante) {
+      total = Math.max(0, total - Number(ativoMenos.passiva.slice(25)));
+    }
+    if (algumComPassiva(state, defensorDono,
+        'ataquesOponenteComFerramentaMenos20').length &&
+        ferramentasDe(atacante).length &&
+        state.jogadores[atacanteDono].ativo === atacante) {
+      total = Math.max(0, total - 20);
+    }
+    for (const e of atacante.efeitos || []) {
+      if (e.tipo === 'ataquesMenos' &&
+          e.expiraContagem >= state.contagemTurnos) {
+        total = Math.max(0, total - e.n);
+      }
+    }
+  }
+  // Fraqueza/Resistência do alvo (com overrides, como no motor).
+  const tiposAtacante = tiposDe(state, atacante);
+  let fraqueza = (defDefensor?.weaknesses || [])
+    .some((w) => tiposAtacante.includes(canonicalEnergyType(w.type)));
+  for (const holder of allPokemon(state.jogadores[atacanteDono])) {
+    const override = habilidadesDef(state, holder.id)
+      .find((h) => /^fraquezaOponenteTipo:/.test(h?.passiva || ''));
+    if (override && !habilidadesSuprimidas(state, holder)) {
+      const [, tipoDef, tipoFraq] = override.passiva.split(':');
+      if (tiposDe(state, defensor).includes(tipoDef)) {
+        fraqueza = tiposAtacante.includes(tipoFraq);
+      }
+      break;
+    }
+  }
+  const fraqEfeito = (defensor.efeitos || []).find((e) =>
+    e.tipo === 'fraquezaOverride' &&
+    e.expiraContagem >= state.contagemTurnos);
+  if (fraqEfeito) fraqueza = tiposAtacante.includes(fraqEfeito.tipoFraqueza);
+  if ((defensor.efeitos || []).some((e) => e.tipo === 'semFraqueza' &&
+      e.expiraContagem >= state.contagemTurnos)) fraqueza = false;
+  const resistencia = (defDefensor?.resistances || [])
+    .some((w) => tiposAtacante.includes(canonicalEnergyType(w.type)));
+  if (fraqueza && !ignorarFraqueza) {
+    let mult = 2;
+    for (let d = 0; d < 2; d++) {
+      for (const holder of allPokemon(state.jogadores[d])) {
+        const fx3 = habilidadesDef(state, holder.id)
+          .find((h) => /^fraquezaX3SeNomeEmJogo:/.test(h?.passiva || ''));
+        if (fx3 && !habilidadesSuprimidas(state, holder) &&
+            allPokemon(state.jogadores[d]).some((x) =>
+              cardDef(state, x.id)?.name ===
+                fx3.passiva.split(':').slice(1).join(':'))) mult = 3;
+      }
+    }
+    total *= mult;
+  }
+  if (resistencia && !ignorarResistencia) {
+    total = Math.max(0, total - 30);
+  }
+  if (ignorarEfeitos || atacanteDono === defensorDono) return total;
+  // Prevenção/redução pós-Fraqueza (espelho de aplicarDano).
+  let prevenido = false;
+  for (const e of defensor.efeitos || []) {
+    if (e.expiraContagem < state.contagemTurnos) continue;
+    if (e.tipo === 'previneDanoEfeitos') prevenido = true;
+    if (e.tipo === 'previneDano' && !e.de) prevenido = true;
+    if (e.tipo === 'previneDano' && e.de === 'basico' &&
+        isBasicPokemon(state, atacante.id)) prevenido = true;
+    if (e.tipo === 'previneDano' && e.de === 'basicoNaoIncolor' &&
+        isBasicPokemon(state, atacante.id) &&
+        !tiposAtacante.includes('Colorless')) prevenido = true;
+    if (e.tipo === 'previneDano' && e.de === 'evolucao' &&
+        isEvolution(state, atacante.id)) prevenido = true;
+    if (e.tipo === 'previneDano' && e.de === 'queimado' &&
+        atacante.condicoes?.queimado) prevenido = true;
+    if (e.tipo === 'previneDano' && e.de === 'comHabilidade' &&
+        (cardDef(state, atacante.id)?.abilities || []).length) {
+      prevenido = true;
+    }
+    if (e.tipo === 'previneDano' && e.de === 'antigo' &&
+        temMarcador(state, atacante, 'Ancient')) prevenido = true;
+    if (e.tipo === 'reduzDano') total = Math.max(0, total - e.n);
+    if (e.tipo === 'reduzDanoDeEvolucao' &&
+        isEvolution(state, atacante.id)) {
+      total = Math.max(0, total - e.n);
+    }
+    if (e.tipo === 'danoExtraRecebido' &&
+        (!e.soContagem || e.soContagem === state.contagemTurnos)) {
+      total += e.n;
+    }
+  }
+  if (prevenido) return 0;
+  if (total > 0 && isEx(state, atacante.id) &&
+      (defensor.efeitos || []).some((e) => e.tipo === 'previneDeEx' &&
+        e.expiraContagem >= state.contagemTurnos &&
+        (!e.origemUid ||
+          state.jogadores[defensorDono].ativo?.uid === e.origemUid))) {
+    return 0;
+  }
+  const prevMarcDano = habilidadesDef(state, defensor.id)
+    .find((h) => /^previneDanoEfeitosDeMarcador:/.test(h?.passiva || ''));
+  if (total > 0 && prevMarcDano &&
+      !habilidadesSuprimidas(state, defensor) &&
+      temMarcador(state, atacante, prevMarcDano.passiva.split(':')[1])) {
+    return 0;
+  }
+  if (total > 0 && isEx(state, atacante.id) &&
+      temPassiva(state, defensor, 'previneDanoDeEx')) return 0;
+  if (total > 0 &&
+      temPassiva(state, defensor,
+        'previneDanoEfeitosDeComEnergiaEspecial') &&
+      atacante.energias.some((e) => !isBasicEnergyId(e.id))) return 0;
+  if (total > 0 && state.estadio &&
+      effectDef(state, state.estadio)?.treinador?.passiva ===
+        'previneDanoSemCaixaDeExV' &&
+      !hasRuleBox(state, defensor.id) &&
+      (isEx(state, atacante.id) ||
+        /\bV(MAX|STAR|UNION)?$/.test(
+          cardDef(state, atacante.id)?.name || ''))) {
+    return 0;
+  }
+  for (const holder of allPokemon(state.jogadores[defensorDono])) {
+    const redTodos = habilidadesDef(state, holder.id)
+      .find((h) => /^reduzDanoTodosSeus\d+$/.test(h?.passiva || ''));
+    if (total > 0 && redTodos && !habilidadesSuprimidas(state, holder)) {
+      total = Math.max(0, total - Number(redTodos.passiva.slice(18)));
+    }
+  }
+  if (total > 0 && (cardDef(state, atacante.id)?.abilities || []).length &&
+      temPassiva(state, defensor, 'previneDanoDeComHabilidade')) return 0;
+  if (total > 0 && isBasicPokemon(state, atacante.id) &&
+      isEx(state, atacante.id) &&
+      temPassiva(state, defensor, 'previneDanoBasicoEx')) return 0;
+  if (total > 0 && noBanco &&
+      algumComPassiva(state, defensorDono,
+        'previneDanoEfeitosBancoSeus').length) return 0;
+  for (const fid of ferramentasDe(defensor)) {
+    const ferr = effectDef(state, fid)?.ferramenta;
+    if (total > 0 && ferr?.reducaoTipoContraTipos &&
+        tiposDe(state, defensor).includes(ferr.reducaoTipoContraTipos.tipo) &&
+        tiposAtacante.some((t) =>
+          ferr.reducaoTipoContraTipos.tipos.includes(t))) {
+      total = Math.max(0, total - ferr.reducaoTipoContraTipos.n);
+    }
+  }
+  const previneEnergiaMoeda = habilidadesDef(state, defensor.id)
+    .find((h) => /^previneDanoMoedaSeEnergiaTipo:/.test(h?.passiva || ''));
+  if (total > 0 && previneEnergiaMoeda &&
+      !habilidadesSuprimidas(state, defensor) &&
+      defensor.energias.some((e) =>
+        e.tipo === previneEnergiaMoeda.passiva.split(':')[1])) {
+    total /= 2; // moeda: esperado, não nocaute garantido
+  }
+  if (total > 0 && noBanco && !hasRuleBox(state, defensor.id) &&
+      algumComPassiva(state, defensorDono,
+        'previneDanoBancoSemCaixaRegras').length) return 0;
+  if (total > 0 && noBanco &&
+      (temPassiva(state, defensor, 'previneDanoEfeitosBanco') ||
+       temPassiva(state, defensor, 'previneDanoBanco'))) return 0;
+  if (total > 0 && temPassiva(state, defensor, 'previneDanoMoeda')) {
+    total /= 2;
+  }
+  const redPassiva = habilidadesDef(state, defensor.id)
+    .find((h) => /^reduzDano\d+$/.test(h?.passiva || ''));
+  if (total > 0 && redPassiva && !habilidadesSuprimidas(state, defensor)) {
+    total = Math.max(0, total - Number(redPassiva.passiva.slice(9)));
+  }
+  if (total > 0 && temPassiva(state, defensor, 'armaduraDensidade') &&
+      defensor.dano === 0) {
+    total = Math.max(0, total - 60);
+  }
+  if (total > 0 && state.jogadores[defensorDono].ativo &&
+      temPassiva(state, state.jogadores[defensorDono].ativo,
+        'armaduraProtetora')) {
+    total = Math.max(0, total - 10);
+  }
+  // Ancient Bulwark (c10): unidades de Energia, não cartas.
+  if (total > 0 && algumComPassiva(state, defensorDono, 'baluarteAntigo')
+      .some((x) => state.jogadores[defensorDono].banco.includes(x)) &&
+      unidadesEnergiaAnexadas(state, atacante) <= 2) {
+    return 0;
+  }
+  if (total > 0 && noBanco &&
+      defensor.energias.some((e) => {
+        const eff = effectDef(state, e.id)?.energia;
+        return eff?.previneDanoNoBanco &&
+          tiposDe(state, defensor).includes(eff.tipo);
+      })) {
+    return 0;
+  }
+  for (const fid of ferramentasDe(defensor)) {
+    const red = effectDef(state, fid)?.ferramenta?.reducaoDano;
+    if (total > 0 && red &&
+        (!red.contraMegaEx || isMegaEx(state, atacante.id)) &&
+        (!red.seNaoForMegaEx || !isMegaEx(state, defensor.id)) &&
+        (!red.deTipo || tiposAtacante.includes(red.deTipo)) &&
+        (!red.deComHabilidade ||
+          (cardDef(state, atacante.id)?.abilities || []).length)) {
+      total = Math.max(0, total - red.n);
+    }
+  }
+  for (const holder of state.jogadores[defensorDono].banco) {
+    const redNome = habilidadesDef(state, holder.id)
+      .find((h) => /^reducaoNomeBanco:/.test(h?.passiva || ''));
+    if (redNome && !habilidadesSuprimidas(state, holder)) {
+      const partes = redNome.passiva.split(':');
+      const n = Number(partes.pop());
+      const nome = partes.slice(1).join(':');
+      if ((cardDef(state, defensor.id)?.name || '').includes(nome)) {
+        total = Math.max(0, total - n);
+      }
+      break;
+    }
+  }
+  const treinadorEstadio = state.estadio &&
+    effectDef(state, state.estadio)?.treinador;
+  let reducaoTipo = null;
+  const passivaRedTipo = /^reducaoTipoAmbos:([^:]+)(?::(\d+))?$/
+    .exec(treinadorEstadio?.passiva || '');
+  if (passivaRedTipo) {
+    reducaoTipo = { tipo: passivaRedTipo[1],
+      n: Number(passivaRedTipo[2] || treinadorEstadio.n || 30) };
+  } else if (typeof treinadorEstadio?.reducaoTipoAmbos === 'string') {
+    const [tipo, n] = treinadorEstadio.reducaoTipoAmbos.split(':');
+    reducaoTipo = { tipo, n: Number(n || 30) };
+  } else if (treinadorEstadio?.reducaoTipoAmbos?.tipo) {
+    reducaoTipo = { tipo: treinadorEstadio.reducaoTipoAmbos.tipo,
+      n: treinadorEstadio.reducaoTipoAmbos.n ?? 30 };
+  }
+  if (reducaoTipo && tiposDe(state, defensor).includes(reducaoTipo.tipo)) {
+    total = Math.max(0, total - reducaoTipo.n);
+  } else if (!reducaoTipo) {
+    const estRed = treinadorEstadio?.reducaoNomeAmbos;
+    if (estRed &&
+        (cardDef(state, defensor.id)?.name || '').includes(estRed.nome)) {
+      total = Math.max(0, total - estRed.n);
+    }
+  }
+  const reduzEnergia = habilidadesDef(state, defensor.id)
+    .find((h) => /^reduzDanoSeEnergia\d+$/.test(h?.passiva || ''));
+  if (reduzEnergia && defensor.energias.length &&
+      !habilidadesSuprimidas(state, defensor)) {
+    total = Math.max(0, total - Number(reduzEnergia.passiva.slice(18)));
+  }
+  for (const holder of allPokemon(state.jogadores[defensorDono])) {
+    const parede = habilidadesDef(state, holder.id)
+      .find((h) => /^paredeEnergiaTipo:/.test(h?.passiva || ''));
+    if (parede && !habilidadesSuprimidas(state, holder)) {
+      const [, tipo, n] = parede.passiva.split(':');
+      if (defensor.energias.some((e) => e.tipo === tipo)) {
+        total = Math.max(0, total - Number(n));
+      }
+      break;
+    }
+  }
+  for (const e of state.jogadores[defensorDono].efeitosJogador || []) {
+    if (total > 0 && e.tipo === 'reduzDanoTodos' &&
+        e.expiraContagem >= state.contagemTurnos) {
+      total = Math.max(0, total - e.n);
+    }
+    if (total > 0 && e.tipo === 'reduzDanoTipo' &&
+        e.expiraContagem >= state.contagemTurnos &&
+        tiposDe(state, defensor).includes(e.tipoPokemon)) {
+      total = Math.max(0, total - e.n);
+    }
+  }
+  const previne200 = habilidadesDef(state, defensor.id)
+    .find((h) => /^previneDanoSeMinimo\d+$/.test(h?.passiva || ''));
+  if (previne200 && !habilidadesSuprimidas(state, defensor) &&
+      total >= Number(previne200.passiva.slice(19))) return 0;
+  for (const holder of allPokemon(state.jogadores[defensorDono])) {
+    const parede = habilidadesDef(state, holder.id)
+      .find((h) => /^reduzDanoBasicoTipoSeOutroNome:/.test(h?.passiva || ''));
+    if (parede && !habilidadesSuprimidas(state, holder)) {
+      const partes = parede.passiva.split(':');
+      const n = Number(partes.pop());
+      const tipo = partes.pop();
+      const nome = partes.slice(1).join(':');
+      const outro = allPokemon(state.jogadores[defensorDono])
+        .some((x) => x !== holder && cardDef(state, x.id)?.name === nome);
+      if (outro && isBasicPokemon(state, defensor.id) &&
+          tiposDe(state, defensor).includes(tipo)) {
+        total = Math.max(0, total - n);
+      }
+      break;
+    }
+  }
+  if (total > 0 && (defensor.efeitos || []).some((e) =>
+      e.tipo === 'previneDano' && e.de === 'danoAte' &&
+      e.expiraContagem >= state.contagemTurnos &&
+      total <= (e.teto ?? e.n ?? 0))) {
+    return 0;
+  }
+  if (total <= 0) return 0;
+  // Sobrevive com 10 HP de HP cheio: o dano efetivo não nocauteia.
+  const restante = remainingHp(state, defensor);
+  const ferrSobrevive = ferramentasDe(defensor).some((fid) =>
+    effectDef(state, fid)?.ferramenta?.sobreviveHpCheio);
+  if (defensor.dano === 0 && total >= hpMax(state, defensor) &&
+      (ferrSobrevive || temPassiva(state, defensor, 'sobreviveHpCheio'))) {
+    return Math.max(0, restante - 10);
+  }
+  if (temPassiva(state, defensor, 'corpoDuravel') && total >= restante) {
+    return (Math.max(0, restante - 10) + total) / 2;
+  }
+  return total;
 }
 
 // Prévia de dano do ataque (v0.11.6): simula o ataque de verdade num
@@ -12419,6 +14326,11 @@ export function preverDanoAtaque(state, i, ataqueIndex) {
     const clone = {
       ...state,
       jogadores: structuredClone(state.jogadores),
+      // Marcas 1x/Legacy da simulação não podem vazar p/ a real.
+      habilidadeNomeUsadaContagem:
+        structuredClone(state.habilidadeNomeUsadaContagem),
+      habilidadeJogoUsada: structuredClone(state.habilidadeJogoUsada),
+      legacyUsado: structuredClone(state.legacyUsado),
       pendente: null, filaPendentes: [], log: [], eventosAnimacao: [],
       estadioCartas: structuredClone(state.estadioCartas || []),
       ultimoAtaque: structuredClone(state.ultimoAtaque),
@@ -12435,9 +14347,9 @@ export function preverDanoAtaque(state, i, ataqueIndex) {
       clone._forcarMoedaRestantes = 24;
     }
     if (alvoForcado) clone._alvoForcadoUid = alvoForcado;
-    const uidAntes = uidSeq;
+    // uidSeq do clone é cópia (spread): simulação não avança o
+    // contador da partida real.
     try { attack(clone, i, ataqueIndex, {}); } catch { /* prévia nunca quebra a tela */ }
-    uidSeq = uidAntes;
     return clone._registroDano;
   };
   const somar = (registros, filtro) => registros
@@ -12453,8 +14365,9 @@ export function preverDanoAtaque(state, i, ataqueIndex) {
   const faixa = (valores) => ({
     min: Math.min(...valores), max: Math.max(...valores),
   });
-  // Ativo: dano em quem estiver Ativo ao receber (troca de Ativo do
-  // oponente no meio do efeito conta p/ o novo Ativo), mais o cenário
+  // Ativo: dano em quem estiver Ativo ao receber (dano impresso é
+  // no Defensor original, antes da troca forçada; só o
+  // danoNovoAtivo do Drag Off conta p/ quem entra), mais o cenário
   // com o Ativo atual como alvo escolhido (ataque que escolhe 1).
   const ativoValores = cenarios.map((c) =>
     somar(simular(c), (r) => r.eraAtivo));
@@ -12506,6 +14419,29 @@ export function attack(state, i, ataqueIndex, choices = {}) {
   const parcial = attackPartialInfo(state, atacante, ataqueIndex);
   const custo = attackCost(state, atacante, ataqueIndex);
   if (!canPayCostInst(state, atacante, custo)) return fail('semEnergiaAtaque');
+
+  // Ataque copiado resolve escolha/moeda antes de executarAtaque:
+  // a moeda de Confusão vem antes de tudo isso (C7). Coroa = dano
+  // em si e o turno acaba, sem escolha; cara marca p/ não rejogar.
+  const ehCopia = acoes.some((a) => [
+    'copiarAtaqueOponente', 'copiarAtaqueTopoDeckSiSemCaixa',
+    'copiarAtaqueAtivoOponente', 'copiarAtaqueBancoNome',
+    'copiarAtaqueTopoDeckOponente', 'moedaCopiarAtaqueAtivoOponente',
+  ].includes(a.tipo));
+  const marcaConfusao = `${atacante.uid}:${state.contagemTurnos}`;
+  if (ehCopia && atacante.condicoes.confuso &&
+      state._confusaoPassou !== marcaConfusao) {
+    if (!moeda(state, i)) {
+      atacante.dano += (atacante.confusoContadores || 3) * 10;
+      log(state, 'logConfusao', { jogador: i, carta: atacante.id });
+      return aposAtaque(state, i, {
+        danoBase: 0, danoExtra: 0, escolhaIdx: 0, choices,
+        atacante, deAtaque: true,
+      });
+    }
+    // Sobrevive ao replay com a escolha (a UI chama attack de novo).
+    state._confusaoPassou = marcaConfusao;
+  }
 
   // Skill Thief: copia ataque de Pokémon do oponente (mão vazia).
   if (acoes.some((a) => a.tipo === 'copiarAtaqueOponente')) {
@@ -12684,12 +14620,29 @@ function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, 
     danoBase: parcial ? parcial.danoBase
       : (efDanoBase ? efDanoBase.n : parseDamage(atk.damage)),
     danoExtra: 0, ataqueIndex, atacante, escolhaIdx: 0, moedas: 0, choices,
+    deAtaque: true, // fonte do dano (F9: ferramenta/estádio de ataque)
     ataqueNome: atk.name,
+    // Lidos antes das ações p/ o danoNovoAtivo (Drag Off), que é
+    // aplicado no meio delas, respeitar os ignorar* do ataque
+    // independente da ordem na lista.
+    ignorarEfeitosDefensor: acoes.some((a) =>
+      a.tipo === 'ignorarEfeitosDefensor') ||
+      temPassiva(state, atacante, 'danoIgnoraEfeitosAtivoOponente'),
+    ignorarFraqueza: acoes.some((a) =>
+      ['ignorarFraqueza', 'ignorarFraquezaResistencia'].includes(a.tipo)),
+    ignorarResistencia: acoes.some((a) =>
+      ['ignorarResistencia', 'ignorarFraquezaResistencia'].includes(a.tipo)),
   };
   try {
-    // Confusão: moeda antes de atacar; coroa = 30 em si e o ataque falha.
-    if (atacante.condicoes.confuso) {
-      const cara = moeda(state, i, ctx);
+    // Confusão: moeda antes de atacar; coroa = 30 em si e o ataque
+    // falha. Não é moeda DO ataque: fora da contagem do Backtrack
+    // Badge (C7) e sem rejogar no reflip (só chega lá com cara) nem
+    // quando attack() já jogou p/ ataque copiado (_confusaoPassou).
+    if (atacante.condicoes.confuso && !choices.reflip &&
+        state._confusaoPassou !==
+          `${atacante.uid}:${state.contagemTurnos}`) {
+      ctx.moedasConfusao = 1; // p/ avanço de RNG do reflip (C7)
+      const cara = moeda(state, i);
       if (!cara) {
         atacante.dano += (atacante.confusoContadores || 3) * 10;
         log(state, 'logConfusao', { jogador: i, carta: atacante.id });
@@ -12728,28 +14681,49 @@ function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, 
     }
     const defensor = opp.ativo;
     const oppAntes = allPokemon(opp).map((x) => x.uid);
+    // M5 (Push Down/Kick Away e afins): no fluxo oficial o dano
+    // impresso é calculado/aplicado ao Defensor (Ativo original)
+    // ANTES do efeito de troca forçada — quem entra do Banco não
+    // toma esse dano, e Fraqueza/Resistência/prevenção são as do
+    // original ainda no Ativo. Por isso a troca dessas famílias
+    // roda só depois do dano principal. Exceção explícita é o
+    // danoNovoAtivo (Drag Off/Grimmsnarl, G3): o texto manda o
+    // dano em quem entra, então a troca continua antes dele.
+    const ehTrocaPosDano = (a) =>
+      ['trocarAtivoOponente', 'trocarAtivoOponenteBancoDanoPrincipal']
+        .includes(a.tipo) && !a.danoNovoAtivo;
+    const acoesUteis = acoes.filter((a) =>
+      !['semEfeitoSe', 'semEfeitoSemEnergia'].includes(a.tipo));
     const r = runActions(state, i, atacante,
-      acoes.filter((a) => !['semEfeitoSe', 'semEfeitoSemEnergia'].includes(a.tipo)),
-      choices, ctx);
+      acoesUteis.filter((a) => !ehTrocaPosDano(a)), choices, ctx);
     if (!r.ok) { restaurar(state, snap); return r; }
-    // Dano principal ao Ativo atual do oponente (pode ter trocado).
+    // Dano principal ao Ativo atual do oponente (pode ter trocado
+    // por outro efeito; a troca forçada do M5 ainda não rodou).
     const alvo = opp.ativo;
     let dano = Math.max(0, ctx.danoBase + ctx.danoExtra);
     if (!ctx.semDanoPrincipal && dano > 0 && alvo) {
       aplicarDano(state, {
         atacante, atacanteDono: i, defensor: alvo, defensorDono: 1 - i,
         dano, principal: true,
-        ignorarEfeitos: acoes.some((a) => a.tipo === 'ignorarEfeitosDefensor') ||
-          temPassiva(state, atacante, 'danoIgnoraEfeitosAtivoOponente'),
-        ignorarFraqueza: acoes.some((a) =>
-          ['ignorarFraqueza', 'ignorarFraquezaResistencia'].includes(a.tipo)),
-        ignorarResistencia: acoes.some((a) =>
-          ['ignorarResistencia', 'ignorarFraquezaResistencia'].includes(a.tipo)),
+        ignorarEfeitos: ctx.ignorarEfeitosDefensor,
+        ignorarFraqueza: ctx.ignorarFraqueza,
+        ignorarResistencia: ctx.ignorarResistencia,
         ctx,
       });
     }
     if (ctx.curarIgualDano && ctx.danoCausadoAtivo) {
       curar(state, i, atacante, ctx.danoCausadoAtivo);
+    }
+    // Troca forçada pós-dano (M5): só se o Defensor original
+    // continua Ativo e não nocauteou pelo dano — nocauteado, não
+    // há troca: o aposAtaque resolve Prêmios e a promoção (o dono
+    // escolhe quem sobe, sem pendente de troca duplicado).
+    const acoesTroca = acoesUteis.filter(ehTrocaPosDano);
+    if (acoesTroca.length && defensor && opp.ativo === defensor &&
+        remainingHp(state, defensor) > 0) {
+      const rTroca = runActions(state, i, atacante, acoesTroca,
+        choices, ctx);
+      if (!rTroca.ok) { restaurar(state, snap); return rTroca; }
     }
     if (acoes.some((a) => a.tipo === 'previneSeNocaute') &&
         oppAntes.some((uid) => {
@@ -12760,22 +14734,25 @@ function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, 
         expiraContagem: state.contagemTurnos + 1 });
     }
     // Backtrack Badge: pode ignorar as moedas do ataque e jogar de novo.
-    const badge = atacante.ferramenta &&
-      effectDef(state, atacante.ferramenta)?.ferramenta?.revirarMoedas &&
+    const badge = ferramentasDe(atacante).some((fid) =>
+      effectDef(state, fid)?.ferramenta?.revirarMoedas) &&
       tiposDe(state, atacante).includes('Colorless');
     if (badge && ctx.moedas > 0 && choices.reflip === undefined) {
+      // Avanço de RNG inclui a moeda de Confusão (consumiu RNG,
+      // mas não é moeda do ataque p/ elegibilidade — C7).
+      const avanco = ctx.moedas + (ctx.moedasConfusao || 0);
       if (!p.ia) {
         const moedasAntes = drenarMoedasAntes(state);
         restaurar(state, snap);
         return needChoice('revirarMoedas', i,
           [{ valor: 'revirar' }, { valor: 'manter' }],
-          { max: 1, moedas: ctx.moedas,
+          { max: 1, moedas: avanco,
             ...(moedasAntes.length ? { moedasAntes } : {}) });
       }
       if (ctx.resultadosMoeda.every((c) => !c)) {
         // IA: rejoga se todas foram coroa.
         restaurar(state, snap);
-        for (let k = 0; k < ctx.moedas; k++) rng(state);
+        for (let k = 0; k < avanco; k++) rng(state);
         return executarAtaque(state, i, p.ativo, fonte, ataqueIndex,
           { ...choices, reflip: true }, copiado, parcialArg);
       }
@@ -12790,6 +14767,11 @@ function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, 
     state.ultimoAtaque = { jogador: i, nome: atk.name,
       contagem: state.contagemTurnos, uid: atacante.uid,
       cartaId: atacante.id };
+    // Angelite (M1): registra o nome usado neste turno do jogador
+    // (copiado conta pelo nome copiado). Só aqui, depois das
+    // ações: escolha faltando/falha desfaz pelo snapshot e a
+    // tentativa não conta como uso.
+    p.ataquesUsadosTurno = [...(p.ataquesUsadosTurno || []), atk.name];
     const rApos = aposAtaque(state, i, ctx);
     delete state._atacanteAtual;
     return rApos;
@@ -12805,6 +14787,12 @@ function executarAtaqueInterna(state, i, atacante, fonte, ataqueIndex, choices, 
 function aposAtaque(state, i, ctx) {
   delete state._atacanteAtual;
   for (const dev of ctx.devolverParaMao || []) {
+    if (naoPodeVoltarMao(state, dev.jogador)) {
+      // A Energia estava anexada e não pode ir à mão: descarte.
+      pushAnim(state, state.jogadores[dev.jogador], 'descarte',
+        [dev.id], null, 'campo', dev.uid);
+      continue;
+    }
     pushAnim(state, state.jogadores[dev.jogador], 'mao', [dev.id], null, 'campo', dev.uid);
     log(state, 'logEnergiaVoltouMao', { jogador: dev.jogador, carta: dev.id });
   }
@@ -12878,8 +14866,73 @@ function enfileirarBuscaAoNocaute(state, dono, carta, max) {
   enfileirarPendente(state, { tipo: 'buscarAoNocaute', jogador: dono,
     carta, max, opcoes: p.deck.map((id, idx) => ({ indice: idx, carta: id })) });
 }
+// Morte súbita (C14, regra oficial): os dois venceram ao mesmo
+// tempo no mesmo nº de formas (último Prêmio e/ou oponente sem
+// Pokémon) — partida NOVA com os mesmos decks, 1 Prêmio p/ cada
+// um, moeda nova p/ quem começa e preparação de novo; quem vencer
+// ela vence a partida, e empate nela repete outra. O estado é
+// substituído no mesmo objeto (a tela guarda a referência): log e
+// animações já enfileiradas sobrevivem, os uids novos nascem
+// acima dos antigos p/ não colidirem com snapshot/animação da
+// partida anterior. Pendentes do KO simultâneo (Heavy Baton,
+// busca ao nocaute) morrem com a partida antiga: as cartas voltam
+// pelo deck inicial, nada se perde.
+function iniciarMorteSubita(state) {
+  const decks = state.decksIniciais?.every((d) => d?.length)
+    ? state.decksIniciais
+    : state.jogadores.map((p, idx) => [
+      ...p.deck, ...p.mao, ...p.premios, ...p.descarte,
+      ...(p.zonaPerdida || []),
+      ...allPokemon(p).flatMap((inst) => [...inst.pilha, inst.id,
+        ...inst.energias.map((e) => e.id), ...ferramentasDe(inst)]),
+      ...(state.estadio && state.estadioDono === idx
+        ? (state.estadioCartas?.length ? state.estadioCartas
+          : [state.estadio]) : []),
+    ]);
+  const logAntigo = state.log;
+  const eventosAntigos = state.eventosAnimacao || [];
+  const apresentacaoAntiga = state._apresentacaoMoedas || [];
+  const uidSeqAntigo = state.uidSeq || 1;
+  const numero = (state.morteSubita || 0) + 1;
+  const novo = createBattle({
+    deckA: decks[0], deckB: decks[1],
+    cards: state.cards, effects: state.effects,
+    markers: state.markers,
+    // Continua a sequência do RNG: recarregar/repetir não
+    // re-sorteia a mesma moeda nem o mesmo embaralhamento.
+    seed: state.rngState >>> 0 || 1,
+    nomes: state.jogadores.map((p) => p.nome),
+    iaA: state.jogadores[0].ia, iaB: state.jogadores[1].ia,
+    premios: [1, 1],
+  });
+  let seq = uidSeqAntigo;
+  for (const p of novo.jogadores) {
+    for (const inst of allPokemon(p)) inst.uid = `p${seq++}`;
+  }
+  novo.uidSeq = seq;
+  Object.assign(state, novo);
+  state.decksIniciais = decks.map((d) => [...d]);
+  state.morteSubita = numero;
+  state.log = [...logAntigo,
+    { chave: 'logMorteSubita', params: { n: numero }, turno: 0 },
+    ...novo.log];
+  state.eventosAnimacao = [...eventosAntigos, ...novo.eventosAnimacao];
+  state._apresentacaoMoedas = apresentacaoAntiga;
+  state._checkupAguardando = null;
+  // Transitórios fora de `jogadores` que o createBattle não
+  // define: sem apagar, marcas da partida antiga (1x/jogo,
+  // Powerglass, etapa do fim de turno) vazariam p/ a nova.
+  for (const campo of ['_fimTurnoEtapa', '_powerglassFeitos',
+    '_powerglassFeitosContagem', 'habilidadeNomeUsadaContagem',
+    'habilidadeJogoUsada', 'legacyUsado', '_confusaoPassou',
+    '_atacanteAtual', '_previneApoiadorPara', '_registroDano',
+    '_alvoForcadoUid', '_aiErroRecuo', '_aiTopoConhecido',
+    '_aiTreinadorFalho', '_moedasAntesEscolha',
+    '_revelarAntesEscolha']) delete state[campo];
+}
 // Resolve nocautes/prêmios/promoções depois de uma ação.
 function afterAction(state, i, ctx = {}) {
+  removerCondicoesImunes(state); // C6
   const knocked = [];
   state.jogadores.forEach((p, idx) => {
     for (const inst of allPokemon(p)) {
@@ -12894,13 +14947,35 @@ function afterAction(state, i, ctx = {}) {
     if (eraAtivo) {
       const habIdx = habilidadesDef(state, inst.id)
         .findIndex((h) => h.tipo === 'aoEvoluirOuNocaute');
-      if (habIdx >= 0 && !habilidadesSuprimidas(state, inst) &&
-          !dampEmJogo(state)) {
-        try {
+      // Sandy Flapping: só KO por dano de ataque do oponente (H6)
+      // e é "you may" (c11): o dono escolhe usar ou não. Humano
+      // decide no pendente de gatilho de habilidade existente
+      // (faixa "Usar Sandy Flapping de Flygon?" — Usar/Pular,
+      // nomeando habilidade e carta, sem Sim/Não genérico; o
+      // padrão de tópicos é p/ texto com tópicos, que não é o
+      // caso), antes da promoção do substituto na fila. IA usa
+      // na hora pelo critério simples: descartar o topo do deck
+      // do oponente não tem custo nem desvantagem conhecida, só
+      // não usa com o deck do oponente vazio (nada a descartar —
+      // aí nem pergunta p/ humano). O mesmo critério está em
+      // aiResolvePending p/ pendente retomado.
+      if (habIdx >= 0 && dono !== i && ctx.deAtaque &&
+          outro.deck.length &&
+          !habilidadesSuprimidas(state, inst) && !dampEmJogo(state)) {
+        if (p.ia) {
+          log(state, 'logHabilidade',
+            { jogador: dono, carta: inst.id, habilidade: habIdx });
           runActions(state, dono, inst,
             habilidadesDef(state, inst.id)[habIdx].acoes, {},
-            { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 });
-        } catch (e) { /* escolha humana aqui: ignora a parte opcional */ }
+            { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0,
+              deHabilidade: true });
+        } else {
+          enfileirarPendente(state, {
+            tipo: 'gatilhoHabilidade', jogador: dono, uid: inst.uid,
+            habIndex: habIdx, carta: inst.id,
+            opcoes: ['usar', 'pular'], aoNocaute: true,
+          });
+        }
       }
     }
     if (dono !== i) {
@@ -12935,7 +15010,7 @@ function afterAction(state, i, ctx = {}) {
     // energiasRestantes por identidade — antes as mesmas Energias
     // iam p/ o descarte E p/ o Banco (duplicadas), e o filtro por
     // id ainda removia cópias além do limite.
-    if (eraAtivo && dono !== i && ctx.atacante && p.banco.length) {
+    if (eraAtivo && dono !== i && ctx.deAtaque && p.banco.length) {
       for (const fid of ferramentasDe(inst)) {
         const ferr = effectDef(state, fid)?.ferramenta;
         if (!ferr?.moverEnergiaBasicaBancoAoNocauteSeRecuo ||
@@ -12994,12 +15069,14 @@ function afterAction(state, i, ctx = {}) {
       }
       inst.ferramenta = null;
       inst.ferramenta2 = null;
-    } else if (temPassiva(state, inst, 'voltaParaMaoAoNocaute')) {
+    } else if (temPassiva(state, inst, 'voltaParaMaoAoNocaute') &&
+        !naoPodeVoltarMao(state, dono)) {
       pushAnim(state, p, 'mao', [inst.id], null, 'campo', inst.uid);
       pushAnim(state, p, 'descarte', [...inst.pilha, ...energiasRestantes.map((e) => e.id)], null, 'campo', inst.uid);
     } else if (algumComPassiva(state, dono, 'energiaTipoVoltaMaoAoNocaute:Water')
         .some((x) => x !== inst || !dampEmJogo(state)) &&
-        tiposDe(state, inst).includes('Water')) {
+        tiposDe(state, inst).includes('Water') &&
+        !naoPodeVoltarMao(state, dono)) {
       const voltam = energiasRestantes.filter((e) => BASIC_ENERGY[e.id] === 'Water');
       const ficam = energiasRestantes.filter((e) => BASIC_ENERGY[e.id] !== 'Water');
       pushAnim(state, p, 'descarte', [...inst.pilha, inst.id, ...ficam.map((e) => e.id)], null, 'campo', inst.uid);
@@ -13014,7 +15091,7 @@ function afterAction(state, i, ctx = {}) {
     let valor = prizeValue(state, inst);
     // Legendary Summit: Pokémon Incolor nocauteado por dano de ataque
     // rende 1 Prêmio a menos.
-    if (state.estadio &&
+    if (dono !== i && ctx.deAtaque && state.estadio &&
         effectDef(state, state.estadio)?.treinador?.passiva === 'premioMenosIncolor' &&
         tiposDe(state, inst).includes('Colorless')) {
       valor = Math.max(0, valor - 1);
@@ -13027,7 +15104,7 @@ function afterAction(state, i, ctx = {}) {
     }
     for (const fid of ferramentasDe(inst)) {
       const ferr = effectDef(state, fid)?.ferramenta;
-      if (ferr?.premioMenosNome &&
+      if (ferr?.premioMenosNome && dono !== i && ctx.deAtaque &&
           (cardDef(state, inst.id)?.name || '').includes(ferr.premioMenosNome)) {
         valor = Math.max(0, valor - 1);
       }
@@ -13047,18 +15124,23 @@ function afterAction(state, i, ctx = {}) {
     }
     for (const fid of ferramentasDe(inst)) {
       const ferr = effectDef(state, fid)?.ferramenta;
-      if (ferr?.buscarAoNocaute && dono !== i && ctx.atacante) {
+      if (ferr?.buscarAoNocaute && dono !== i && ctx.deAtaque) {
         if (p.ia) {
           runActions(state, dono, inst, [{
             tipo: 'buscarNoDeck', max: ferr.buscarAoNocaute,
             filtro: {}, destino: 'mao',
-          }], {}, { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 });
+          }], {}, { danoBase: 0, danoExtra: 0, ataqueIndex: -1,
+            escolhaIdx: 0, deFerramenta: true });
         } else {
           enfileirarBuscaAoNocaute(state, dono, fid, ferr.buscarAoNocaute);
         }
       }
     }
-    if (dono !== i && ctx.atacante &&
+    // Legacy Energy: só "Knocked Out by damage from an attack from
+    // your opponent's Pokémon" (auditoria Energias E2; mesmo padrão
+    // do F4) — nocaute por Habilidade/Treinador/checkup rende o
+    // Prêmio normal e não gasta o 1x/jogo.
+    if (dono !== i && ctx.deAtaque && ctx.atacante &&
         inst.energias.some((e) =>
           effectDef(state, e.id)?.energia?.premioMenosUmaVezJogo)) {
       state.legacyUsado = state.legacyUsado || [false, false];
@@ -13085,7 +15167,8 @@ function afterAction(state, i, ctx = {}) {
       if (p.ia) {
         runActions(state, dono, inst, [{
           tipo: 'buscarNoDeck', max: 1, filtro: {}, destino: 'mao',
-        }], {}, { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0 });
+        }], {}, { danoBase: 0, danoExtra: 0, ataqueIndex: -1,
+          escolhaIdx: 0, deHabilidade: true });
       } else {
         enfileirarBuscaAoNocaute(state, dono, inst.id, 1);
       }
@@ -13116,24 +15199,28 @@ function afterAction(state, i, ctx = {}) {
     for (let k = 0; k < valor; k++) pegarPremio(state, outro);
     if (valor) log(state, 'logPremio', { jogador: 1 - dono, n: valor });
   }
-  const limparPendentesFim = () => {
-    for (const pend of [state.pendente, ...state.filaPendentes]) {
-      if (pend?.tipo === 'moverEnergiaKO' && pend.energias?.length) {
-        pushAnim(state, state.jogadores[pend.jogador], 'descarte',
-          [...pend.energias]);
-      }
-    }
-    state.pendente = null;
-    state.filaPendentes = [];
-  };
+  // Vitória simultânea (C14, regra oficial): conta as FORMAS de
+  // vencer de cada um neste instante — pegou o último Prêmio
+  // e/ou o oponente ficou sem Pokémon. Mesmo nº dos dois lados
+  // (KO simultâneo no checkup pegando os dois o último Prêmio,
+  // os dois sem Pokémon, ou 1 forma p/ cada) é morte súbita,
+  // não vitória de quem encerrou o turno/atacou; quem vence em
+  // mais formas que o oponente vence na hora.
   const semPremios = state.jogadores.map((p) => p.premios.length === 0);
   const semPokemon = state.jogadores.map((p) => !p.ativo && !p.banco.length);
-  if (semPremios[0] && semPremios[1]) { limparPendentesFim(); endGame(state, i, 'premios'); return ok(); }
-  if (semPremios[0]) { limparPendentesFim(); endGame(state, 0, 'premios'); return ok(); }
-  if (semPremios[1]) { limparPendentesFim(); endGame(state, 1, 'premios'); return ok(); }
-  if (semPokemon[0] && semPokemon[1]) { limparPendentesFim(); endGame(state, i, 'semPokemon'); return ok(); }
-  if (semPokemon[0]) { limparPendentesFim(); endGame(state, 1, 'semPokemon'); return ok(); }
-  if (semPokemon[1]) { limparPendentesFim(); endGame(state, 0, 'semPokemon'); return ok(); }
+  const formas = [0, 1].map((idx) =>
+    (semPremios[idx] ? 1 : 0) + (semPokemon[1 - idx] ? 1 : 0));
+  if (formas[0] || formas[1]) {
+    if (formas[0] === formas[1]) {
+      iniciarMorteSubita(state);
+      return ok({ morteSubita: true });
+    }
+    const vencedor = formas[0] > formas[1] ? 0 : 1;
+    // endGame limpa pendentes (com descarte das Energias do KO).
+    endGame(state, vencedor,
+      semPremios[vencedor] ? 'premios' : 'semPokemon');
+    return ok();
+  }
   // Promoção de novo ativo quando necessário.
   for (let idx = 0; idx < 2; idx++) {
     const p = state.jogadores[idx];
@@ -13156,16 +15243,55 @@ function promoteBest(state, i, trocar) {
     (remainingHp(state, a) + a.energias.length * 30));
   const novo = ordenado[0];
   p.banco = p.banco.filter((b) => b !== novo);
-  if (p.ativo) { p.ativo.condicoes = {}; p.ativo.venenoContadores = 1; p.banco.push(p.ativo); }
+  if (p.ativo) { limparEfeitosAoMoverBanco(p.ativo); p.banco.push(p.ativo); }
   p.ativo = novo;
   log(state, trocar ? 'logTrocouAtivo' : 'logPromoveu', { jogador: i, carta: novo.id });
 }
 
 // Resolve escolha pendente do humano (promover/trocar/gatilho/energia KO).
 export function resolvePending(state, valor, choices = {}) {
+  if (state.fase === 'fim') return fail('partidaEncerrada');
   const pend = state.pendente;
   if (!pend) return fail('semEscolha');
   const p = state.jogadores[pend.jogador];
+  if (pend.tipo === 'ordemCheckup') {
+    // C13: quem joga o próximo turno escolheu a ordem; retoma o
+    // checkup pausado sem reaplicar o fim de turno anterior.
+    if (!['condicoesPrimeiro', 'efeitosPrimeiro'].includes(valor)) {
+      return fail('alvoInvalido');
+    }
+    state.pendente = state.filaPendentes.shift() || null;
+    const quemEncerrou = state._checkupAguardando ?? (1 - pend.jogador);
+    state._checkupAguardando = null;
+    state.aguardandoFimTurno = false;
+    return executarCheckupEConcluir(state, quemEncerrou, valor);
+  }
+  if (pend.tipo === 'gatilhoHabilidade' && pend.aoNocaute) {
+    // Sandy Flapping (c11): o Pokémon já saiu de campo; usar roda
+    // as ações da habilidade a partir da carta, pular não faz
+    // nada. Depois avança a fila (promoção) e, sem pendente,
+    // retoma o fim do turno do atacante que ficou aguardando.
+    state.pendente = state.filaPendentes.shift() || null;
+    if (valor === 'usar') {
+      const hab = habilidadesDef(state, pend.carta)[pend.habIndex];
+      if (hab) {
+        log(state, 'logHabilidade', { jogador: pend.jogador,
+          carta: pend.carta, habilidade: pend.habIndex });
+        runActions(state, pend.jogador,
+          { uid: pend.uid, id: pend.carta, dano: 0, pilha: [],
+            energias: [], ferramenta: null, ferramenta2: null,
+            condicoes: {}, efeitos: [] },
+          hab.acoes || [], choices,
+          { danoBase: 0, danoExtra: 0, ataqueIndex: -1, escolhaIdx: 0,
+            deHabilidade: true, cartaId: pend.carta });
+      }
+    }
+    if (!state.pendente && state.aguardandoFimTurno) {
+      state.aguardandoFimTurno = false;
+      return finishTurn(state, state.jogadorAtual);
+    }
+    return ok();
+  }
   if (pend.tipo === 'gatilhoHabilidade') {
     state.pendente = state.filaPendentes.shift() || null;
     if (valor === 'usar') {
@@ -13275,11 +15401,32 @@ export function resolvePending(state, valor, choices = {}) {
   const idx = p.banco.findIndex((b) => b.uid === valor);
   if (idx < 0) return fail('alvoInvalido');
   const [novo] = p.banco.splice(idx, 1);
-  if (p.ativo) { p.ativo.condicoes = {}; p.ativo.venenoContadores = 1; p.banco.push(p.ativo); }
+  const antigo = p.ativo;
+  if (antigo) { limparEfeitosAoMoverBanco(antigo); p.banco.push(antigo); }
   p.ativo = novo;
   state.pendente = state.filaPendentes.shift() || null;
   log(state, 'logPromoveu', { jogador: pend.jogador, carta: novo.id });
-  gatilhoAoMoverAtivo(state, pend.jogador, novo);
+  if (antigo) gatilhoAoMoverBanco(state, pend.jogador, antigo);
+  gatilhoAoMoverAtivo(state, pend.jogador, novo, Boolean(antigo));
+  // Drag Off via trocarAtivoOponente: o dono escolheu quem entra,
+  // agora o dano do ataque acerta o novo Ativo (e o nocaute, se
+  // houver, resolve Prêmios/promoção pelo afterAction).
+  if (pend.danoNovoAtivo && state.fase !== 'fim') {
+    const donoAtacante = pend.danoAtacanteDono ?? (1 - pend.jogador);
+    const atacante = findPokemon(state.jogadores[donoAtacante],
+      pend.danoAtacanteUid) || state.jogadores[donoAtacante].ativo;
+    aplicarDanoNovoAtivo(state, donoAtacante, atacante, {
+      danoBase: 0, danoExtra: 0, escolhaIdx: 0,
+      ataqueIndex: pend.danoAtaqueIndex ?? 0,
+      ignorarEfeitosDefensor: pend.danoIgnorarEfeitos,
+      ignorarFraqueza: pend.danoIgnorarFraqueza,
+      ignorarResistencia: pend.danoIgnorarResistencia,
+      deAtaque: true,
+    }, pend.danoNovoAtivo);
+    const rDano = afterAction(state, donoAtacante,
+      { atacante, deAtaque: true });
+    if (state.pendente || state.fase === 'fim') return rDano;
+  }
   if (!state.pendente && state.aguardandoFimTurno) {
     state.aguardandoFimTurno = false;
     return finishTurn(state, state.jogadorAtual);
@@ -13292,8 +15439,265 @@ export function endTurn(state, i) {
   return finishTurn(state, i);
 }
 
+
+// ---------- Pokémon Checkup: ordem dos efeitos (C13) ----------
+// Regra oficial: as Condições Especiais resolvem juntas, na ordem
+// fixa Envenenado > Queimado > Adormecido > Paralisado, e os
+// efeitos de carta "durante o Pokémon Checkup" (Froslass,
+// Tyranitar, Pecharunt, Perilous Jungle) podem ir antes ou depois
+// delas — quem escolhe é quem joga o PRÓXIMO turno. Só que a
+// escolha só é pedida quando a ordem MUDA o resultado: sem
+// conflito o checkup segue sozinho, sem pop-up. No catálogo atual
+// os efeitos de checkup só colocam contadores (somam igual em
+// qualquer ordem, KO só no fim do checkup) e a única cura de
+// checkup é o Good Sleep do Snorlax (continua Adormecido = cura
+// tudo): conflito é contador de efeito caindo num Snorlax
+// Adormecido — efeitos primeiro, a cura apaga o contador;
+// condições primeiro, ele fica. A detecção roda o bloco de
+// efeitos num clone e mede o dano que cairia em cada alvo de
+// cura possível, sem tocar no estado nem vazar a moeda do
+// Adormecido (o conflito é potencial: se acordar, tanto faz).
+function aplicarCondicoesCheckup(state, i) {
+  // Entre turnos: condições especiais dos dois ativos.
+  for (let idx = 0; idx < 2; idx++) {
+    const ativo = state.jogadores[idx].ativo;
+    if (!ativo) continue;
+    if (ativo.condicoes.envenenado) {
+      ativo.dano += 10 * (ativo.venenoContadores || 1);
+      log(state, 'logVeneno', { jogador: idx, carta: ativo.id, n: ativo.venenoContadores || 1 });
+    }
+    if (ativo.condicoes.queimado) {
+      // Regra atual (v0.11.2): primeiro os contadores de dano da
+      // queimadura (2, mais extras de habilidade), depois a moeda —
+      // cara remove o Queimado (e o marcador sai da carta), coroa
+      // mantém. Antes a moeda decidia o dano e o Queimado nunca
+      // saía no checkup, então o marcador ficava para sempre.
+      let contadores = ativo.queimadoContadores || 2;
+      for (const holder of allPokemon(state.jogadores[1 - idx])) {
+        const extra = habilidadesDef(state, holder.id)
+          .find((h) => /^checkupQueimadoExtra\d+$/.test(h?.passiva || ''));
+        if (extra && !habilidadesSuprimidas(state, holder)) {
+          contadores += Number(extra.passiva.slice(20)); // Magmortar empilha (H3)
+        }
+      }
+      ativo.dano += contadores * 10;
+      log(state, 'logQueimadura', { jogador: idx, carta: ativo.id });
+      // Pelo moeda() central (v0.16.1): o checkpoint já traz o
+      // dano da queimadura (que vem antes da moeda na regra) e
+      // segura a recuperação até o giro revelar.
+      const cara = moeda(state, idx);
+      if (cara) {
+        delete ativo.condicoes.queimado;
+        log(state, 'logRecuperouQueimadura',
+          { jogador: idx, carta: ativo.id });
+      }
+    }
+    if (ativo.condicoes.adormecido) {
+      // Checkup do Adormecido (v0.14.3): UMA moeda, visível no
+      // registro (é o logMoedaCara/Coroa que faz a moeda girar na
+      // tela). Cara acorda e a rotação some; coroa continua
+      // dormindo. Antes a moeda era jogada com flipCoin direto,
+      // sem registro — o Guinsilva nunca via a moeda girar e, na
+      // coroa, nada era registrado. A passiva do Snorlax 30th-119
+      // (Good Sleep: se continuar dormindo no checkup, cura todo o
+      // dano) usa ESTA moeda; antes ela jogava uma segunda moeda
+      // escondida p/ acordar quando a primeira dava cara.
+      // Pelo moeda() central (v0.16.1): acordar/continuar
+      // dormindo (e a cura do Snorlax) só aparece depois do giro.
+      const cara = moeda(state, idx);
+      if (cara) {
+        delete ativo.condicoes.adormecido;
+        log(state, 'logAcordou', { jogador: idx, carta: ativo.id });
+      } else {
+        log(state, 'logContinuaAdormecido',
+          { jogador: idx, carta: ativo.id });
+        if (temPassiva(state, ativo, 'dormindoCheckupCuraTudo')) {
+          ativo.dano = 0;
+        }
+      }
+    }
+    if (idx === i && ativo.condicoes.paralisado) delete ativo.condicoes.paralisado;
+  }
+}
+function aplicarEfeitosCheckup(state) {
+  for (let idx = 0; idx < 2; idx++) {
+    const ativo = state.jogadores[idx].ativo;
+    if (!ativo) continue;
+    const checkup = habilidadesDef(state, ativo.id)
+      .find((h) => /^checkupContadoresBasicosOponente\d+$/.test(h?.passiva || ''));
+    if (checkup && !habilidadesSuprimidas(state, ativo)) {
+      const n = Number(checkup.passiva.slice(32));
+      for (const alvo of allPokemon(state.jogadores[1 - idx])) {
+        // Battle Cage: sem contador de Habilidade no Banco (C5).
+        if (battleCagePrevine(state) &&
+            state.jogadores[1 - idx].banco.includes(alvo)) continue;
+        if (isBasicPokemon(state, alvo.id) &&
+            !previneEfeitos(state, alvo, 'habilidade', idx)) {
+          alvo.dano += n * 10;
+        }
+      }
+    }
+  }
+  for (let idx = 0; idx < 2; idx++) {
+    for (const holder of allPokemon(state.jogadores[idx])) {
+      const checkupHab = habilidadesDef(state, holder.id)
+        .find((h) => /^checkupContadoresHabilidadeExceto:/.test(h?.passiva || ''));
+      if (checkupHab && !habilidadesSuprimidas(state, holder)) {
+        const partes = checkupHab.passiva.split(':');
+        const n = Number(partes.pop());
+        const exceto = partes.slice(1).join(':');
+        for (let d = 0; d < 2; d++) {
+          for (const alvo of allPokemon(state.jogadores[d])) {
+            // Battle Cage: só barra contador do oponente no
+            // Banco; o da própria Froslass nos seus vale (C5).
+            if (d !== idx && battleCagePrevine(state) &&
+                state.jogadores[d].banco.includes(alvo)) continue;
+            if ((cardDef(state, alvo.id)?.abilities || []).length &&
+                cardDef(state, alvo.id)?.name !== exceto &&
+                !previneEfeitos(state, alvo, 'habilidade', idx)) {
+              alvo.dano += n * 10;
+            }
+          }
+        } // Froslass: cada cópia coloca os seus (H3)
+      }
+    }
+  }
+  // Toxic Subjugation (Pecharunt promo): Ativo com a passiva põe
+  // contadores extras nos Envenenados do oponente no Checkup.
+  for (let idx = 0; idx < 2; idx++) {
+    const ativo = state.jogadores[idx].ativo;
+    if (!ativo) continue;
+    const extra = habilidadesDef(state, ativo.id)
+      .find((h) => /^checkupVenenoExtraAtivo\d+$/.test(h?.passiva || ''));
+    if (extra && !habilidadesSuprimidas(state, ativo)) {
+      const n = Number(extra.passiva.slice(23));
+      for (const alvo of allPokemon(state.jogadores[1 - idx])) {
+        if (alvo.condicoes.envenenado) {
+          alvo.dano += n * 10;
+          log(state, 'logVeneno', { jogador: 1 - idx, carta: alvo.id, n });
+        }
+      }
+    }
+  }
+  {
+    const estVeneno = state.estadio &&
+      effectDef(state, state.estadio)?.treinador?.passiva;
+    const mVeneno = /^checkupVenenoExtraNaoTipo:(.+):(\d+)$/.exec(estVeneno || '');
+    if (mVeneno) {
+      for (let idx = 0; idx < 2; idx++) {
+        for (const alvo of allPokemon(state.jogadores[idx])) {
+          if (alvo.condicoes.envenenado &&
+              !tiposDe(state, alvo).includes(mVeneno[1])) {
+            alvo.dano += Number(mVeneno[2]) * 10;
+          }
+        }
+      }
+    }
+  }
+}
+function conflitoOrdemCheckup(state) {
+  const curas = [];
+  for (let idx = 0; idx < 2; idx++) {
+    const ativo = state.jogadores[idx].ativo;
+    if (ativo?.condicoes.adormecido &&
+        temPassiva(state, ativo, 'dormindoCheckupCuraTudo')) {
+      curas.push({ dono: idx, inst: ativo });
+    }
+  }
+  if (!curas.length) return null;
+  const clone = { ...state,
+    jogadores: structuredClone(state.jogadores), log: [] };
+  const antes = new Map();
+  for (const p of clone.jogadores) {
+    for (const inst of allPokemon(p)) antes.set(inst.uid, inst.dano);
+  }
+  aplicarEfeitosCheckup(clone);
+  const contadores = new Map();
+  for (const p of clone.jogadores) {
+    for (const inst of allPokemon(p)) {
+      const delta = inst.dano - (antes.get(inst.uid) || 0);
+      if (delta > 0) contadores.set(inst.uid, delta);
+    }
+  }
+  const alvos = curas
+    .map(({ dono, inst }) => ({ dono, inst,
+      danoEfeitos: contadores.get(inst.uid) || 0 }))
+    .filter((a) => a.danoEfeitos > 0);
+  if (!alvos.length) return null;
+  return { alvos, carta: alvos[0].inst.id };
+}
+// IA escolhendo a ordem (C13): condições primeiro deixa os
+// contadores dos efeitos DEPOIS da cura (ficam); efeitos primeiro
+// a cura apaga. Vantajoso é o que deixa mais dano (e KO) no alvo
+// de cura do oponente e menos no próprio — esperado, a cura só
+// acontece se continuar Adormecido, mas o sinal é o mesmo.
+export function melhorOrdemCheckup(state, jogador, conflito) {
+  const conf = conflito || conflitoOrdemCheckup(state);
+  if (!conf) return 'condicoesPrimeiro';
+  let saldo = 0;
+  for (const alvo of conf.alvos) {
+    const condDano = (alvo.inst.condicoes.envenenado
+      ? 10 * (alvo.inst.venenoContadores || 1) : 0) +
+      (alvo.inst.condicoes.queimado
+        ? 10 * (alvo.inst.queimadoContadores || 2) : 0);
+    const koComEfeitos = alvo.inst.dano + condDano +
+      alvo.danoEfeitos >= hpMax(state, alvo.inst);
+    const peso = alvo.danoEfeitos + (koComEfeitos ? 1000 : 0);
+    saldo += alvo.dono === jogador ? -peso : peso;
+  }
+  return saldo > 0 ? 'condicoesPrimeiro' : 'efeitosPrimeiro';
+}
+function executarCheckupEConcluir(state, i, ordem) {
+  if (ordem === 'efeitosPrimeiro') {
+    aplicarEfeitosCheckup(state);
+    aplicarCondicoesCheckup(state, i);
+  } else {
+    aplicarCondicoesCheckup(state, i);
+    aplicarEfeitosCheckup(state);
+  }
+  const r = afterAction(state, i, {});
+  return concluirPosCheckup(state, i, r);
+}
+// Depois do checkup e dos nocautes: promoção pendente pausa aqui
+// (etapa posCheckup) e a retomada NÃO reaplica o checkup — antes
+// o finishTurn retomado rodava veneno/queimadura de novo.
+function concluirPosCheckup(state, i, r) {
+  // Fim ou morte súbita (C14: preparação da partida nova) não
+  // passa turno nenhum da partida antiga.
+  if (state.fase !== 'jogando') return r;
+  if (state.pendente) {
+    state.aguardandoFimTurno = true;
+    state._fimTurnoEtapa = 'posCheckup';
+    return ok();
+  }
+  state._fimTurnoEtapa = null;
+  // KO no turno anterior do oponente: vale só durante este turno.
+  state.jogadores[i].koNoUltimoTurnoOponente = false;
+  state.jogadores[i].koNomesUltimoTurnoOponente = [];
+  state.jogadores[i].premiosTomadosUltimoTurnoCompleto =
+    state.jogadores[i].premiosTomadosNesteTurno || 0;
+  state.jogadores[i].premiosTomadosNesteTurno = 0;
+  state.jogadorAtual = 1 - i;
+  if (state.jogadorAtual === state.primeiroJogador) state.turno++;
+  beginTurn(state, state.jogadorAtual);
+  return ok();
+}
+
 function finishTurn(state, i) {
-  if (state.pendente) { state.aguardandoFimTurno = true; return ok(); }
+  // Morte súbita no meio da ação (C14) volta p/ a preparação da
+  // partida nova: o finishTurn que a ação chamaria em seguida
+  // (ataque, Treinador/Habilidade que termina o turno) não pode
+  // encerrar turno nenhum dela. Idem jogador que não é o atual.
+  if (state.fase !== 'jogando' || state.jogadorAtual !== i) return ok();
+  if (!state.pendente && state._fimTurnoEtapa === 'posCheckup') {
+    state.aguardandoFimTurno = false;
+    return concluirPosCheckup(state, i, ok());
+  }
+  if (state.pendente) {
+    state.aguardandoFimTurno = true;
+    if (!state._fimTurnoEtapa) state._fimTurnoEtapa = 'preCheckup';
+    return ok();
+  }
   // Powerglass (auditoria 1.9): "você poderá" é escolha — humano
   // decide usar/pular e qual Energia Básica do descarte anexar,
   // via pendente que pausa o fim do turno (aguardandoFimTurno) e
@@ -13377,8 +15781,8 @@ function finishTurn(state, i) {
       const atrasado = inst.efeitos.some((e) =>
         e.tipo === 'descartarAtrasado' && e.expiraContagem === state.contagemTurnos);
       if (!atrasado) continue;
-      pushAnim(state, p, 'descarte', [...inst.pilha, inst.id, ...inst.energias.map((e) => e.id)], null, 'campo', inst.uid);
-      if (inst.ferramenta) pushAnim(state, p, 'descarte', [inst.ferramenta], null, 'campo', inst.uid);
+      pushAnim(state, p, 'descarte', [...inst.pilha, inst.id, ...inst.energias.map((e) => e.id),
+        ...ferramentasDe(inst)], null, 'campo', inst.uid);
       if (p.ativo === inst) p.ativo = null;
       p.banco = p.banco.filter((b) => b !== inst);
       log(state, 'logDescartadoEfeito', { jogador: idx, carta: inst.id });
@@ -13393,142 +15797,31 @@ function finishTurn(state, i) {
       }
     }
   }
-  // Entre turnos: condições especiais dos dois ativos.
-  for (let idx = 0; idx < 2; idx++) {
-    const ativo = state.jogadores[idx].ativo;
-    if (!ativo) continue;
-    if (ativo.condicoes.envenenado) {
-      ativo.dano += 10 * (ativo.venenoContadores || 1);
-      log(state, 'logVeneno', { jogador: idx, carta: ativo.id, n: ativo.venenoContadores || 1 });
-    }
-    if (ativo.condicoes.queimado) {
-      // Regra atual (v0.11.2): primeiro os contadores de dano da
-      // queimadura (2, mais extras de habilidade), depois a moeda —
-      // cara remove o Queimado (e o marcador sai da carta), coroa
-      // mantém. Antes a moeda decidia o dano e o Queimado nunca
-      // saía no checkup, então o marcador ficava para sempre.
-      let contadores = ativo.queimadoContadores || 2;
-      for (const holder of allPokemon(state.jogadores[1 - idx])) {
-        const extra = habilidadesDef(state, holder.id)
-          .find((h) => /^checkupQueimadoExtra\d+$/.test(h?.passiva || ''));
-        if (extra && !habilidadesSuprimidas(state, holder)) {
-          contadores += Number(extra.passiva.slice(20));
-          break;
-        }
-      }
-      ativo.dano += contadores * 10;
-      log(state, 'logQueimadura', { jogador: idx, carta: ativo.id });
-      // Pelo moeda() central (v0.16.1): o checkpoint já traz o
-      // dano da queimadura (que vem antes da moeda na regra) e
-      // segura a recuperação até o giro revelar.
-      const cara = moeda(state, idx);
-      if (cara) {
-        delete ativo.condicoes.queimado;
-        log(state, 'logRecuperouQueimadura',
-          { jogador: idx, carta: ativo.id });
-      }
-    }
-    if (ativo.condicoes.adormecido) {
-      // Checkup do Adormecido (v0.14.3): UMA moeda, visível no
-      // registro (é o logMoedaCara/Coroa que faz a moeda girar na
-      // tela). Cara acorda e a rotação some; coroa continua
-      // dormindo. Antes a moeda era jogada com flipCoin direto,
-      // sem registro — o Guinsilva nunca via a moeda girar e, na
-      // coroa, nada era registrado. A passiva do Snorlax 30th-119
-      // (Good Sleep: se continuar dormindo no checkup, cura todo o
-      // dano) usa ESTA moeda; antes ela jogava uma segunda moeda
-      // escondida p/ acordar quando a primeira dava cara.
-      // Pelo moeda() central (v0.16.1): acordar/continuar
-      // dormindo (e a cura do Snorlax) só aparece depois do giro.
-      const cara = moeda(state, idx);
-      if (cara) {
-        delete ativo.condicoes.adormecido;
-        log(state, 'logAcordou', { jogador: idx, carta: ativo.id });
-      } else {
-        log(state, 'logContinuaAdormecido',
-          { jogador: idx, carta: ativo.id });
-        if (temPassiva(state, ativo, 'dormindoCheckupCuraTudo')) {
-          ativo.dano = 0;
-        }
-      }
-    }
-    if (idx === i && ativo.condicoes.paralisado) delete ativo.condicoes.paralisado;
+  removerCondicoesImunes(state); // C6: antes do dano do checkup
+  // C13: ordem do checkup só vira escolha de quem joga o próximo
+  // turno quando o conflito muda o resultado; IA decide sozinha
+  // pela vantagem, humano pausa o fim do turno no pendente
+  // (modal de opções existente) e resolvePending retoma daqui,
+  // sem reaplicar os efeitos de fim de turno de cima.
+  const conflitoCheckup = conflitoOrdemCheckup(state);
+  if (conflitoCheckup && !state.jogadores[1 - i].ia) {
+    enfileirarPendente(state, {
+      tipo: 'ordemCheckup', jogador: 1 - i, carta: conflitoCheckup.carta,
+      opcoes: [
+        { valor: 'condicoesPrimeiro',
+          rotuloChave: 'escolhaCheckupCondicoesPrimeiro' },
+        { valor: 'efeitosPrimeiro',
+          rotuloChave: 'escolhaCheckupEfeitosPrimeiro' },
+      ],
+    });
+    state._checkupAguardando = i;
+    state.aguardandoFimTurno = true;
+    return ok();
   }
-  for (let idx = 0; idx < 2; idx++) {
-    const ativo = state.jogadores[idx].ativo;
-    if (!ativo) continue;
-    const checkup = habilidadesDef(state, ativo.id)
-      .find((h) => /^checkupContadoresBasicosOponente\d+$/.test(h?.passiva || ''));
-    if (checkup && !habilidadesSuprimidas(state, ativo)) {
-      const n = Number(checkup.passiva.slice(32));
-      for (const alvo of allPokemon(state.jogadores[1 - idx])) {
-        if (isBasicPokemon(state, alvo.id)) alvo.dano += n * 10;
-      }
-    }
-  }
-  for (let idx = 0; idx < 2; idx++) {
-    for (const holder of allPokemon(state.jogadores[idx])) {
-      const checkupHab = habilidadesDef(state, holder.id)
-        .find((h) => /^checkupContadoresHabilidadeExceto:/.test(h?.passiva || ''));
-      if (checkupHab && !habilidadesSuprimidas(state, holder)) {
-        const partes = checkupHab.passiva.split(':');
-        const n = Number(partes.pop());
-        const exceto = partes.slice(1).join(':');
-        for (let d = 0; d < 2; d++) {
-          for (const alvo of allPokemon(state.jogadores[d])) {
-            if ((cardDef(state, alvo.id)?.abilities || []).length &&
-                cardDef(state, alvo.id)?.name !== exceto) alvo.dano += n * 10;
-          }
-        }
-        break;
-      }
-    }
-  }
-  // Toxic Subjugation (Pecharunt promo): Ativo com a passiva põe
-  // contadores extras nos Envenenados do oponente no Checkup.
-  for (let idx = 0; idx < 2; idx++) {
-    const ativo = state.jogadores[idx].ativo;
-    if (!ativo) continue;
-    const extra = habilidadesDef(state, ativo.id)
-      .find((h) => /^checkupVenenoExtraAtivo\d+$/.test(h?.passiva || ''));
-    if (extra && !habilidadesSuprimidas(state, ativo)) {
-      const n = Number(extra.passiva.slice(23));
-      for (const alvo of allPokemon(state.jogadores[1 - idx])) {
-        if (alvo.condicoes.envenenado) {
-          alvo.dano += n * 10;
-          log(state, 'logVeneno', { jogador: 1 - idx, carta: alvo.id, n });
-        }
-      }
-    }
-  }
-  {
-    const estVeneno = state.estadio &&
-      effectDef(state, state.estadio)?.treinador?.passiva;
-    const mVeneno = /^checkupVenenoExtraNaoTipo:(.+):(\d+)$/.exec(estVeneno || '');
-    if (mVeneno) {
-      for (let idx = 0; idx < 2; idx++) {
-        for (const alvo of allPokemon(state.jogadores[idx])) {
-          if (alvo.condicoes.envenenado &&
-              !tiposDe(state, alvo).includes(mVeneno[1])) {
-            alvo.dano += Number(mVeneno[2]) * 10;
-          }
-        }
-      }
-    }
-  }
-  const r = afterAction(state, i, {});
-  if (state.fase === 'fim') return r;
-  if (state.pendente) { state.aguardandoFimTurno = true; return ok(); }
-  // KO no turno anterior do oponente: vale só durante este turno.
-  state.jogadores[i].koNoUltimoTurnoOponente = false;
-  state.jogadores[i].koNomesUltimoTurnoOponente = [];
-  state.jogadores[i].premiosTomadosUltimoTurnoCompleto =
-    state.jogadores[i].premiosTomadosNesteTurno || 0;
-  state.jogadores[i].premiosTomadosNesteTurno = 0;
-  state.jogadorAtual = 1 - i;
-  if (state.jogadorAtual === state.primeiroJogador) state.turno++;
-  beginTurn(state, state.jogadorAtual);
-  return ok();
+  return executarCheckupEConcluir(state, i, conflitoCheckup
+    ? melhorOrdemCheckup(state, 1 - i, conflitoCheckup)
+    : 'condicoesPrimeiro');
+
 }
 
 export function concede(state, i) {

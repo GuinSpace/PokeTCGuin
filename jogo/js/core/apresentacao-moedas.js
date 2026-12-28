@@ -45,6 +45,26 @@ export function separarMoedasApresentacao(checkpoints, suprimidas) {
     suprimidasRestantes: fila, eventosOffset };
 }
 
+// Moeda × pop-up das cartas reveladas (relato 2026-12-28): os dois
+// nunca aparecem juntos; quem aconteceu antes no efeito aparece
+// antes. Carta pega/revelada antes da moeda (evento já na fila de
+// animação ou pop-up já pedido) mostra o pop-up primeiro e a moeda
+// espera fechar; moeda que decide a busca gira primeiro (o pop-up
+// só é pedido no estado final, depois do giro) e, se um pop-up for
+// pedido com o giro já na tela, ele espera o giro terminar. Moeda
+// apenas enfileirada atrás do pop-up NÃO segura o pop-up (senão os
+// dois esperariam um ao outro para sempre).
+export function moedaEsperaPopupReveladas({ popupPendente = 0,
+  eventosPendentes = [] } = {}) {
+  if (popupPendente > 0) return true;
+  return (eventosPendentes || []).some((ev) => ev &&
+    (ev.revelar || ev.tipo === 'revelarMao' ||
+      ev.tipo === 'revelarCartas'));
+}
+export function popupReveladasEsperaMoeda({ moedaNaTela = false } = {}) {
+  return Boolean(moedaNaTela);
+}
+
 // Plano de etapas p/ teste de ordem: cada moeda gira/revela antes
 // do efeito dela; o efeito da última é o estado final.
 export function planoEtapasMoeda(apresentar) {

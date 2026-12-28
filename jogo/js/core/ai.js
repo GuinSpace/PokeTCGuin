@@ -11,16 +11,19 @@
 import {
   playBasic, attachEnergy, playTrainer, retreat, attack, endTurn, evolve,
   canEvolveOnto, isFirstPlayerFirstTurn,
-  cardDef, isBasicPokemon, isBasicEnergyId, canPayCost, attackCost,
-  attackPartialInfo, trainerSupported, remainingHp, resolvePending,
+  cardDef, isBasicPokemon, isBasicEnergyId, attackCost,
+  attackPartialInfo, trainerSupported, remainingHp, resolvePending, canPayCostInst,
   custoDescartarMaoTreinador,
   effectDef, searchCandidates, energyTypeOf, useAbility, abilityUsable,
   useAbilityFromHand, useStadium, stadiumUsable, estimarDanoAtaque,
+  danoEstimadoContraAlvo,
   attackBlockReason, retreatCost, isMegaEx, habilidadesDef, allPokemon,
   ataquesDisponiveis, ferramentasDe, ataqueDef, limiteBanco, temMarcador,
   beneficioAnexarEnergiaDescarte, autoNocauteValeAPena, hasRuleBox, isEx,
-  candidatosAlternativas, treinadorSemAlvoEvolucao,
+  candidatosAlternativas, treinadorSemAlvoEvolucao, prizeValue,
   treinadorSemAlvoDescarte, treinadorSemAlvoCura, ehPokemonForaDeJogo,
+  treinadorSemAlvoGeral, temPassiva, habilidadesSuprimidas, isEvolution,
+  melhorOrdemCheckup, unidadesEnergiaAnexadas,
 } from './battle.js';
 import { canonicalEnergyType } from './energy.js';
 
@@ -70,30 +73,145 @@ function acoesDoAtaque(state, inst, idx) {
   return effectDef(state, disponivel.cartaId)
     ?.ataques?.[String(disponivel.indiceCarta)]?.acoes || [];
 }
-// Quantas Energias ainda faltam para pagar o custo (tipo importa: uma
-// Energia de Fogo não paga custo de Grama, só ocupa espaço Incolor).
-function faltamParaCusto(tiposAnexados, custo) {
-  const pool = [...tiposAnexados];
-  let faltamEspecificas = 0;
-  for (const c of custo) {
-    if (c === 'Colorless') continue;
-    const idx = pool.indexOf(c);
-    if (idx >= 0) pool.splice(idx, 1);
-    else faltamEspecificas++;
-  }
-  const incolores = custo.filter((c) => c === 'Colorless').length;
-  return faltamEspecificas + Math.max(0, incolores - pool.length);
+// --- Unidades reais de Energia (não cartas) ---
+// Uma carta pode valer 2/3 unidades (Team Rocket's/Neo Upper/
+// Ignition), pagar qualquer tipo (Prism/Legacy/Luminous/Neo
+// Upper em Estágio 2) ou dobrar (Wild Growth: Básica de Grama
+// vale 2). Contar `energias.length`/`e.tipo` no planejamento
+// fazia a IA não anexar a Prism que destravava o ataque, gastar
+// a Básica em vez da Team Rocket's que destravava sozinha e
+// empilhar Energia em quem já pagava o custo. O pool abaixo é
+// a lista de unidades, cada uma com os tipos que ela pode
+// pagar, espelhando canPayCostInst/anexarEnergia do motor
+// (quantidade/tipos flexíveis recalculam pela forma do alvo:
+// preparar a evolução conta a Energia como ela valerá nela).
+// Recuo também é em unidades COM o dobro do Wild Growth (c12):
+// quem conta unidades usa unidadesEnergiaAnexadas do motor
+// (mesma conta que paga o recuo e o Ancient Bulwark).
+function maiorUnidadeEnergia(state, inst) {
+  const dobro = tipoDobroEnergia(state, donoDeInst(state, inst));
+  return Math.max(0, ...(inst?.energias || []).map((e) =>
+    (e.quantidade || 1) * (dobro && isBasicEnergyId(e.id) &&
+      e.tipo === dobro ? 2 : 1)));
 }
-function especificasQueFaltam(tiposAnexados, custo) {
-  const pool = [...tiposAnexados];
+// Como a carta de Energia valeria anexada num Pokémon desta
+// forma (mesma regra de anexarEnergia/recalcularEnergiasAnexadas).
+function energiaSimulada(state, id, alvoId) {
+  const eff = effectDef(state, id)?.energia;
+  const estagio = String(cardDef(state, alvoId)?.stage || '')
+    .replace(/\s+/g, '');
+  const quantidade = eff?.quantidadeSeEstagio2 && estagio === 'Stage2'
+    ? eff.quantidadeSeEstagio2
+    : eff?.quantidadeSeEvolucao && isEvolution(state, alvoId)
+      ? eff.quantidadeSeEvolucao : (eff?.quantidade || 1);
+  const flex = eff?.tiposFlexiveisSeEstagio2 && estagio === 'Stage2'
+    ? eff.tiposFlexiveisSeEstagio2
+    : eff?.tiposFlexiveisSeBasico && isBasicPokemon(state, alvoId)
+      ? eff.tiposFlexiveisSeBasico
+      : (eff?.tiposFlexiveisSeEstagio2 || eff?.tiposFlexiveisSeBasico)
+        ? null : eff?.tiposFlexiveis;
+  return { id, tipo: energyTypeOf(state, id), quantidade,
+    ...(flex ? { tiposFlexiveis: flex } : {}) };
+}
+function tipoDobroEnergia(state, i) {
+  if (i == null || i < 0) return null;
+  for (const x of allPokemon(state.jogadores[i])) {
+    if (habilidadesSuprimidas(state, x)) continue;
+    const hab = habilidadesDef(state, x.id)
+      .find((h) => /^energiaBasicaTipoValeDobro:/.test(h?.passiva || ''));
+    if (hab) return hab.passiva.split(':')[1];
+  }
+  return null;
+}
+// Pool de unidades pagáveis de inst (forma alvoId), mais extras
+// simulados (objetos de energiaSimulada ou tipo de Básica
+// virtual, ex.: Energia que uma habilidade anexaria).
+function poolEnergia(state, i, inst, { alvoId = inst.id, extras = [] } = {}) {
+  const anexadas = (inst.energias || []).map((e) =>
+    effectDef(state, e.id)?.energia
+      ? energiaSimulada(state, e.id, alvoId) : e);
+  const todas = [...anexadas, ...extras.map((x) =>
+    typeof x === 'string'
+      ? { id: null, tipo: x, quantidade: 1, virtualBasica: true } : x)];
+  const dobro = tipoDobroEnergia(state, i);
+  const pool = [];
+  todas.forEach((e, idx) => {
+    let tipos = e.tiposFlexiveis || [e.tipo];
+    // Luminous só é flexível sem outra Especial anexada.
+    if (e.id && effectDef(state, e.id)?.energia
+        ?.tiposFlexiveisSeSemOutraEspecial &&
+        todas.some((x, j) => j !== idx && x.id &&
+          !isBasicEnergyId(x.id))) {
+      tipos = ['Colorless'];
+    }
+    let q = e.quantidade || 1;
+    if (dobro && e.tipo === dobro &&
+        (e.virtualBasica || (e.id && isBasicEnergyId(e.id)))) q *= 2;
+    for (let k = 0; k < q; k++) pool.push(tipos);
+  });
+  return pool;
+}
+// Quantas unidades ainda faltam para pagar o custo (tipo importa:
+// unidade de Fogo não paga custo de Grama, só ocupa Incolor;
+// unidade flexível paga qualquer específico que ela liste).
+function faltamParaCusto(pool, custo) {
+  const especificos = (custo || []).filter((c) => c !== 'Colorless');
+  // Maior pareamento específico x unidade. Só unidades que pagam
+  // algum específico entram, no máximo uma por específico de
+  // cada assinatura idêntica (pool grande não explode a busca).
+  const relevantes = [];
+  const porAssinatura = {};
+  for (const tipos of pool) {
+    if (!tipos.some((t) => especificos.includes(t))) continue;
+    const assinatura = tipos.join('/');
+    porAssinatura[assinatura] = (porAssinatura[assinatura] || 0) + 1;
+    if (porAssinatura[assinatura] <= especificos.length) {
+      relevantes.push(tipos);
+    }
+  }
+  let melhorPareados = 0;
+  const memo = new Set();
+  const buscar = (k, usadas, pareados) => {
+    if (melhorPareados === especificos.length) return;
+    if (k === especificos.length) {
+      melhorPareados = Math.max(melhorPareados, pareados);
+      return;
+    }
+    const chave = `${k}:${usadas}`;
+    if (memo.has(chave)) return;
+    memo.add(chave);
+    buscar(k + 1, usadas, pareados);
+    relevantes.forEach((tipos, idx) => {
+      if (!(usadas & (1 << idx)) && tipos.includes(especificos[k])) {
+        buscar(k + 1, usadas | (1 << idx), pareados + 1);
+      }
+    });
+  };
+  buscar(0, 0, 0);
+  const incolores = (custo || []).length - especificos.length;
+  return (especificos.length - melhorPareados) +
+    Math.max(0, incolores - (pool.length - melhorPareados));
+}
+function especificasQueFaltam(pool, custo) {
+  const livres = [...pool];
   const faltam = [];
-  for (const c of custo) {
+  for (const c of custo || []) {
     if (c === 'Colorless') continue;
-    const idx = pool.indexOf(c);
-    if (idx >= 0) pool.splice(idx, 1);
+    // Unidade exata primeiro; depois a flexível mais restrita.
+    let idx = livres.findIndex((t) => t.length === 1 && t[0] === c);
+    if (idx < 0) {
+      idx = livres.map((t, j) => [t, j])
+        .filter(([t]) => t.includes(c))
+        .sort((a, b) => a[0].length - b[0].length)[0]?.[1] ?? -1;
+    }
+    if (idx >= 0) livres.splice(idx, 1);
     else faltam.push(c);
   }
   return faltam;
+}
+function faltamAtaque(state, i, inst, custo, extras = [], alvoId = inst.id) {
+  return faltamParaCusto(
+    poolEnergia(state, i, inst, { alvoId, extras }), custo);
 }
 // Dano estimado corrigido p/ Pokémon no Banco: ataque que escala
 // com a Energia dos dois Ativos (Myriad Leaf Shower do Ogerpon) é
@@ -108,6 +226,10 @@ function danoEstimado(state, i, inst, idx) {
     for (const acao of acoesDoAtaque(state, inst, idx)) {
       if (acao.tipo === 'danoExtraPor' &&
           acao.fonte === 'energiaAtivosAmbos') {
+        // Cartas, não unidades: é assim que o motor conta essa
+        // fonte hoje (contagemDano); prever diferente faria a IA
+        // esperar dano que o motor não entrega. Decisão aberta
+        // do motor: dano que escala contar unidades.
         dano += (inst.energias.length - p.ativo.energias.length) * acao.n;
       }
     }
@@ -120,14 +242,15 @@ function danoPagavelMaximo(state, inst, alvo) {
   const def = cardDef(state, inst.id);
   let melhor = 0;
   (def?.attacks || []).forEach((atk, idx) => {
-    if (!canPayCost(inst.energias, attackCost(state, inst, idx))) return;
+    if (!canPayCostInst(state, inst, attackCost(state, inst, idx))) return;
     // Ataque parcial (efeito não suportado): só o dano base conta.
     let dano = danoEstimado(state, donoDeInst(state, inst), inst, idx);
-    const tipo = tipoDoPokemon(def);
-    const defAlvo = alvo ? cardDef(state, alvo.id) : null;
-    if (defAlvo?.weaknesses?.some((w) => canonicalEnergyType(w.type) === tipo)) dano *= 2;
-    if (defAlvo?.resistances?.some((w) => canonicalEnergyType(w.type) === tipo)) {
-      dano = Math.max(0, dano - 30);
+    if (alvo) {
+      // Prevenção/redução do alvo contam: ameaça prevenida não é
+      // letal (ativoCondenado) nem nocaute (auditoria IA 08/1).
+      dano = danoEstimadoContraAlvo(state, donoDeInst(state, inst),
+        inst, idx, alvo, donoDeInst(state, alvo), dano,
+        { comoAtivo: true });
     }
     melhor = Math.max(melhor, dano);
   });
@@ -257,8 +380,8 @@ function attackScore(state, i, inst, ataqueIndex) {
         const candidatos = acao.tipo === 'buscarAlternativas'
           ? candidatosAlternativas(state, i, acao, inst.id).uniao
           : searchCandidates(state, i, acao.filtro || {}, inst.id, inst);
-        if (!candidatos.length) return INUTIL;
-        if (acao.destino === 'banco' && p.banco.length >= limiteBanco(state, i)) return INUTIL;
+        if (!candidatos.length && !dano) return INUTIL;
+        if (acao.destino === 'banco' && p.banco.length >= limiteBanco(state, i) && !dano) return INUTIL;
         const porCarta = acao.destino === 'banco' ? 20 : 13;
         const maximo = acao.tipo === 'buscarAlternativas'
           ? Math.max(...acao.alternativas.map((a) => a.max)) : acao.max;
@@ -278,13 +401,19 @@ function attackScore(state, i, inst, ataqueIndex) {
         break;
       }
       case 'moedaDescartarEnergiaOponente':
-        valor += opp.ativo?.energias.length ? 16 : -5;
+        valor += opp.ativo?.energias.length
+          ? 15 * maiorUnidadeEnergia(state, opp.ativo) : -5;
         break;
       case 'trocarAtivoOponente': {
-        if (!opp.banco.length) return INUTIL;
+        // Troca opcional (M3) sem Banco do oponente: o ataque
+        // ainda vale pelo dano; só é inútil sem dano nenhum.
+        if (!opp.banco.length) {
+          if (!dano) return INUTIL;
+          break;
+        }
         const ativoPronto = opp.ativo && danoPagavelMaximo(state, opp.ativo, inst) > 0;
         const bancoPronto = opp.banco.some((b) => danoPagavelMaximo(state, b, inst) > 0);
-        valor += 25 + (opp.ativo?.energias.length || 0) * 8 + (ativoPronto ? 25 : 0);
+        valor += 25 + unidadesEnergiaAnexadas(state, opp.ativo) * 8 + (ativoPronto ? 25 : 0);
         // Não traga um atacante pronto do banco no lugar de um Ativo parado,
         // nem salve um Ativo adversário prestes a ser nocauteado.
         if (bancoPronto && !ativoPronto) valor -= 55;
@@ -332,6 +461,8 @@ function attackScore(state, i, inst, ataqueIndex) {
         const melhor = Math.max(0, ...lista
           .filter((c) => !opp.ativo?.condicoes?.[c])
           .map((c) => valores[c] ?? 10));
+        // Moedas por carta anexada: é o que o motor joga hoje
+        // (decisão aberta contar unidades); prever o motor.
         const chance = acao.tipo ===
             'moedasEnergiaDefensorEscolherCondicao'
           ? (opp.ativo?.energias.length
@@ -361,20 +492,47 @@ function attackScore(state, i, inst, ataqueIndex) {
         const descartadas = Math.max(0, ...contagens);
         if (!descartadas) return INUTIL;
         dano = descartadas * acao.porCarta;
-        valor -= descartadas * 14;
+        // Dano é por carta descartada (motor), mas a perda é em
+        // unidades: Básica dobrada pelo Wild Growth vale 2.
+        const tipoDescartado = acao.tipos[contagens.indexOf(descartadas)];
+        valor -= descartadas * 14 *
+          (tipoDobroEnergia(state, i) === tipoDescartado ? 2 : 1);
         break;
       }
       case 'impedirAtaqueDefensor': valor += 55; break;
       case 'impedirRecuoDefensor': valor += 18; break;
-      case 'efeitoDefensivoSi': case 'moedaEfeitoDefensivoSi':
+      case 'efeitoDefensivoSi':
         valor += acao.efeito === 'previneDanoEfeitos' ? 40 : 28; break;
-      case 'descartarEnergiaSi':
-        valor -= (acao.todos ? inst.energias.length : acao.n || 1) * 14; break;
+      case 'descartarEnergiaSi': {
+        // Perder carta que vale 2/3 unidades pesa pelas unidades;
+        // descartar N cartas, o motor poupa Especial/múltipla,
+        // então conta as N mais baratas em unidades.
+        const dobroSi = tipoDobroEnergia(state, i);
+        const unidadesDe = (e) => (e.quantidade || 1) *
+          (dobroSi && isBasicEnergyId(e.id) && e.tipo === dobroSi
+            ? 2 : 1);
+        const unidades = acao.todos
+          ? unidadesEnergiaAnexadas(state, inst)
+          : [...inst.energias]
+            .sort((a, b) => unidadesDe(a) - unidadesDe(b) ||
+              (isBasicEnergyId(b.id) ? 1 : 0) - (isBasicEnergyId(a.id) ? 1 : 0))
+            .slice(0, acao.n || 1)
+            .reduce((soma, e) => soma + unidadesDe(e), 0);
+        valor -= unidades * 14; break;
+      }
       case 'descartarEnergiaDefensor':
-        valor += opp.ativo?.energias.length ? 30 : -5; break;
+        // O motor mira Especial/múltipla do Defensor: tirar a
+        // carta de 2/3 unidades vale pelas unidades tiradas.
+        valor += opp.ativo?.energias.length
+          ? 30 * maiorUnidadeEnergia(state, opp.ativo) : -5; break;
       case 'trocarBancoOponente': valor += 35; break;
       case 'trocarSiBanco':
-        if (!p.banco.length) return INUTIL;
+        // Idem: sem Banco próprio, ataque com dano continua valendo
+        // (troca opcional M3 só não acontece).
+        if (!p.banco.length) {
+          if (!dano) return INUTIL;
+          break;
+        }
         valor += inst.dano >= 50 ? 30 : 4; break;
       case 'embaralharSiNoDeck':
         if (!p.banco.length) return INUTIL;
@@ -488,19 +646,21 @@ function attackScore(state, i, inst, ataqueIndex) {
     }
   }
   if (dano > 0 && opp.ativo) {
-    const defOpp = cardDef(state, opp.ativo.id);
-    const tipo = tipoDoPokemon(def);
-    if (defOpp?.weaknesses?.some((w) => canonicalEnergyType(w.type) === tipo)) dano *= 2;
-    if (defOpp?.resistances?.some((w) => canonicalEnergyType(w.type) === tipo)) {
-      dano = Math.max(0, dano - 30);
-    }
+    // Fraqueza/Resistência E prevenção/redução do Defensor: sem
+    // isso, atacar imunidade valia score de nocaute e bloqueava
+    // recuo/Switch para sempre (auditoria IA 08, achado 1).
+    dano = danoEstimadoContraAlvo(state, i, inst, ataqueIndex,
+      opp.ativo, 1 - i, dano);
   }
   const custo = attackCost(state, inst, ataqueIndex) || [];
   let score = dano + valor - custo.length * 2;
   const nocaute = opp.ativo && dano >= remainingHp(state, opp.ativo);
   if (nocaute) {
     const defOpp = cardDef(state, opp.ativo.id);
-    score += 1000 + (defOpp?.suffix === 'ex' ? 100 : 0);
+    // Prêmio de verdade (Mega ex 3, ex/V 2): entre dois nocautes,
+    // o que rende mais Prêmios — e fecha a partida — vem primeiro.
+    score += 1000 + prizeValue(state, opp.ativo) * 120 +
+      (p.premios.length <= prizeValue(state, opp.ativo) ? 500 : 0);
   }
   // Autonocaute sem levar o oponente junto não vale.
   const danoSi = acoes.filter((a) => a.tipo === 'danoSiMesmo')
@@ -511,7 +671,8 @@ function attackScore(state, i, inst, ataqueIndex) {
 
 function ataquesAvaliados(state, i, inst) {
   const def = cardDef(state, inst.id);
-  const tipos = inst.energias.map((e) => e.tipo);
+  const dono = donoDeInst(state, inst);
+  const pool = poolEnergia(state, dono >= 0 ? dono : i, inst);
   const out = [];
   const indices = ataquesDisponiveis(state, inst).map((a) => a.atkIdx);
   if (ferramentasDe(inst).some((fid) =>
@@ -523,10 +684,19 @@ function ataquesAvaliados(state, i, inst) {
     const custo = attackCost(state, inst, idx) || [];
     const score = attackScore(state, i, inst, idx);
     if (score <= INUTIL / 2) return;
+    // canPayCostInst enxerga Energia que vale dobro (Wild Growth)
+    // e tipos flexíveis como o motor; canPayCost puro passava o
+    // turno com ataque pagável na mesa.
+    const pagavel = canPayCostInst(state, inst, custo);
     out.push({
-      idx, score, custo,
-      faltam: faltamParaCusto(tipos, custo),
-      pagavel: canPayCost(inst.energias, custo),
+      idx, score, custo, alvoId: inst.id,
+      // Faltam em unidades/tipos reais (pool), não cartas: com
+      // Ignition anexada faltava 3 p/ custo 4 na conta antiga.
+      // Pseudo fora de campo (evolução/baixar) não tem dono p/ o
+      // canPayCostInst enxergar Wild Growth nem a forma nova:
+      // aí o pool (que recalcula pela forma) decide o pagável.
+      faltam: faltamParaCusto(pool, custo),
+      pagavel: dono >= 0 ? pagavel : faltamParaCusto(pool, custo) === 0,
     });
   });
   return out;
@@ -572,7 +742,9 @@ function potencial(state, i, inst) {
   const melhor = avaliados.length
     ? Math.max(...avaliados.map((a) => a.score - a.faltam * 22))
     : 0;
-  return melhor + remainingHp(state, inst) * 0.4 + inst.energias.length * 10;
+  const dono = donoDeInst(state, inst);
+  return melhor + remainingHp(state, inst) * 0.4 +
+    poolEnergia(state, dono >= 0 ? dono : i, inst).length * 10;
 }
 
 // O Ativo cai no próximo turno do oponente? (ataque já pagável dele,
@@ -603,10 +775,19 @@ function planoEnergia(state, i) {
   p.mao.forEach((id, idx) => {
     if (!isBasicEnergyId(id) && cardDef(state, id)?.category !== 'Energy') return;
     const tipo = energyTypeOf(state, id);
-    if (!naMao.some((e) => e.tipo === tipo)) naMao.push({ idx, tipo });
+    const basica = isBasicEnergyId(id);
+    // Uma opção por carta distinta, não por tipo: Básica Psíquica
+    // e Team Rocket's (2 flexíveis) são o mesmo tipo na mão, mas
+    // só a segunda destrava custo PP; Prism e Legacy são as duas
+    // Incolor, mas a Legacy se guarda. O desconto de Especial
+    // abaixo continua preferindo a Básica quando ela basta.
+    if (!naMao.some((e) => e.id === id)) {
+      naMao.push({ idx, tipo, basica, id });
+    }
   });
   if (!naMao.length) return null;
   const emCampo = [p.ativo, ...p.banco].filter(Boolean);
+  const oppAtivoPlano = state.jogadores[1 - i].ativo;
   const condenado = ativoCondenado(state, i);
   const semAtaqueAgora = isFirstPlayerFirstTurn(state, i) ||
     p.ativo?.condicoes?.adormecido || p.ativo?.condicoes?.paralisado;
@@ -620,7 +801,6 @@ function planoEnergia(state, i) {
 
   for (const inst of emCampo) {
     const ehAtivo = inst === p.ativo;
-    const tipos = inst.energias.map((e) => e.tipo);
     const avaliados = ataquesAvaliados(state, i, inst);
     // Evolução na mão: preparar a Energia do custo dela também conta.
     const nome = cardDef(state, inst.id)?.name;
@@ -637,12 +817,29 @@ function planoEnergia(state, i) {
     const custoRecuo = retreatCost(state, inst);
 
     for (const energia of naMao) {
+      // Auditoria Energias E9: Team Rocket's Energy só anexa em
+      // Team Rocket's (o plano ignorava e attachEnergy recusava,
+      // gastando a anexação do turno); Jet Energy no Banco troca
+      // o Ativo na hora, então só entra no plano p/ o Ativo.
+      const effEnergia = effectDef(state, energia.id)?.energia;
+      if (effEnergia?.somenteNomeContem &&
+          !(nome || '').includes(effEnergia.somenteNomeContem)) continue;
+      if (!ehAtivo && (effEnergia?.aoAnexarMao?.acoes || [])
+          .some((a) => a.tipo === 'trocarComAtivoSeBanco')) continue;
       let valor = 0;
       let desbloqueia = false;
       let ataqueScore = 0;
       let planoRecuo = false;
+      let recuoDestrava = false;
+      let escalaCruza = false;
+      let desbloqueiaAlgum = false;
+      // Como esta carta valeria neste Pokémon (quantidade/tipos
+      // flexíveis pela forma dele; p/ ataque da evolução, pela
+      // forma evoluída, que é como ela valerá depois de evoluir).
+      const extraAqui = energiaSimulada(state, energia.id, inst.id);
       for (const atk of avaliados) {
-        const faltamDepois = faltamParaCusto([...tipos, energia.tipo], atk.custo);
+        const faltamDepois = faltamAtaque(state, i, inst, atk.custo,
+          [energiaSimulada(state, energia.id, atk.alvoId)], atk.alvoId);
         if (faltamDepois >= atk.faltam) continue; // não ajuda este ataque
         // Ganho limitado: o bônus de nocaute (+1000) do attackScore
         // serve p/ escolher o ataque de agora, não p/ a Energia ir
@@ -651,6 +848,7 @@ function planoEnergia(state, i) {
         const ganho = Math.min(atk.score - scoreAtual, 250);
         let v;
         if (faltamDepois === 0) {
+          desbloqueiaAlgum = true;
           // Destrava o ataque: no Ativo ataca já neste turno; no banco
           // vira substituto pronto.
           v = ehAtivo ? 120 + ganho : 80 + ganho * 0.8;
@@ -681,24 +879,98 @@ function planoEnergia(state, i) {
           // bater fraco agora (comportamento aprovado na v0.3).
           (!condenado || bancoPronto.score >= ATACA_BEM) &&
           Number.isFinite(custoRecuo) &&
-          inst.energias.length < custoRecuo) {
-        const faltaRecuo = custoRecuo - inst.energias.length;
-        const v = faltaRecuo === 1
+          unidadesEnergiaAnexadas(state, inst) < custoRecuo) {
+        // Recuo em unidades com dobro de Wild Growth (c12):
+        // Ignition anexada já paga recuo 3 sozinha, 1 Grama
+        // Básica anexada com Meganium paga recuo 2, e anexar
+        // Grama Básica cobre falta de até 2 neste turno.
+        const faltaRecuo = custoRecuo -
+          unidadesEnergiaAnexadas(state, inst);
+        const extraUnidades = extraAqui.quantidade *
+          (energia.basica &&
+            extraAqui.tipo === tipoDobroEnergia(state, i) ? 2 : 1);
+        recuoDestrava = faltaRecuo <= extraUnidades;
+        const v = recuoDestrava
           ? 90 + Math.min(bancoPronto.score, 200) * 0.8
           : 70 + Math.min(bancoPronto.score, 200) * 0.6;
         if (v >= valor) planoRecuo = true;
         valor = Math.max(valor, v);
       }
+
+      // Ataque já pagável que escala com Energia: anexar p/ cruzar
+      // o nocaute (ou dano relevante) vale, mesmo além do custo.
+      if (ehAtivo && oppAtivoPlano && !semAtaqueAgora) {
+        for (const atk of avaliados) {
+          if (!atk.pagavel) continue;
+          let ganhoDano = 0;
+          for (const acao of acoesDoAtaque(state, inst, atk.idx)) {
+            if (acao.tipo === 'danoExtraEnergiaExtra') {
+              // Motor conta cartas p/ esse limiar: só cruzar de
+              // custo+extra-1 p/ custo+extra ganha o bônus; já
+              // acima dele, anexar não ganha nada.
+              if (inst.energias.length ===
+                  atk.custo.length + (acao.extra || 0) - 1) {
+                ganhoDano += acao.n || 0;
+              }
+            } else if (acao.tipo === 'danoExtraPor') {
+              // Fontes do motor contam cartas (e.tipo), não
+              // unidades: anexar qualquer carta soma 1 na fonte,
+              // mas Especial não soma em fonte de Básica e Prism
+              // (tipo Incolor) não soma em fonte de tipo específico.
+              const f = acao.fonte || '';
+              const tipoFonte = f.includes(':') ? f.split(':')[1] : null;
+              const conta = f === 'energiaSi' ||
+                (f === 'energiaBasicaSi' && energia.basica) ||
+                (f === 'energiaEspecialSi' && !energia.basica) ||
+                f === 'energiaAtivosAmbos' ||
+                ((f.startsWith('energiaTipoSi:') ||
+                  f.startsWith('energiaTipoTodosSeus:')) &&
+                  tipoFonte === energia.tipo) ||
+                (f === 'energiaFogoEletricoSeus' &&
+                  ['Fire', 'Lightning'].includes(energia.tipo));
+              if (conta) ganhoDano += acao.n || 0;
+            }
+          }
+          if (!ganhoDano) continue;
+          escalaCruza = true; // bônus vale neste turno
+          const danoAgora = danoContraAlvo(state, i, inst, oppAtivoPlano);
+          const hp = remainingHp(state, oppAtivoPlano);
+          if (danoAgora < hp && danoAgora + ganhoDano >= hp) {
+            valor = Math.max(valor, 260);
+          } else if (ganhoDano >= 30 && danoAgora < hp) {
+            valor = Math.max(valor, 55 + ganhoDano * 0.5);
+          }
+        }
+      }
+      if (!energia.basica) valor -= 22; // Especial guardada p/ quando importa
+      // Legacy vale o Prêmio que ela poupa: gasta-se depois da
+      // Prism/Luminous que destravam o mesmo ataque.
+      if (effEnergia?.premioMenosUmaVezJogo) valor -= 15;
+      // Ignition descarta no fim do turno: só vale anexar se
+      // destrava ataque do Ativo/recuo/nocaute NESTE turno;
+      // preparar o Banco (mesmo destravando o ataque dele) ou
+      // progredir com ela é jogar a carta fora.
+      if (effEnergia?.descartaFimTurno &&
+          !(ehAtivo && desbloqueiaAlgum) &&
+          !recuoDestrava && !escalaCruza) continue;
       if (valor <= 0) continue;
       // Tipo específico que faltava vale mais; gastar o tipo que outro
       // Pokémon precisa como específico num espaço Incolor vale menos.
+      // Flexível conta pelos tipos que ela pode pagar aqui/no outro.
+      const tiposExtra = extraAqui.tiposFlexiveis || [extraAqui.tipo];
       const especificaAqui = avaliados.some((a) =>
-        especificasQueFaltam(tipos, a.custo).includes(energia.tipo));
+        especificasQueFaltam(
+          poolEnergia(state, i, inst, { alvoId: a.alvoId }), a.custo)
+          .some((t) => tiposExtra.includes(t)));
       if (especificaAqui) valor += 6;
-      else if (emCampo.some((outro) => outro !== inst &&
-          ataquesAvaliados(state, i, outro).some((a) =>
-            especificasQueFaltam(outro.energias.map((e) => e.tipo), a.custo)
-              .includes(energia.tipo)))) {
+      else if (emCampo.some((outro) => {
+        if (outro === inst) return false;
+        const extraOutro = energiaSimulada(state, energia.id, outro.id);
+        const tiposOutro = extraOutro.tiposFlexiveis || [extraOutro.tipo];
+        return ataquesAvaliados(state, i, outro).some((a) =>
+          especificasQueFaltam(poolEnergia(state, i, outro), a.custo)
+            .some((t) => tiposOutro.includes(t)));
+      })) {
         valor -= 18;
       }
       const desbloqueiaNocaute = desbloqueia && ataqueScore >= 1000;
@@ -711,7 +983,7 @@ function planoEnergia(state, i) {
       if (ehAtivo && semAtaqueAgora && desbloqueia) valor *= 0.75;
       if (!ehAtivo && remainingHp(state, inst) <= 30) valor *= 0.8;
       if (!melhor || valor > melhor.valor) {
-        melhor = { inst, ehAtivo, energiaIdx: energia.idx, tipo: energia.tipo, valor, desbloqueia, ataqueScore };
+        melhor = { inst, ehAtivo, energiaIdx: energia.idx, tipo: energia.tipo, energiaId: energia.id, basica: energia.basica, valor, desbloqueia, ataqueScore };
       }
     }
   }
@@ -734,13 +1006,28 @@ function melhorTrocaBanco(state, i, moveEnergias = 0, filtroBanco = null) {
     if (filtroBanco && !filtroBanco(b)) continue;
     let score = melhorPagavel(state, i, b)?.score ?? -Infinity;
     if (moveEnergias > 0 && p.ativo.energias.length) {
-      const tipos = [...b.energias.map((e) => e.tipo),
-        ...p.ativo.energias.slice(0, moveEnergias).map((e) => e.tipo)];
-      for (const atk of ataquesAvaliados(state, i, b)) {
-        if (faltamParaCusto(tipos, atk.custo) === 0) {
-          score = Math.max(score, atk.score);
+      // Energia movida vale como valerá em quem entra (motor
+      // reanexa: Ignition movida p/ Evolução continua 3, Prism
+      // movida p/ Evolução perde o flexível). Mover 1: tenta
+      // cada carta; mover todas (Scramble): todas de uma vez.
+      const conjuntos = moveEnergias >= p.ativo.energias.length
+        ? [p.ativo.energias]
+        : p.ativo.energias.map((e) => [e]);
+      for (const conjunto of conjuntos) {
+        const extras = conjunto.map((e) =>
+          energiaSimulada(state, e.id, b.id));
+        for (const atk of ataquesAvaliados(state, i, b)) {
+          if (faltamAtaque(state, i, b, atk.custo, extras) === 0) {
+            score = Math.max(score, atk.score);
+          }
         }
       }
+    }
+    // Fodder: salvar Ativo condenado de 2+ Prêmios trocando por
+    // quem entrega menos, mesmo sem ataque pronto.
+    if (score === -Infinity && ativoCondenado(state, i) &&
+        prizeValue(state, p.ativo) > prizeValue(state, b)) {
+      score = -20;
     }
     if (score > -Infinity && (!melhor || score > melhor.score)) {
       melhor = { banco: b, score };
@@ -749,9 +1036,111 @@ function melhorTrocaBanco(state, i, moveEnergias = 0, filtroBanco = null) {
   if (!melhor) return null;
   const paraAtacar = trocaParaAtacarVale(ativoScore, melhor.score);
   const vale = paraAtacar ||
+    (ativoCondenado(state, i) &&
+      prizeValue(state, p.ativo) > prizeValue(state, melhor.banco)) ||
     (melhor.score > ativoScore &&
       (ativoCondenado(state, i) || remainingHp(state, p.ativo) <= 40));
   return { ...melhor, ativoScore, paraAtacar, vale };
+}
+
+
+// Dano que inst causa neste alvo específico (Fraqueza/Resistência
+// e prevenção/redução do alvo, como Ativo): gust e dano extra.
+function danoContraAlvo(state, i, inst, alvo) {
+  if (!inst || !alvo) return 0;
+  let melhor = 0;
+  for (const atk of ataquesAvaliados(state, i, inst)) {
+    const p = state.jogadores[i];
+    // Anexação manual deste turno pode ser Especial múltipla/
+    // flexível da mão (Ignition destrava custo 3 de uma vez),
+    // não só Básica faltando exatamente 1.
+    const energiasMao = p.energiaAnexada ? []
+      : [...new Set(p.mao.filter((id) => isBasicEnergyId(id) ||
+          cardDef(state, id)?.category === 'Energy'))]
+        .filter((id) => {
+          const eff = effectDef(state, id)?.energia;
+          return !eff?.somenteNomeContem ||
+            (cardDef(state, inst.id)?.name || '')
+              .includes(eff.somenteNomeContem);
+        });
+    const pagavel = atk.pagavel || energiasMao.some((id) =>
+      faltamAtaque(state, i, inst, atk.custo,
+        [energiaSimulada(state, id, inst.id)]) === 0);
+    if (!pagavel) continue;
+    const dano = danoEstimadoContraAlvo(state, i, inst, atk.idx,
+      alvo, 1 - i, danoEstimado(state, i, inst, atk.idx),
+      { comoAtivo: true });
+    melhor = Math.max(melhor, dano);
+  }
+  return melhor;
+}
+// Gust (Boss's Orders e afins): só vale se muda o turno — nocaute
+// alcançável no Banco (mirando Prêmio/ameaça, não só menor HP),
+// ou prender um Pokémon sem Energia/recuo caro no lugar de um
+// Ativo ameaçador. Sem isso, o Apoiador fica na mão: antes era
+// "sempre útil" e puxava o menor HP, às vezes trazendo o atacante
+// pronto e salvando o Ativo adversário quase nocauteado.
+function avaliarGust(state, i) {
+  const p = state.jogadores[i];
+  const opp = state.jogadores[1 - i];
+  if (!p.ativo || !opp.ativo || !opp.banco.length) return null;
+  if (isFirstPlayerFirstTurn(state, i) ||
+      p.ativo.condicoes?.adormecido || p.ativo.condicoes?.paralisado) {
+    return null;
+  }
+  const danoAtivo = danoContraAlvo(state, i, p.ativo, opp.ativo);
+  const koAtivo = danoAtivo >= remainingHp(state, opp.ativo);
+  let melhor = null;
+  for (const b of opp.banco) {
+    // Quem ataca pode ser quem entra do banco (Prime Catcher/
+    // Switch/recuo), não só o Ativo atual.
+    const dano = Math.max(danoContraAlvo(state, i, p.ativo, b),
+      ...p.banco.map((x) => danoContraAlvo(state, i, x, b)));
+    const ko = dano >= remainingHp(state, b);
+    const premios = prizeValue(state, b);
+    const ameaca = danoPagavelMaximo(state, b, p.ativo);
+    // Preso: unidades anexadas não pagam o recuo e nenhum
+    // ataque já é pagável (1 carta de 3 unidades não está presa
+    // em recuo 3; 1 Básica em recuo 3 está).
+    const preso = (retreatCost(state, b) ?? 0) >= 2 &&
+      unidadesEnergiaAnexadas(state, b) < retreatCost(state, b) &&
+      danoPagavelMaximo(state, b, p.ativo) === 0;
+    let valor = -Infinity;
+    if (ko && (!koAtivo ||
+        premios > prizeValue(state, opp.ativo) ||
+        p.premios.length <= premios)) {
+      valor = 1000 + premios * 300 + ameaca -
+        remainingHp(state, b) * 0.2;
+    } else if (!koAtivo && preso && dano >= 50 &&
+        danoPagavelMaximo(state, opp.ativo, p.ativo) >= 60) {
+      valor = 300 + dano + (retreatCost(state, b) || 0) * 40;
+    }
+    if (valor > -Infinity && (!melhor || valor > melhor.valor)) {
+      melhor = { banco: b, valor, ko };
+    }
+  }
+  return melhor;
+}
+// Refresh de mão (Carmine/Lillie/Lacey): mão grande ou com outro
+// Apoiador/evolução aproveitável não se joga fora por cartas novas.
+function refreshMaoVale(state, i, id, compra) {
+  const p = state.jogadores[i];
+  if (p.deck.length <= compra) return false;
+  const outras = p.mao.filter((x) => x !== id);
+  const temApoiador = outras.some((x) =>
+    cardDef(state, x)?.trainerType === 'Supporter');
+  const nomesEmCampo = new Set(allPokemon(p)
+    .map((x) => cardDef(state, x.id)?.name));
+  const temEvolucao = outras.some((x) => {
+    const d = cardDef(state, x);
+    return d?.category === 'Pokemon' && d.evolveFrom &&
+      nomesEmCampo.has(d.evolveFrom);
+  });
+  if (p.mao.length <= compra) return true;
+  if (p.mao.length === compra + 1 && !temApoiador && !temEvolucao) {
+    return true;
+  }
+  return p.mao.length <= 4 && !temEvolucao;
 }
 
 // Treinador só se fizer algo útil agora; prioridade ordena a mão
@@ -771,8 +1160,12 @@ function avaliarTreinador(state, i, id) {
       if (!oppTemMegaEx) return { util: false };
     }
     const marcadorFerr = eff?.ferramenta?.marcadorPokemon;
+    // 2º slot do Rotom (passiva em jogo): o motor aceita.
+    const rotomDuas = allPokemon(p)
+      .some((x) => temPassiva(state, x, 'rotomDuasFerramentas'));
     const alvos = [p.ativo, ...p.banco].filter((inst) => inst &&
-      !inst.ferramenta &&
+      (!inst.ferramenta || (rotomDuas && !inst.ferramenta2 &&
+        (cardDef(state, inst.id)?.name || '').includes('Rotom'))) &&
       (!marcadorFerr || temMarcador(state, inst, marcadorFerr)));
     if (!alvos.length) return { util: false };
     // TM Fluorite: só equipa se houver Tera seu ferido p/ curar.
@@ -782,8 +1175,25 @@ function avaliarTreinador(state, i, id) {
         temMarcador(state, x, curaMarc.marcador) && x.dano >= 50)) {
       return { util: false };
     }
-    alvos.sort((a, b) => potencial(state, i, b) - potencial(state, i, a));
-    return { util: true, prioridade: 40, alvo: alvos[0].uid };
+    const ferr = eff?.ferramenta || {};
+    const relevantes = alvos.filter((inst) => {
+      const d = cardDef(state, inst.id);
+      if (ferr.nomePokemon === 'Basic' && d?.stage !== 'Basic') return false;
+      if (ferr.nomePokemon && ferr.nomePokemon !== 'Basic' &&
+          !(d?.name || '').includes(ferr.nomePokemon)) return false;
+      if (ferr.recuoMenos && (retreatCost(state, inst) ?? 0) <= 1) return false;
+      return true;
+    });
+    if (!relevantes.length) return { util: false };
+    relevantes.sort((a, b) =>
+      (potencial(state, i, b) + (ferr.recuoMenos
+        ? (retreatCost(state, b) || 0) * 25 : 0)) -
+      (potencial(state, i, a) + (ferr.recuoMenos
+        ? (retreatCost(state, a) || 0) * 25 : 0)));
+    // Prioridade 45 = limiar do Médio/Nivelado ("usa quase tudo"):
+    // com 40, Médio/Nivelado nunca equipavam Ferramenta (auditoria
+    // IA 08, achado 6). Fácil (limiar 62) continua sem equipar.
+    return { util: true, prioridade: 45, alvo: relevantes[0].uid };
   }
   if (def.trainerType === 'Stadium') {
     // Estádio lendário só com as duas metades na mão.
@@ -802,7 +1212,97 @@ function avaliarTreinador(state, i, id) {
         .some((x) => temMarcador(state, x, bancoMarc.marcador))) {
       return { util: false };
     }
-    return { util: state.estadio !== id, prioridade: 30 };
+    // Não joga Estádio que só prejudica o próprio lado (auditoria
+    // IA 08, achado 2): antes qualquer Estádio diferente do atual
+    // era "útil", inclusive trocando Area Zero (Banco 8) por outro
+    // com 7 no Banco e descartando 2 Pokémon próprios.
+    const novoLimite = bancoMarc && allPokemon(p)
+        .some((x) => temMarcador(state, x, bancoMarc.marcador))
+      ? bancoMarc.max : 5;
+    if (p.banco.length > novoLimite) return { util: false };
+    const passiva = eff?.treinador?.passiva;
+    const meus = allPokemon(p);
+    const deles = allPokemon(opp);
+    if (passiva === 'ferramentasSemEfeito') {
+      const minhasFerr = meus.filter((x) => x.ferramenta).length;
+      const delesFerr = deles.filter((x) => x.ferramenta).length;
+      if (minhasFerr && !delesFerr) return { util: false };
+      if (minhasFerr > delesFerr) return { util: false };
+    }
+    // Trocar o Jamming Tower atual reativa as Ferramentas do
+    // oponente: se só ele tem Ferramenta, o atual está trabalhando.
+    const passivaAtual = state.estadio &&
+      effectDef(state, state.estadio)?.treinador?.passiva;
+    if (passivaAtual === 'ferramentasSemEfeito' &&
+        passiva !== 'ferramentasSemEfeito' &&
+        deles.some((x) => x.ferramenta) &&
+        !meus.some((x) => x.ferramenta)) {
+      return { util: false };
+    }
+    const semHab = (lista, filtro) => lista.filter((x) =>
+      filtro(x) && (cardDef(state, x.id)?.abilities || []).length).length;
+    if (passiva === 'evolucoesSemHabilidades') {
+      const ehEvo = (x) => cardDef(state, x.id)?.stage &&
+        cardDef(state, x.id).stage !== 'Basic';
+      if (semHab(meus, ehEvo) >= semHab(deles, ehEvo) &&
+          semHab(meus, ehEvo) > 0) return { util: false };
+      if (!semHab(deles, ehEvo)) return { util: false };
+    }
+    const mSemHabTipo = /^semHabilidadesTipo:(.+)$/.exec(passiva || '');
+    if (mSemHabTipo) {
+      const doTipo = (x) =>
+        (cardDef(state, x.id)?.types || []).includes(mSemHabTipo[1]);
+      if (semHab(meus, doTipo) > 0 &&
+          semHab(meus, doTipo) >= semHab(deles, doTipo)) {
+        return { util: false };
+      }
+      if (!semHab(deles, doTipo)) return { util: false };
+    }
+    if (passiva === 'previneDanoSemCaixaDeExV') {
+      // Protege quem não tem Caixa de ex/V: se o Ativo adversário
+      // é o protegido e o meu é ex/V, só ajuda o oponente.
+      const protege = (inst) => inst && !hasRuleBox(state, inst.id);
+      const bateExV = (inst) => inst && (isEx(state, inst.id) ||
+        /\bV(MAX|STAR|UNION)?$/.test(cardDef(state, inst.id)?.name || ''));
+      if (protege(opp.ativo) && bateExV(p.ativo) &&
+          !(protege(p.ativo) && bateExV(opp.ativo))) {
+        return { util: false };
+      }
+    }
+    const hpMenos = eff?.treinador?.hpMenosEstagio2Ambos;
+    if (hpMenos) {
+      const ehEst2 = (x) =>
+        String(cardDef(state, x.id)?.stage || '').replace(/\s+/g, '') ===
+          'Stage2';
+      // Derrubaria Pokémon próprio (HP restante <= redução) ou só
+      // encolhe os próprios Estágio 2: não joga.
+      if (meus.some((x) => ehEst2(x) && remainingHp(state, x) <= hpMenos)) {
+        return { util: false };
+      }
+      if (meus.some(ehEst2) && !deles.some(ehEst2)) {
+        return { util: false };
+      }
+    }
+    const danoNome = eff?.treinador?.danoExtraNomeAmbos;
+    if (danoNome &&
+        deles.some((x) =>
+          (cardDef(state, x.id)?.name || '').includes(danoNome.nome)) &&
+        !meus.some((x) =>
+          (cardDef(state, x.id)?.name || '').includes(danoNome.nome))) {
+      return { util: false };
+    }
+    const redNome = eff?.treinador?.reducaoNomeAmbos;
+    if (redNome &&
+        deles.some((x) =>
+          (cardDef(state, x.id)?.name || '').includes(redNome.nome)) &&
+        !meus.some((x) =>
+          (cardDef(state, x.id)?.name || '').includes(redNome.nome))) {
+      return { util: false };
+    }
+    // Idem Ferramenta: 45 alcança o limiar do Médio/Nivelado, sem
+    // o Fácil passar a jogar Estádio (auditoria IA 08, achado 6).
+    // Os vetos de Estádio prejudicial acima continuam valendo.
+    return { util: state.estadio !== id, prioridade: 45 };
   }
   if (eff?.treinador?.condicaoUso === 'ultimaCartaMao' && p.mao.length !== 1) {
     return { util: false };
@@ -812,6 +1312,21 @@ function avaliarTreinador(state, i, id) {
   const custoDescartar = custoDescartarMaoTreinador(eff);
   if (custoDescartar && p.mao.length - 1 < custoDescartar) {
     return { util: false };
+  }
+  // Custo de descarte não pode comer a Energia que destrava o
+  // ataque forte/nocaute do Ativo neste turno (auditoria IA 08,
+  // achado 4): Treinador roda antes da anexação, então sem carta
+  // sobrando p/ pagar o custo além dessa Energia, guarda a busca
+  // p/ depois de anexar/atacar. Com sobra, o descarte automático
+  // contextual já preserva a Energia essencial.
+  if (custoDescartar && !p.energiaAnexada &&
+      p.mao.some((x) => isBasicEnergyId(x))) {
+    const plano = planoEnergia(state, i);
+    if (plano?.ehAtivo && plano.desbloqueia &&
+        plano.ataqueScore >= ATACA_BEM &&
+        p.mao.length - 2 < custoDescartar) {
+      return { util: false };
+    }
   }
   // Tomo de Transformação exige a outra cópia na mão.
   const acaoTomo = (eff?.treinador?.acoes || [])
@@ -845,6 +1360,7 @@ function avaliarTreinador(state, i, id) {
   }
   let prioridade = def.trainerType === 'Supporter' ? 50 : 58;
   let alvoBanco;
+  let filaEscolhas;
   let trocaParaAtacar = false;
   // Doce Raro/Salvatore/Strange Timepiece sem alvo: nunca joga
   // (v0.14.5; o motor também bloqueia).
@@ -855,11 +1371,18 @@ function avaliarTreinador(state, i, id) {
   if (treinadorSemAlvoDescarte(state, i, eff)) return { util: false };
   // Cura sem alvo ferido/elegível (Superpoção e afins): nunca joga.
   if (treinadorSemAlvoCura(state, i, eff)) return { util: false };
+  // Sem nenhum efeito possível com informação pública (Switch sem
+  // Banco, Boss sem Banco do oponente...): nunca tenta (o motor
+  // bloqueia; tentar só gastaria a ação da IA).
+  if (treinadorSemAlvoGeral(state, i, eff)) return { util: false };
   const acoesTreinador = eff?.treinador?.acoes || [];
   for (const acao of acoesTreinador) {
     switch (acao.tipo) {
       case 'comprar':
         if (p.deck.length <= 2) return { util: false }; // não acelera o deck vazio
+        if (p.deck.length <= 10 && p.mao.length >= 7) {
+          return { util: false }; // freio de deck-out: mão já cheia
+        }
         prioridade += 25;
         if (p.mao.length >= 9) prioridade -= 20;
         break;
@@ -883,6 +1406,9 @@ function avaliarTreinador(state, i, id) {
       case 'buscarNoDeck': {
         const candidatos = searchCandidates(state, i, acao.filtro || {}, null);
         if (!candidatos.length) return { util: false }; // busca sem alvo
+        if (p.deck.length <= 6 && p.mao.length >= 8) {
+          return { util: false }; // freio de deck-out
+        }
         if (acao.destino === 'banco' && p.banco.length >= limiteBanco(state, i)) return { util: false };
         // Buscar só cópias de si mesmo (Arão buscando Arão) não adianta.
         if (candidatos.every((idx) => p.deck[idx] === id)) return { util: false };
@@ -904,7 +1430,10 @@ function avaliarTreinador(state, i, id) {
         if (opp.ativo?.condicoes?.[acao.condicao]) return { util: false };
         break;
       case 'embaralharMaoComprarCada':
-        if (p.mao.length >= acao.n + 1) return { util: false };
+        if (p.deck.length <= acao.n + 1) return { util: false };
+        if (p.mao.length >= acao.n + 1 && opp.mao.length <= acao.n) {
+          return { util: false };
+        }
         prioridade += 10;
         break;
       case 'voltarParaMao':
@@ -942,7 +1471,23 @@ function avaliarTreinador(state, i, id) {
         if (!troca?.vale && !curaVale && !compraVale && !gustVale) {
           return { util: false };
         }
-        if (troca?.vale) {
+        if (gustVale && acoesTreinador[0]?.tipo === 'trocarBancoOponente') {
+          // Prime Catcher: as DUAS escolhas pré-semeadas (gust +
+          // quem entra do seu banco, o melhor p/ atacar o alvo).
+          const gust = avaliarGust(state, i);
+          if (!gust) return { util: false };
+          const entrada = [...p.banco].sort((a, b) =>
+            danoContraAlvo(state, i, b, gust.banco) -
+            danoContraAlvo(state, i, a, gust.banco))[0];
+          if (!entrada ||
+              danoContraAlvo(state, i, entrada, gust.banco) <
+                remainingHp(state, gust.banco)) {
+            return { util: false };
+          }
+          prioridade = 96;
+          filaEscolhas = [[gust.banco.uid], [entrada.uid]];
+          trocaParaAtacar = true;
+        } else if (troca?.vale) {
           prioridade = Math.max(prioridade, 90);
           trocaParaAtacar = troca.paraAtacar;
           // Alvo escolhido só quando a troca é a 1ª escolha da
@@ -997,9 +1542,13 @@ function avaliarTreinador(state, i, id) {
         break;
       }
       case 'descartarEnergiaPokemonOponente':
-      case 'moedaDescartarEnergiaPokemonOponente':
+      case 'moedaDescartarEnergiaPokemonOponente': {
         if (!allPokemon(opp).some((x) => x.energias.length)) return { util: false };
-        prioridade += 10; break;
+        // Tirar carta de 2/3 unidades vale mais que Básica.
+        const maior = Math.max(...allPokemon(opp)
+          .map((x) => maiorUnidadeEnergia(x)));
+        prioridade += 10 + (maior - 1) * 5; break;
+      }
       case 'moverEnergiaBasica':
         if (allPokemon(p).length < 2) return { util: false };
         break;
@@ -1041,10 +1590,106 @@ function avaliarTreinador(state, i, id) {
         }
         prioridade += 22;
         break;
+      case 'trocarBancoOponente': {
+        const gust = avaliarGust(state, i);
+        if (!gust) return { util: false };
+        prioridade = gust.ko ? 96 : 72;
+        if (acoesTreinador[0] === acao) alvoBanco = gust.banco.uid;
+        break;
+      }
+      case 'efeitoJogadorDanoExtraContraEx':
+      case 'efeitoJogadorDanoExtra': {
+        // Black Belt/Premium Power: só se o bônus cruza o nocaute
+        // neste turno; sem ataque ou já nocauteando, guarda.
+        if (!p.ativo || !opp.ativo) return { util: false };
+        if (acao.tipo === 'efeitoJogadorDanoExtraContraEx' &&
+            !isEx(state, opp.ativo.id)) return { util: false };
+        if (acao.tipoPokemon &&
+            !(cardDef(state, p.ativo.id)?.types || [])
+              .includes(acao.tipoPokemon)) return { util: false };
+        const dano = danoContraAlvo(state, i, p.ativo, opp.ativo);
+        const hp = remainingHp(state, opp.ativo);
+        if (!dano || dano >= hp || dano + (acao.n || 0) < hp) {
+          return { util: false };
+        }
+        prioridade = 97;
+        break;
+      }
+      case 'revelarMaoDescartarItens':
+        if (!opp.mao.length) return { util: false };
+        prioridade += opp.mao.length >= 5 ? 14 : 4;
+        break;
+      case 'trocarAtivoNomeAmbos': {
+        const meu = p.banco.some((b) =>
+          (cardDef(state, b.id)?.name || '').includes(acao.nome));
+        const dele = opp.banco.some((b) =>
+          (cardDef(state, b.id)?.name || '').includes(acao.nome));
+        if (!meu && !dele) return { util: false };
+        if (!avaliarGust(state, i) && !melhorTrocaBanco(state, i)?.vale) {
+          return { util: false };
+        }
+        prioridade += 16;
+        break;
+      }
+      case 'descartarMaoComprar':
+      case 'embaralharMaoComprarSi':
+      case 'embaralharMaoComprarSePremiosOponente': {
+        const compra = acao.tipo === 'embaralharMaoComprarSi' &&
+            p.premios.length === 6 ? (acao.nPremios6 || acao.n)
+          : acao.tipo === 'embaralharMaoComprarSePremiosOponente' &&
+              opp.premios.length <= (acao.maxPremios ?? 3)
+            ? (acao.n2 || acao.n) : acao.n;
+        if (!refreshMaoVale(state, i, id, compra)) {
+          return { util: false };
+        }
+        prioridade += 24;
+        break;
+      }
+      case 'descartarFerramentasEscolhidas':
+        if (!allPokemon(opp).some((x) => x.ferramenta)) {
+          return { util: false };
+        }
+        prioridade += 12;
+        break;
+      case 'descartarEnergiaEspecialUmOponente':
+      case 'descartarFerramentaEEnergiaEspecialUmOponente':
+        if (!allPokemon(opp).some((x) =>
+            x.energias.some((e) => !isBasicEnergyId(e.id)) ||
+            (acao.tipo === 'descartarFerramentaEEnergiaEspecialUmOponente' &&
+              x.ferramenta))) return { util: false };
+        prioridade += 12;
+        break;
+      case 'descartarFerramentaOuEnergiaEspecialOuEstadio':
+        if (!state.estadio && !allPokemon(opp).some((x) =>
+            x.ferramenta ||
+            x.energias.some((e) => !isBasicEnergyId(e.id)))) {
+          return { util: false };
+        }
+        prioridade += 12;
+        break;
+      case 'voltarPokemonSeuMao':
+        // Scoop/Turo: só salva quem está bem ferido/condenado e
+        // tem substituto; não desmonta o campo à toa.
+        if (!p.banco.length || !p.ativo ||
+            (p.ativo.dano < 80 && !ativoCondenado(state, i) &&
+              !Object.keys(p.ativo.condicoes || {}).length)) {
+          return { util: false };
+        }
+        prioridade += 14;
+        break;
+      case 'buscarEnergiaTiposDiferentesMaoEAnexar': {
+        const tiposDeck = new Set(p.deck.filter((x) =>
+          isBasicEnergyId(x)).map((x) => energyTypeOf(state, x)));
+        const precisa = allPokemon(p).some((x) =>
+          ataquesAvaliados(state, i, x).some((a) => a.faltam > 0));
+        if (!tiposDeck.size || !precisa) return { util: false };
+        prioridade += 16;
+        break;
+      }
       default: break;
     }
   }
-  return { util: true, prioridade, alvoBanco, trocaParaAtacar };
+  return { util: true, prioridade, alvoBanco, filaEscolhas, trocaParaAtacar };
 }
 
 // Recuar vale? Substituto pronto melhor que o Ativo, Ativo sem ataque,
@@ -1058,15 +1703,24 @@ function avaliarRecuo(state, i) {
   const p = state.jogadores[i];
   if (!p.ativo || !p.banco.length || p.recuoUsado) return null;
   if (p.ativo.condicoes?.adormecido || p.ativo.condicoes?.paralisado) return null;
+  if (p.ativo.naoPodeRecuarAte >= state.contagemTurnos) return null;
+  if (p.ativo.condicoes?.envenenado && (p.efeitosJogador || [])
+      .some((e) => e.tipo === 'envenenadosNaoRecuam' &&
+        e.expiraContagem >= state.contagemTurnos)) return null;
   const custo = retreatCost(state, p.ativo);
-  if (!Number.isFinite(custo) || p.ativo.energias.length < custo) return null;
+  // Unidades, não cartas (Energia que vale 2/3 paga recuo
+  // sozinha; Básica dobrada pelo Wild Growth vale 2 — c12).
+  const unidades = unidadesEnergiaAnexadas(state, p.ativo);
+  if (!Number.isFinite(custo) || unidades < custo) return null;
   const ativoPagavel = melhorPagavel(state, i, p.ativo);
   const ativoScore = ativoPagavel?.score ?? -20;
   if (ativoScore >= 1000) return null; // nocaute na mão: ataca, não recua
   const condenado = ativoCondenado(state, i);
   let melhor = null;
   for (const b of p.banco) {
-    const bancoPagavel = melhorPagavel(state, i, b);
+    const bancoPagavel = melhorPagavel(state, i, b) ||
+      (condenado && prizeValue(state, p.ativo) > prizeValue(state, b)
+        ? { score: -20 } : null);
     if (!bancoPagavel) continue;
     const ganho = bancoPagavel.score - ativoScore;
     const paraAtacar = trocaParaAtacarVale(ativoScore, bancoPagavel.score) &&
@@ -1119,7 +1773,7 @@ function planoEstadioTopo(state, i) {
   const topoPagaveis = ataquesDisponiveis(state, p.ativo)
     .map((a) => a.atkIdx)
     .filter((idx) => !attackBlockReason(state, i, p.ativo, idx) &&
-      canPayCost(p.ativo.energias, attackCost(state, p.ativo, idx)))
+      canPayCostInst(state, p.ativo, attackCost(state, p.ativo, idx)))
     .map((idx) => ({ idx, custo: attackCost(state, p.ativo, idx) }))
     .filter(consomeTopo);
   let melhor = null;
@@ -1139,15 +1793,10 @@ function planoEstadioTopo(state, i) {
         if (valor < 50) return; // não garante ataque que preste
         // Fraqueza/Resistência como no attackScore, p/ comparar com
         // o melhor ataque que não lê o topo.
-        let dano = valor;
-        const tipo = tipoDoPokemon(cardDef(state, p.ativo.id));
-        const defOpp = opp.ativo ? cardDef(state, opp.ativo.id) : null;
-        if (defOpp?.weaknesses?.some((w) =>
-            canonicalEnergyType(w.type) === tipo)) dano *= 2;
-        if (defOpp?.resistances?.some((w) =>
-            canonicalEnergyType(w.type) === tipo)) {
-          dano = Math.max(0, dano - 30);
-        }
+        const dano = opp.ativo
+          ? danoEstimadoContraAlvo(state, i, p.ativo, atk.idx,
+              opp.ativo, 1 - i, valor)
+          : valor;
         const score = dano - (atk.custo?.length || 0) * 2;
         if (score > 5 && score >= melhorOutro &&
             (!melhor || score > melhor.score)) {
@@ -1166,30 +1815,42 @@ function planoEstadioTopo(state, i) {
 // recuo p/ o substituto pronto — o banco acumulava além do custo e
 // o Ativo passava o turno sem atacar. Com Energia sobrando na mão,
 // a habilidade usa normalmente (a compra do Teal Dance vale).
-function energiaMaoReservada(state, i, tipo) {
+function energiaMaoReservada(state, i, tipo, copias = null) {
   const p = state.jogadores[i];
   if (!p.ativo || p.energiaAnexada || isFirstPlayerFirstTurn(state, i) ||
       p.ativo.condicoes?.adormecido || p.ativo.condicoes?.paralisado) {
     return false;
   }
-  const naMao = p.mao.filter((id) => isBasicEnergyId(id) &&
+  // copias: quantas restariam na mão numa simulação (habilidade
+  // que anexa mais de uma por uso); sem isso, conta a mão real.
+  const naMao = copias ?? p.mao.filter((id) => isBasicEnergyId(id) &&
     (!tipo || energyTypeOf(state, id) === tipo)).length;
   if (!naMao || naMao > 1) return false;
-  const tiposAtivo = p.ativo.energias.map((e) => e.tipo);
+  // Básica da mão como unidade virtual: com Wild Growth ela
+  // vale 2 e pode destravar faltando 2; com Ignition já anexada
+  // (3 unidades) falta só 1 p/ custo 4. Contar cartas errava
+  // os dois lados e a habilidade comia a Energia reservada.
   const destravaAtivo = ataquesAvaliados(state, i, p.ativo).some((a) =>
-    a.faltam === 1 && a.score >= 35 &&
-    faltamParaCusto([...tiposAtivo, tipo || 'Colorless'], a.custo) === 0);
+    a.faltam > 0 && a.score >= 35 &&
+    faltamAtaque(state, i, p.ativo, a.custo,
+      [tipo || 'Colorless']) === 0);
   if (destravaAtivo) return true;
   const bancoPronto = melhorBancoPronto(state, i);
   const custo = retreatCost(state, p.ativo);
+  // Básica reservada vale 2 no recuo se for do tipo dobrado
+  // pelo Wild Growth (c12): falta de 2 também reserva.
+  const unidades = unidadesEnergiaAnexadas(state, p.ativo);
+  const valorExtra = tipo && tipo === tipoDobroEnergia(state, i)
+    ? 2 : 1;
   return Boolean(bancoPronto && !p.recuoUsado &&
     trocaParaAtacarVale(scoreAtivoAtual(state, i), bancoPronto.score) &&
-    Number.isFinite(custo) && custo === p.ativo.energias.length + 1);
+    Number.isFinite(custo) && unidades < custo &&
+    unidades + valorExtra >= custo);
 }
 // Alvo da Energia de habilidade que escolhe onde anexar (Ripening
 // Charge do Hydrapple): Ativo que precisa atacar/recuar primeiro,
 // depois banco a 1 do ataque, depois cura do Ativo.
-function alvoAnexarEnergiaHabilidade(state, i) {
+function alvoAnexarEnergiaHabilidade(state, i, tipoEnergia = null) {
   const p = state.jogadores[i];
   if (!p.ativo) return p.banco[0]?.uid;
   const bancoPronto = melhorBancoPronto(state, i);
@@ -1198,12 +1859,18 @@ function alvoAnexarEnergiaHabilidade(state, i) {
     (ataquesAvaliados(state, i, p.ativo)
       .some((a) => a.faltam > 0 && a.score >= 35) ||
      (bancoPronto && Number.isFinite(custo) &&
-      p.ativo.energias.length < custo));
+      unidadesEnergiaAnexadas(state, p.ativo) < custo));
   if (ativoPrecisa) return p.ativo.uid;
   let melhorBanco = null;
   for (const b of p.banco) {
     for (const a of ataquesAvaliados(state, i, b)) {
-      if (a.faltam === 1 && a.score >= 35 &&
+      // Destrava com esta Energia: faltando 2 com Wild Growth
+      // (Básica vale 2) também destrava, não só faltando 1.
+      const destrava = tipoEnergia
+        ? a.faltam > 0 &&
+          faltamAtaque(state, i, b, a.custo, [tipoEnergia]) === 0
+        : a.faltam === 1;
+      if (destrava && a.score >= 35 &&
           (!melhorBanco || a.score > melhorBanco.score)) {
         melhorBanco = { banco: b, score: a.score };
       }
@@ -1211,6 +1878,206 @@ function alvoAnexarEnergiaHabilidade(state, i) {
   }
   if (melhorBanco) return melhorBanco.banco.uid;
   return p.ativo.uid;
+}
+
+// Habilidade que anexa Energia Básica da mão num alvo escolhido
+// (Oricorio ex/Bellibolt/Emboar ilimitadas, Barbaracle, Ho-Oh,
+// Infernape/Magmortar): sem semear, o motor usa ops[0] (ou quem já
+// tem mais Energias, no Bellibolt) e a habilidade ilimitada empilha
+// a mão inteira ali, mesmo com o alvo já pagando o melhor ataque e
+// outro Pokémon precisando de 1 Energia p/ atacar (auditoria IA
+// 08, achado 5). A IA só usa se houver alvo que ainda precisa
+// daquela Energia p/ pagar ataque que vale a pena (ou o recuo do
+// Ativo), semeia esse alvo em cada anexação e para quando todos
+// os alvos já pagam; a cópia que destrava outro Pokémon na
+// anexação manual do turno fica reservada.
+const ANEXAR_MAO_ALVO = new Set([
+  'anexarEnergiaMao', 'anexarEnergiaMaoNome',
+  'anexarEnergiaMaoBancoTipo', 'anexarEnergiaMaoTipo',
+  'anexarEnergiaMaoTipoSeus', 'anexarEnergiaMaoTiposOpcionais',
+]);
+// Quanto anexar uma Energia deste tipo neste Pokémon ajuda agora:
+// destrava ataque que vale a pena > aproxima dele (evolução na mão
+// conta, com desconto) > paga/progride o recuo do Ativo p/ o
+// substituto pronto. null = já paga o que importa; não empilha.
+function valorAnexarEnergiaEm(state, i, inst, tipo, virtuais = []) {
+  const p = state.jogadores[i];
+  let melhor = null;
+  const avaliar = (avaliados, desconto) => {
+    for (const a of avaliados) {
+      if (a.score < 35) continue;
+      // Pool real: Prism flexível já cobre o específico, 1
+      // Grama com Wild Growth já paga GG — empilhar outra
+      // Básica ali não ajuda, mesmo faltando "1 carta".
+      const faltam = faltamAtaque(state, i, inst, a.custo,
+        virtuais, a.alvoId);
+      if (!faltam) continue; // já paga este ataque
+      if (faltamAtaque(state, i, inst, a.custo,
+          [...virtuais, tipo], a.alvoId) >= faltam) continue;
+      const valor = (faltam === 1 ? 1000 : 0) + a.score - desconto -
+        faltam * 30 + (inst === p.ativo ? 80 : 0);
+      if (melhor === null || valor > melhor) melhor = valor;
+    }
+  };
+  avaliar(ataquesAvaliados(state, i, inst), 0);
+  const nome = cardDef(state, inst.id)?.name;
+  for (const idMao of p.mao) {
+    const defEvo = cardDef(state, idMao);
+    if (defEvo?.category === 'Pokemon' && defEvo.evolveFrom === nome) {
+      avaliar(ataquesAvaliados(state, i,
+        { ...inst, id: idMao, condicoes: {}, naoPodeUsar: null }), 25);
+    }
+  }
+  if (inst === p.ativo && !p.recuoUsado) {
+    const custo = retreatCost(state, inst);
+    const bancoPronto = melhorBancoPronto(state, i);
+    // Virtuais são Básicas do tipo: a do tipo dobrado vale 2 no
+    // recuo (c12), como a que está sendo avaliada.
+    const dobro = tipoDobroEnergia(state, i);
+    const unidades = unidadesEnergiaAnexadas(state, inst) +
+      virtuais.reduce((soma, t) => soma + (t === dobro ? 2 : 1), 0);
+    if (Number.isFinite(custo) && unidades < custo && bancoPronto &&
+        (trocaParaAtacarVale(scoreAtivoAtual(state, i),
+          bancoPronto.score) || ativoCondenado(state, i))) {
+      const falta = custo - unidades;
+      const valor = (falta <= (tipo === dobro ? 2 : 1) ? 950 : 500) +
+        Math.min(bancoPronto.score, 200);
+      if (melhor === null || valor > melhor) melhor = valor;
+    }
+  }
+  return melhor;
+}
+// A última cópia deste tipo está reservada p/ a anexação manual
+// destravar outro Pokémon (Ativo/recuo via energiaMaoReservada, ou
+// quem o plano de Energia destravaria e não é alvo da habilidade)?
+function energiaReservadaOutroAlvo(state, i, tipo, alvos, alvo, copias) {
+  const p = state.jogadores[i];
+  if (copias > 1 || p.energiaAnexada) return false;
+  if (alvo !== p.ativo && energiaMaoReservada(state, i, tipo, copias)) {
+    return true;
+  }
+  const plano = planoEnergia(state, i);
+  // Só reserva se o plano usa a Básica deste tipo; se destrava
+  // com Especial da mão, a Básica está livre p/ a habilidade.
+  return Boolean(plano?.desbloqueia && plano.basica &&
+    plano.tipo === tipo && !alvos.includes(plano.inst));
+}
+// Fila de alvos semeada p/ uma utilização da habilidade, simulando
+// cada anexação (max/tipos): { fila } ou null se nenhuma anexação
+// ajuda agora (aí a IA nem usa a habilidade). Slot opcional sem
+// alvo útil/reservado pula ([]); slot obrigatório do motor sem
+// alvo útil vai p/ quem tem mais espaço, não p/ o padrão ops[0].
+function filaAnexarEnergiaMao(state, i, acao) {
+  const p = state.jogadores[i];
+  const doTipo = (x) => !acao.tipoPokemon ||
+    (cardDef(state, x.id)?.types || []).includes(acao.tipoPokemon);
+  let alvos; let slots; let opcional = false; let paraSemEnergia = true;
+  switch (acao.tipo) {
+    case 'anexarEnergiaMaoBancoTipo':
+      alvos = p.banco.filter(doTipo); slots = [acao.tipoEnergia]; break;
+    case 'anexarEnergiaMaoTipo':
+      alvos = allPokemon(p).filter(doTipo); slots = [acao.tipoEnergia];
+      break;
+    case 'anexarEnergiaMaoNome':
+      alvos = allPokemon(p).filter((x) => !acao.nomeContem ||
+        (cardDef(state, x.id)?.name || '').includes(acao.nomeContem));
+      if (acao.banco) alvos = alvos.filter((x) => p.banco.includes(x));
+      slots = Array(acao.max || 1).fill(acao.tipoEnergia);
+      break;
+    case 'anexarEnergiaMaoTipoSeus':
+      alvos = allPokemon(p).filter(doTipo);
+      slots = Array(acao.max || 1).fill(acao.tipoEnergia || null);
+      opcional = !acao.obrigatorio;
+      break;
+    case 'anexarEnergiaMao':
+      alvos = allPokemon(p).filter((x) =>
+        (acao.nomes || []).includes(cardDef(state, x.id)?.name));
+      slots = acao.tipos || []; paraSemEnergia = false;
+      break;
+    case 'anexarEnergiaMaoTiposOpcionais':
+      alvos = acao.nomesAlvo
+        ? allPokemon(p).filter((x) =>
+            acao.nomesAlvo.includes(cardDef(state, x.id)?.name))
+        : allPokemon(p);
+      slots = acao.tipos || []; opcional = true; paraSemEnergia = false;
+      break;
+    default: return null;
+  }
+  if (!alvos.length) return null;
+  const maoVirtual = [...p.mao];
+  const virtuais = new Map(); // uid -> tipos já simulados neste uso
+  const fila = [];
+  let uteis = 0;
+  for (const tipoSlot of slots) {
+    const tiposCandidatos = tipoSlot ? [tipoSlot]
+      : [...new Set(maoVirtual.filter(isBasicEnergyId)
+          .map((id) => energyTypeOf(state, id)))];
+    let melhor = null;
+    for (const tipo of tiposCandidatos) {
+      const copias = maoVirtual.filter((id) => isBasicEnergyId(id) &&
+        energyTypeOf(state, id) === tipo).length;
+      if (!copias) continue;
+      for (const alvo of alvos) {
+        const valor = valorAnexarEnergiaEm(state, i, alvo, tipo,
+          virtuais.get(alvo.uid) || []);
+        if (valor === null) continue;
+        if (!melhor || valor > melhor.valor) {
+          melhor = { alvo, tipo, valor, copias };
+        }
+      }
+    }
+    // Sem Energia deste slot na mão, o motor nem pede escolha:
+    // a fila não ganha entrada (senão desloca as próximas).
+    const temEnergiaSlot = tiposCandidatos.some((tipo) =>
+      maoVirtual.some((id) => isBasicEnergyId(id) &&
+        energyTypeOf(state, id) === tipo));
+    if (!temEnergiaSlot) {
+      if (paraSemEnergia) break;
+      continue;
+    }
+    let bloqueadoReserva = false;
+    if (melhor && energiaReservadaOutroAlvo(state, i, melhor.tipo,
+        alvos, melhor.alvo, melhor.copias)) {
+      melhor = null; // não consome a que destrava outro Pokémon
+      bloqueadoReserva = true;
+    }
+    if (!melhor && bloqueadoReserva && !opcional && !uteis) {
+      return null; // usar consumiria a Energia reservada
+    }
+    if (!melhor && !opcional) {
+      // Slot obrigatório sem alvo útil (ex.: 2ª do Ho-Oh, ou um
+      // tipo do Magmortar): semeia quem tem mais espaço p/
+      // recuo/potencial. Sem nenhuma anexação útil no uso
+      // inteiro, o retorno é null e a habilidade não é usada.
+      const tipo = tiposCandidatos.find((t) =>
+        maoVirtual.some((id) => isBasicEnergyId(id) &&
+          energyTypeOf(state, id) === t));
+      const alvo = [...alvos].sort((a, b) => {
+        const dobro = tipoDobroEnergia(state, i);
+        const espaco = (x) => Math.max(0, (retreatCost(state, x) || 0) -
+          unidadesEnergiaAnexadas(state, x) -
+          (virtuais.get(x.uid) || [])
+            .reduce((soma, t) => soma + (t === dobro ? 2 : 1), 0)) * 20 +
+          potencial(state, i, x) * 0.1 -
+          unidadesEnergiaAnexadas(state, x) * 5 +
+          (x === p.ativo ? 50 : 0);
+        return espaco(b) - espaco(a);
+      })[0];
+      melhor = { alvo, tipo, valor: -1 };
+    }
+    if (!melhor) {
+      if (!opcional) break; // 1º slot sem uso: nem usa a habilidade
+      fila.push([]); // opcional: pula este tipo
+      continue;
+    }
+    if (melhor.valor >= 0) uteis++;
+    fila.push([melhor.alvo.uid]);
+    virtuais.set(melhor.alvo.uid,
+      [...(virtuais.get(melhor.alvo.uid) || []), melhor.tipo]);
+    maoVirtual.splice(maoVirtual.findIndex((id) =>
+      isBasicEnergyId(id) && energyTypeOf(state, id) === melhor.tipo), 1);
+  }
+  return uteis ? { fila } : null;
 }
 
 function habilidadeUtil(state, i, inst, hab) {
@@ -1223,13 +2090,28 @@ function habilidadeUtil(state, i, inst, hab) {
       return false;
     }
     switch (acao.tipo) {
-      case 'comprar': return p.deck.length > 3;
+      case 'comprar':
+        // Freio de mão grande/deck-out (auditoria IA 08, achado
+        // 7): com mão de 31 cartas continuava comprando e
+        // acelerando o próprio deck-out. Mesmo freio do Treinador
+        // de compra (deck <= 10 e mão >= 7) + teto de mão enorme;
+        // uso normal (mão comum, deck folgado) não muda.
+        if (p.mao.length >= 14) return false;
+        if (p.deck.length <= 10 && p.mao.length >= 7) return false;
+        return p.deck.length > 8 || p.mao.length < 5;
       case 'curarSiMesmo': return inst.dano >= 30;
       case 'curarUmSeu': return allPokemon(p).some((x) => x.dano >= 40);
       case 'anexarEnergiaMao':
-        return acao.tipos.some((t) => p.mao.some((id) =>
-          energyTypeOf(state, id) === t && isBasicEnergyId(id)) &&
-          (inst === p.ativo || !energiaMaoReservada(state, i, t)));
+      case 'anexarEnergiaMaoNome':
+      case 'anexarEnergiaMaoBancoTipo':
+      case 'anexarEnergiaMaoTipo':
+      case 'anexarEnergiaMaoTipoSeus':
+      case 'anexarEnergiaMaoTiposOpcionais':
+        // Só usa se alguma anexação ajuda alvo que ainda precisa
+        // pagar ataque/recuo, sem consumir a Energia reservada
+        // p/ outro Pokémon (achado 5; alvo semeado em
+        // aiNextAction via filaAnexarEnergiaMao).
+        return Boolean(filaAnexarEnergiaMao(state, i, acao));
       case 'anexarEnergiaMaoTipoCurar':
         // Ripening Charge (Hydrapple): sem Energia na mão não faz
         // nada (antes caía no default e "usava" a habilidade vazia
@@ -1282,36 +2164,154 @@ function habilidadeUtil(state, i, inst, hab) {
       case 'moverEnergiaOutroSi': return false;
       case 'transformarEnergiasSiTipo': return false;
       case 'moverContadorNomeOutro': return false;
-      case 'anexarEnergiaMaoNome':
       case 'anexarEnergiaMaoSiComprar':
-      case 'anexarEnergiaMaoBancoTipo':
-      case 'anexarEnergiaMaoTipo':
-      case 'anexarEnergiaMaoTipoSeus':
-        // Anexa da mão (no banco/si mesmo): não consome a Energia
-        // reservada p/ o Ativo atacar/recuar neste turno.
+        // Teal Dance: anexa em si mesmo e compra; não consome a
+        // Energia reservada p/ o Ativo atacar/recuar neste turno.
         return p.mao.some((id) => isBasicEnergyId(id) &&
-          (!acao.tipoEnergia ||
-            energyTypeOf(state, id) === acao.tipoEnergia)) &&
-          ((inst === p.ativo &&
-            acao.tipo === 'anexarEnergiaMaoSiComprar') ||
+          energyTypeOf(state, id) === acao.tipoEnergia) &&
+          (inst === p.ativo ||
             !energiaMaoReservada(state, i, acao.tipoEnergia));
       case 'contadoresUmOponente': return allPokemon(opp).length > 0;
-      case 'comprarAte': return p.mao.length < acao.n;
+      case 'comprarAte': return p.mao.length < acao.n && p.deck.length > 6;
       case 'anexarEnergiaBasicaNomeMaoSi':
         return p.mao.some((id) => isBasicEnergyId(id) &&
           energyTypeOf(state, id) === acao.tipoEnergia) &&
           (inst === p.ativo ||
             !energiaMaoReservada(state, i, acao.tipoEnergia));
-      case 'anexarEnergiaMaoTiposOpcionais':
-        return acao.tipos.some((t) => p.mao.some((id) =>
-          isBasicEnergyId(id) && energyTypeOf(state, id) === t) &&
-          (inst === p.ativo || !energiaMaoReservada(state, i, t)));
       case 'olharTopoAnexarEnergias':
         return p.deck.length > 6 && (!acao.tipoPokemonAlvo ||
           allPokemon(p).some((x) =>
             (cardDef(state, x.id)?.types || [])
               .includes(acao.tipoPokemonAlvo)));
-      default: return true;
+      case 'contadoresUmOponenteNocauteiaSi': {
+        // Cursed Blast (Dusclops/Dusknoir): só se nocautear rende
+        // mais Prêmios do que entrega (ou fecha a partida), com
+        // substituto e sem entregar a vitória ao oponente.
+        const dano = (acao.n || 0) * 10;
+        const alvo = allPokemon(opp)
+          .filter((x) => remainingHp(state, x) <= dano)
+          .sort((a, b) => prizeValue(state, b) - prizeValue(state, a))[0];
+        if (!alvo) return false;
+        if (p.premios.length <= prizeValue(state, alvo)) return true;
+        return prizeValue(state, alvo) > prizeValue(state, inst) &&
+          opp.premios.length > prizeValue(state, inst) &&
+          (inst !== p.ativo || p.banco.length > 0);
+      }
+      case 'trocarAtivoProprioEOponente': {
+        const gust = avaliarGust(state, i);
+        const troca = melhorTrocaBanco(state, i);
+        return Boolean(gust?.ko && troca?.vale);
+      }
+      case 'oponenteEmbaralharMaoComprar':
+        return opp.mao.length > (acao.n || 3) + 2;
+      case 'contadoresSiDanoExtraTurno': {
+        if (!opp.ativo || inst !== p.ativo) return false;
+        if (remainingHp(state, inst) <= (acao.contadores || 0) * 10) {
+          return false;
+        }
+        const dano = danoContraAlvo(state, i, inst, opp.ativo);
+        const hp = remainingHp(state, opp.ativo);
+        return dano > 0 && dano < hp && dano + (acao.n || 0) >= hp;
+      }
+      case 'moverContadoresSeuParaOponente':
+        return allPokemon(p).some((x) => x.dano > 0) &&
+          allPokemon(opp).length > 0;
+      case 'condicaoOponente':
+        return Boolean(opp.ativo &&
+          !opp.ativo.condicoes?.[acao.condicao]);
+      case 'cadaJogadorComprar':
+        return p.deck.length > 4 && p.mao.length <= opp.mao.length;
+      case 'comprarEmbaralharSi':
+        return p.banco.length > 0 && p.deck.length > (acao.n || 3) + 2;
+      case 'revelarMaoOponenteBaixarBasicos':
+      case 'desevoluirOponente':
+        return false; // ajuda o oponente / sem ganho claro
+      case 'trocarBancoOponente':
+      case 'trocarBancoOponenteHpMax':
+        return Boolean(avaliarGust(state, i));
+      case 'trocarSiAtivoMoverEnergiasOutros': {
+        if (!p.banco.includes(inst) || !p.ativo) return false;
+        const score = melhorPagavel(state, i, inst)?.score ?? -20;
+        return trocaParaAtacarVale(scoreAtivoAtual(state, i), score);
+      }
+      case 'curarCadaSeu':
+      case 'curarAtivo':
+      case 'curarAtivoRecuperarCondicao':
+        return allPokemon(p).some((x) => x.dano >= 30) ||
+          Boolean(p.ativo &&
+            Object.keys(p.ativo.condicoes || {}).length);
+      case 'curarTudoEvolucoesDescartarEnergias':
+      case 'curarTudoAtivoTipoDescartarEnergias':
+        return allPokemon(p).some((x) => x.dano >= 80);
+      case 'anexarEnergiaMaoSiAte':
+      case 'anexarEnergiaMaoAtivoNome':
+        return p.mao.some((id) => isBasicEnergyId(id) &&
+          (!acao.tipoEnergia ||
+            energyTypeOf(state, id) === acao.tipoEnergia)) &&
+          !energiaMaoReservada(state, i, acao.tipoEnergia);
+      case 'anexarEnergiaBasicaDescarteSi':
+      case 'anexarEnergiaDescarteSi':
+      case 'anexarEnergiaNomeDescarteSi':
+      case 'anexarEnergiaDescarteTipoBanco':
+      case 'anexarEnergiaBasicaDescarteUmSeu':
+        return p.descarte.some((id) => isBasicEnergyId(id) &&
+          (!acao.tipoEnergia ||
+            energyTypeOf(state, id) === acao.tipoEnergia));
+      case 'anexarEnergiaBasicaTipoDeckSi':
+      case 'buscarEnergiaAnexarNome':
+      case 'buscarEnergiaDoisTiposAnexar':
+      case 'buscarEvolucaoNomeSi':
+      case 'buscarFerramentaAnexarSi':
+        return p.deck.length > 3;
+      case 'descartarTopoOponente':
+        return opp.deck.length > 0;
+      case 'contadoresMultiOponente':
+        return allPokemon(opp).length > 0;
+      case 'olharTopoPegarUmFundoOutro':
+      case 'buscarCartaTopoDeck':
+      case 'olharTopoAnexarEnergiaBasicaTipoFundo':
+      case 'olharTopoDescartarOpcional':
+        return p.deck.length > 4;
+      case 'recuperarNomeDescarte':
+        return p.descarte.some((id) =>
+          cardDef(state, id)?.name === acao.nome);
+      case 'recuperarBasicoHpDescarteBanco':
+        return p.banco.length < limiteBanco(state, i) &&
+          p.descarte.some((id) => isBasicPokemon(state, id));
+      case 'moedaEnergiaDefensorParaMao':
+      case 'moedaDescartarAleatoriaMaoOponente':
+      case 'moedasEmbaralharAleatoriasMaoOponente':
+      case 'moedaTrocarBancoOponenteCondicao':
+        return Boolean(opp.ativo?.energias.length || opp.mao.length);
+      case 'moedaEscolherCondicaoEntre':
+        return Boolean(opp.ativo && (acao.condicoes || [])
+          .some((c) => !opp.ativo.condicoes?.[c]));
+      case 'embaralharMaoOponenteFundoComprar':
+        return opp.mao.length > (acao.n || 4);
+      case 'descartarEstadioOpcional':
+        return Boolean(state.estadio);
+      case 'comprarSeAtivoExtra':
+        return p.deck.length > 3;
+      case 'evoluirSiDaMao':
+        return p.mao.some((id) =>
+          cardDef(state, id)?.evolveFrom ===
+            cardDef(state, inst.id)?.name);
+      case 'trocarSiPorNomeDeck':
+        return p.deck.some((id) =>
+          cardDef(state, id)?.name === acao.nome);
+      case 'embaralharSiNoDeck':
+        return p.banco.length > 0 && inst.dano >= 60;
+      case 'moedaBuscar':
+        return p.deck.length > 3;
+      case 'olharTopoAnexarEnergiaTipoSiRestoMao':
+        return p.deck.length > 4;
+      case 'buscarEnergiaBasicaTipoDescartar':
+        return p.deck.some((id) => isBasicEnergyId(id));
+      case 'colocarCartaMaoFundoDeck':
+      case 'trocarCartaMaoTopoDeck':
+      case 'descartarFundoDeckSiTopo':
+        return false; // sem plano claro, não queima a habilidade
+      default: return false;
     }
   }
   return true;
@@ -1429,8 +2429,14 @@ function aiNextActionInterna(state, i, opcoes = {}) {
     }
   }
   // 2) Evoluir quem puder, no alvo que mais ganha (nunca para uma
-  //    evolução sem nenhum ataque suportado).
-  {
+  //    evolução sem nenhum ataque suportado). Com Doce Raro +
+  //    Estágio 2 na mão, o Treinador vem antes: evoluir p/ o
+  //    Estágio 1 travaria o Doce Raro neste turno.
+  const doceRaroPronto = p.mao.some((id) =>
+    (effectDef(state, id)?.treinador?.acoes || [])
+      .some((a) => a.tipo === 'evoluirRaro')) &&
+    p.mao.some((id) => cardDef(state, id)?.stage === 'Stage2');
+  if (!doceRaroPronto) {
     let melhor = null;
     p.mao.forEach((id, k) => {
       for (const alvo of [p.ativo, ...p.banco].filter(Boolean)) {
@@ -1442,7 +2448,7 @@ function aiNextActionInterna(state, i, opcoes = {}) {
         if (!melhor || ganho > melhor.ganho) melhor = { k, alvo, ganho };
       }
     });
-    if (melhor) {
+    if (melhor && melhor.ganho > -15) {
       const r = acaoComEscolhaHumano(
         { tipoAcao: 'evoluiu', uid: melhor.alvo.uid, carta: p.mao[melhor.k] },
         (fila, extra) => evolve(state, i, melhor.k, melhor.alvo.uid,
@@ -1465,9 +2471,18 @@ function aiNextActionInterna(state, i, opcoes = {}) {
         // substituto (Mega Dragonite ex) — sem isso o motor usa o
         // Ativo/banco[0] por padrão.
         let choices = {};
-        if ((habs[h].acoes || [])
-            .some((a) => a.tipo === 'anexarEnergiaMaoTipoCurar')) {
-          choices = { fila: [[alvoAnexarEnergiaHabilidade(state, i)]] };
+        const acaoAnexarMao = (habs[h].acoes || [])
+          .find((a) => ANEXAR_MAO_ALVO.has(a.tipo));
+        const acaoCurar = (habs[h].acoes || [])
+          .find((a) => a.tipo === 'anexarEnergiaMaoTipoCurar');
+        if (acaoCurar) {
+          choices = { fila: [[alvoAnexarEnergiaHabilidade(
+            state, i, acaoCurar.tipoEnergia)]] };
+        } else if (acaoAnexarMao) {
+          // Alvo útil por anexação (achado 5): sem semear, o
+          // motor empilha no ops[0]/mais carregado.
+          const planoAnexar = filaAnexarEnergiaMao(state, i, acaoAnexarMao);
+          if (planoAnexar) choices = { fila: planoAnexar.fila };
         } else if ((habs[h].acoes || [])
             .some((a) => a.tipo === 'trocarAtivoProprio')) {
           const troca = melhorTrocaBanco(state, i);
@@ -1548,7 +2563,8 @@ function aiNextActionInterna(state, i, opcoes = {}) {
       const def = cardDef(state, id);
       if (!def || def.category !== 'Trainer' || !trainerSupported(state, id)) return;
       if (def.trainerType === 'Supporter' &&
-          (p.apoiadorUsado || isFirstPlayerFirstTurn(state, i))) return;
+          (p.apoiadorUsado || (isFirstPlayerFirstTurn(state, i) &&
+            !effectDef(state, id)?.treinador?.liberaPrimeiroTurno))) return;
       if (state._aiTreinadorFalho?.has(`${state.turno}:${id}`)) return;
       const avaliacao = avaliarTreinador(state, i, id);
       if (avaliacao.util && avaliacao.prioridade >= piloto.treinadorMin) candidatos.push({ k, id, ...avaliacao });
@@ -1560,6 +2576,7 @@ function aiNextActionInterna(state, i, opcoes = {}) {
       if (cand.trocaParaAtacar &&
           erroRecuoNesteTurno(state, i, piloto, rng)) continue;
       const choices = cand.alvo ? { alvo: cand.alvo }
+        : cand.filaEscolhas ? { fila: cand.filaEscolhas }
         : cand.alvoBanco ? { fila: [[cand.alvoBanco]] } : {};
       const rTreinador = acaoComEscolhaHumano(
         { tipoAcao: 'treinador', uid: cand.alvo || p.ativo?.uid,
@@ -1704,6 +2721,21 @@ export function aiResolvePending(state) {
   const i = pend.jogador;
   const p = state.jogadores[i];
   const opp = state.jogadores[1 - i];
+  if (pend.tipo === 'ordemCheckup') {
+    // C13: o motor já decide sozinho quando o próximo é IA; se o
+    // pendente vier de partida retomada, resolve pela vantagem.
+    resolvePending(state, melhorOrdemCheckup(state, i));
+    return;
+  }
+  if (pend.tipo === 'gatilhoHabilidade' && pend.aoNocaute) {
+    // Sandy Flapping (c11): critério simples — descartar o topo
+    // do deck do oponente não tem custo nem desvantagem
+    // conhecida, então usa; só pula com o deck dele vazio. (No
+    // fluxo normal o motor já resolve a IA na hora com o mesmo
+    // critério; aqui é p/ pendente retomado.)
+    resolvePending(state, opp.deck.length ? 'usar' : 'pular', {});
+    return;
+  }
   if (pend.tipo === 'gatilhoHabilidade') {
     // Avalia custo/benefício como habilidade ativada, em vez de
     // sempre usar; sem inst/hab identificável, pular é o seguro.
@@ -1726,7 +2758,12 @@ export function aiResolvePending(state) {
       if (atual.tipo === 'moverEnergiaKO') {
         const alvo = [...p.banco]
           .filter((b) => !atual.opcoes || atual.opcoes.includes(b.uid))
-          .sort((a, b) => b.energias.length - a.energias.length)[0];
+          .sort((a, b) => {
+            const falta = (x) => Math.min(9,
+              ...ataquesAvaliados(state, i, x).map((atk) => atk.faltam));
+            return falta(a) - falta(b) ||
+              potencial(state, i, b) - potencial(state, i, a);
+          })[0];
         resolvePending(state, alvo ? alvo.uid : 'pular');
       } else if (atual.tipo === 'buscarAoNocaute') {
         resolvePending(state,
@@ -1753,11 +2790,23 @@ export function aiResolvePending(state) {
   const opcoes = p.banco.filter((b) => !pend.opcoes || pend.opcoes.includes(b.uid));
   if (!opcoes.length) return;
   const tipoOpp = opp.ativo ? tipoDoPokemon(cardDef(state, opp.ativo.id)) : null;
+  const ameacaOpp = opp.ativo
+    ? danoPagavelMaximo(state, opp.ativo, null) : 0;
   const score = (inst) => {
     let s = potencial(state, i, inst);
     const def = cardDef(state, inst.id);
     if (tipoOpp && def?.weaknesses?.some((w) => canonicalEnergyType(w.type) === tipoOpp)) {
       s -= 30;
+    }
+    // Quem morre no próximo ataque entrega os Prêmios dele:
+    // promover o ex condenado em vez do fodder de 1 Prêmio é
+    // alimentar a corrida de Prêmios do oponente.
+    const danoRecebido = opp.ativo
+      ? danoPagavelMaximo(state, opp.ativo, inst) : 0;
+    if (danoRecebido >= remainingHp(state, inst)) {
+      s -= prizeValue(state, inst) * 260;
+    } else {
+      s -= prizeValue(state, inst) * 25;
     }
     if (pend.tipo === 'trocarAtivo') s += remainingHp(state, inst) * 0.3;
     return s;

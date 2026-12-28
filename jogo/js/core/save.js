@@ -56,8 +56,8 @@ export function normalizarPerfil(raw) {
   const base = defaultProfile();
   if (!raw || typeof raw !== 'object' || raw.versao !== SCHEMA_VERSION ||
       raw.tipo !== 'perfil') return base;
-  const cfg = raw.configuracoes && typeof raw.configuracoes === 'object'
-    ? raw.configuracoes : {};
+  const cfg = raw.configuracoes && typeof raw.configuracoes === 'object' &&
+      !Array.isArray(raw.configuracoes) ? raw.configuracoes : {};
   return {
     versao: SCHEMA_VERSION,
     tipo: 'perfil',
@@ -72,12 +72,18 @@ export function normalizarPerfil(raw) {
         normalizarMoedasPersonalizadas(cfg.moedasPersonalizadas),
       janela: normalizarConfigJanela(cfg.janela),
     },
-    decksLivres: Array.isArray(raw.decksLivres) ? raw.decksLivres : [],
+    // Só objetos: null/texto solto numa lista do perfil parcial
+    // derrubaria quem lê deck/carta personalizada no boot.
+    decksLivres: Array.isArray(raw.decksLivres)
+      ? raw.decksLivres.filter((d) => d && typeof d === 'object' &&
+          !Array.isArray(d)) : [],
     cartasPersonalizadas: Array.isArray(raw.cartasPersonalizadas)
-      ? raw.cartasPersonalizadas : [],
+      ? raw.cartasPersonalizadas.filter((d) => d &&
+          typeof d === 'object' && !Array.isArray(d)) : [],
     efeitosPersonalizados:
       raw.efeitosPersonalizados &&
-        typeof raw.efeitosPersonalizados === 'object'
+        typeof raw.efeitosPersonalizados === 'object' &&
+        !Array.isArray(raw.efeitosPersonalizados)
         ? raw.efeitosPersonalizados : {},
     ultimaCarreira: typeof raw.ultimaCarreira === 'string'
       ? raw.ultimaCarreira : null,
@@ -187,61 +193,276 @@ export function createCareerFile({ nome, nomeRival, tipo, starterDecks, colecaoP
   };
 }
 
-export function normalizarArquivoCarreira(raw) {
-  if (!raw || typeof raw !== 'object' || raw.versao !== SCHEMA_VERSION ||
-      raw.tipo !== 'carreira' || !raw.carreira ||
-      typeof raw.carreira !== 'object') return null;
-  const file = { ...raw, tipo: 'carreira', versao: SCHEMA_VERSION };
-  file.nome = String(raw.nome || '').trim() || 'Carreira';
-  delete file.jogador;
-  file.criadaEm = raw.criadaEm || raw.carreira.criadaEm || new Date().toISOString();
-  file.atualizadaEm = raw.atualizadaEm || file.criadaEm;
-  file.colecao = normalizeCollection(
-    raw.colecao && typeof raw.colecao === 'object' ? raw.colecao : {});
-  file.decksCarreira = Array.isArray(raw.decksCarreira) ? raw.decksCarreira : [];
-  // Campos do formato atual, normalizados na leitura.
-  file.desejadasManuais = normalizarDesejadasManuais(raw.desejadasManuais);
-  file.vitrineAvulsas = normalizarVitrine(raw.vitrineAvulsas);
-  // Id inválido/ausente vira nenhum deck ativo (ele escolhe na
-  // lista), nunca o primeiro em silêncio.
-  file.deckSelecionado = file.decksCarreira.some((d) => d.id === raw.deckSelecionado)
-    ? raw.deckSelecionado
-    : null;
-  // Histórico limitado às últimas 100 partidas: cada entrada guarda
-  // o deck do oponente p/ revanche/cópia; o teto evita save pesado.
-  file.historicoBatalhas = (Array.isArray(raw.historicoBatalhas)
-    ? raw.historicoBatalhas : []).slice(-100);
-  const c = file.carreira;
-  c.moedas = typeof c.moedas === 'number' ? c.moedas : 0;
-  c.pacotes = (Array.isArray(c.pacotes) ? c.pacotes : [])
-    .filter((p) => p && p.colecao && p.quantidade > 0)
-    .map((p) => ({ colecao: p.colecao, quantidade: p.quantidade, origem: p.origem || 'guardado' }));
-  c.medalhas = Array.isArray(c.medalhas) ? c.medalhas : [];
-  c.estatisticas = c.estatisticas || { vitorias: 0, derrotas: 0 };
-  if (!c.estatisticasDificuldade || typeof c.estatisticasDificuldade !== 'object') {
-    c.estatisticasDificuldade = {};
+// ---------- Normalização defensiva do arquivo de carreira ----------
+// O save viaja entre versões/máquinas e pode vir truncado ou editado
+// à mão: normalizarArquivoCarreira NUNCA lança. Entrada que não é do
+// schema atual devolve null (sem reintroduzir compatibilidade com
+// saves antigos); dentro do schema atual, campo malformado é
+// saneado/descartado e o resto da carreira é preservado — um deck
+// null ou um rival texto não podem derrubar a abertura do jogo nem
+// as outras carreiras. Nada aqui muta a entrada (cópias novas), p/
+// objeto congelado também não lançar.
+const ehObjeto = (v) => Boolean(v) && typeof v === 'object' &&
+  !Array.isArray(v);
+const textoValido = (v) => (typeof v === 'string' && v.trim() ? v : null);
+// Moedas/pacotes/contadores: inteiro >= 0 e finito. Fracionário
+// arredonda p/ baixo (2,5 pacotes = 2), negativo/NaN/Infinity/texto
+// viram o padrão — nunca fração nem saldo negativo no save.
+function inteiroNaoNegativo(valor, padrao = 0) {
+  // Teto seguro: 1e21 pacotes não decrementava ao abrir (1e21 - 1
+  // === 1e21, pacote infinito) e 1e308 moedas somava p/ Infinity,
+  // que o JSON grava null e a leitura seguinte zera o saldo.
+  return typeof valor === 'number' && Number.isFinite(valor)
+    ? Math.min(Number.MAX_SAFE_INTEGER, Math.max(0, Math.floor(valor)))
+    : padrao;
+}
+const dataValida = (v) => (typeof v === 'string' &&
+  !Number.isNaN(Date.parse(v)) ? v : null);
+const listaIds = (v) => (Array.isArray(v)
+  ? [...new Set(v.filter((id) => textoValido(id)))] : []);
+
+// Entradas de deck [{ id, quantidade }] mescladas por id, sem zeros
+// nem entradas inválidas (null, texto solto vira 1 cópia daquele id,
+// quantidade fracionária/negativa/não finita cai fora ou arredonda).
+function normalizarEntradasCartas(cartas) {
+  const porId = new Map();
+  for (const e of Array.isArray(cartas) ? cartas : []) {
+    const id = typeof e === 'string' ? e : (ehObjeto(e) ? e.id : null);
+    const quantidade = typeof e === 'string'
+      ? 1 : inteiroNaoNegativo(ehObjeto(e) ? e.quantidade : null);
+    if (!textoValido(id) || !quantidade) continue;
+    const anterior = porId.get(id);
+    if (anterior) anterior.quantidade += quantidade;
+    else porId.set(id, { ...(ehObjeto(e) ? e : {}), id, quantidade });
   }
-  if (!c.primeirasVitorias || typeof c.primeirasVitorias !== 'object') {
-    c.primeirasVitorias = {};
-  }
-  if (!c.ultimoArquetipo || typeof c.ultimoArquetipo !== 'object') {
-    c.ultimoArquetipo = {};
-  }
-  if (typeof c.ultimoNomeIA !== 'string' || !c.ultimoNomeIA.trim()) {
-    c.ultimoNomeIA = null;
-  }
-  if (c.rival) {
-    if (typeof c.rival.pacotesCredito !== 'number') c.rival.pacotesCredito = 0;
-    c.rival.inventario = normalizeCollection(c.rival.inventario || {});
-    c.rival.excedentes = normalizeCollection(c.rival.excedentes || {});
-    if (!Array.isArray(c.rival.historicoPacotes)) c.rival.historicoPacotes = [];
-    if (!Array.isArray(c.rival.mudancasDeck)) c.rival.mudancasDeck = [];
-    if (typeof c.rival.pacotesAbertos !== 'number') {
-      c.rival.pacotesAbertos = c.rival.historicoPacotes.length;
+  return [...porId.values()];
+}
+
+function normalizarEstatisticas(valor) {
+  const base = ehObjeto(valor) ? valor : {};
+  return {
+    ...base,
+    vitorias: inteiroNaoNegativo(base.vitorias),
+    derrotas: inteiroNaoNegativo(base.derrotas),
+  };
+}
+
+// Decks da carreira: só objetos; id ausente/inválido/repetido ganha
+// id novo determinístico (o deck e as cartas se preservam, a
+// seleção continua apontando p/ o primeiro com aquele id). Campos
+// aditivos ausentes continuam ausentes (capa/energiasAuto/autoDeck);
+// presentes e malformados são saneados.
+function normalizarDecksCarreira(decks) {
+  const objetos = (Array.isArray(decks) ? decks : []).filter(ehObjeto);
+  const idsUsados = new Set(objetos
+    .map((d) => d.id).filter((id) => textoValido(id)));
+  const idsVistos = new Set();
+  let recuperados = 0;
+  return objetos.map((deck) => {
+    const saida = { ...deck };
+    if (!textoValido(saida.id) || idsVistos.has(saida.id)) {
+      do {
+        recuperados++;
+        saida.id = recuperados === 1
+          ? 'deck-recuperado' : `deck-recuperado-${recuperados}`;
+      } while (idsUsados.has(saida.id));
+      idsUsados.add(saida.id);
     }
-    c.rival.estatisticas = c.rival.estatisticas || { vitorias: 0, derrotas: 0 };
-    if (!Array.isArray(c.rival.deck)) c.rival.deck = [];
+    idsVistos.add(saida.id);
+    saida.nome = typeof deck.nome === 'string' ? deck.nome : '';
+    saida.cartas = normalizarEntradasCartas(deck.cartas);
+    if ('energiasAuto' in saida) saida.energiasAuto = listaIds(deck.energiasAuto);
+    if ('ordemEnergiasBasicas' in saida) {
+      saida.ordemEnergiasBasicas = listaIds(deck.ordemEnergiasBasicas);
+    }
+    if ('capa' in saida) saida.capa = textoValido(deck.capa);
+    if ('autoDeck' in saida) {
+      if (ehObjeto(deck.autoDeck)) {
+        saida.autoDeck = { ...deck.autoDeck,
+          tipos: listaIds(deck.autoDeck.tipos) };
+        if (!['padrao', 'expandido'].includes(saida.autoDeck.formato)) {
+          delete saida.autoDeck.formato;
+        }
+      } else delete saida.autoDeck;
+    }
+    return saida;
+  });
+}
+
+// Histórico de batalhas: só entradas objeto, com os campos que a
+// tela de Histórico/revanche/nomes da IA leem saneados (deck do
+// oponente, recompensa, data) — entrada null não quebra mais nada.
+function normalizarHistoricoBatalhas(historico) {
+  const entradas = (Array.isArray(historico) ? historico : [])
+    .filter(ehObjeto)
+    .map((h) => {
+      const saida = { ...h, vitoria: Boolean(h.vitoria),
+        data: dataValida(h.data),
+        nomeOponente: textoValido(h.nomeOponente),
+        deckOponente: normalizarEntradasCartas(h.deckOponente) };
+      for (const campo of ['tipo', 'motivo', 'dificuldade', 'faixa',
+        'tipoOponente', 'tipoPedido', 'arquetipo', 'colecaoTema',
+        'competitivoId']) {
+        if (campo in saida) saida[campo] = textoValido(h[campo]);
+      }
+      if ('recompensa' in saida) {
+        saida.recompensa = ehObjeto(h.recompensa) ? {
+          ...h.recompensa,
+          moedas: inteiroNaoNegativo(h.recompensa.moedas),
+          pacotes: inteiroNaoNegativo(h.recompensa.pacotes),
+          promoId: textoValido(h.recompensa.promoId),
+          cartaOponenteId: textoValido(h.recompensa.cartaOponenteId),
+        } : null;
+      }
+      return saida;
+    });
+  // Limitado às últimas 100 partidas: cada entrada guarda o deck do
+  // oponente p/ revanche/cópia; o teto evita save pesado.
+  return entradas.slice(-100);
+}
+
+function normalizarRivalSalvo(rival) {
+  // Rival que não é objeto (texto, número, lista) não tem conserto
+  // seguro: vira null e validateCareerFile rejeita a carreira, que
+  // o boot ignora sem apagar o arquivo.
+  if (!ehObjeto(rival)) return null;
+  const historicoPacotes = (Array.isArray(rival.historicoPacotes)
+    ? rival.historicoPacotes : []).filter(ehObjeto).map((p) => {
+    const saida = { ...p };
+    // cartas guarda uma entrada por cópia (repetição é o formato);
+    // novas/relevantes são ids únicos; descartadas são objetos
+    // { id, variante, quantidade } (rivalReceivePack, packs.js).
+    if ('cartas' in saida) {
+      saida.cartas = (Array.isArray(p.cartas) ? p.cartas : [])
+        .filter((id) => textoValido(id));
+    }
+    for (const campo of ['novas', 'relevantes']) {
+      if (campo in saida) saida[campo] = listaIds(p[campo]);
+    }
+    if ('descartadas' in saida) {
+      saida.descartadas = (Array.isArray(p.descartadas)
+        ? p.descartadas : [])
+        .filter((d) => ehObjeto(d) && textoValido(d.id) &&
+          inteiroNaoNegativo(d.quantidade) > 0)
+        .map((d) => ({ ...d,
+          variante: ['normal', 'reverse', 'foil'].includes(d.variante)
+            ? d.variante : 'normal',
+          quantidade: inteiroNaoNegativo(d.quantidade) }));
+    }
+    if ('itens' in saida) {
+      saida.itens = (Array.isArray(p.itens) ? p.itens : [])
+        .filter((i) => ehObjeto(i) && textoValido(i.id))
+        .map((i) => ({ ...i,
+          variante: ['normal', 'reverse', 'foil'].includes(i.variante)
+            ? i.variante : 'normal' }));
+    }
+    return saida;
+  });
+  const estatisticas = normalizarEstatisticas(rival.estatisticas);
+  for (const campo of ['pacotesAbertos', 'cartasRecebidas',
+    'cartasNovas', 'excedentesGerados', 'trocas']) {
+    if (campo in estatisticas) {
+      estatisticas[campo] = inteiroNaoNegativo(estatisticas[campo]);
+    }
   }
+  const saida = {
+    ...rival,
+    nome: textoValido(rival.nome) || 'Rival',
+    inventario: normalizeCollection(
+      ehObjeto(rival.inventario) ? rival.inventario : {}),
+    excedentes: normalizeCollection(
+      ehObjeto(rival.excedentes) ? rival.excedentes : {}),
+    historicoPacotes,
+    mudancasDeck: (Array.isArray(rival.mudancasDeck)
+      ? rival.mudancasDeck : []).filter(ehObjeto).map((m) => ({ ...m })),
+    pacotesCredito: inteiroNaoNegativo(rival.pacotesCredito),
+    pacotesAbertos: inteiroNaoNegativo(rival.pacotesAbertos,
+      historicoPacotes.length),
+    estatisticas,
+    deck: normalizarEntradasCartas(rival.deck),
+  };
+  if ('historicoTrocas' in saida) {
+    saida.historicoTrocas = (Array.isArray(rival.historicoTrocas)
+      ? rival.historicoTrocas : []).filter(ehObjeto).map((t) => ({ ...t }));
+  }
+  if ('deckAnterior' in saida) {
+    saida.deckAnterior = Array.isArray(rival.deckAnterior)
+      ? normalizarEntradasCartas(rival.deckAnterior) : null;
+  }
+  if ('deckEscolhido' in saida && !ehObjeto(rival.deckEscolhido)) {
+    delete saida.deckEscolhido;
+  } else if (ehObjeto(rival.deckEscolhido)) {
+    saida.deckEscolhido = { ...rival.deckEscolhido };
+  }
+  if ('reavaliacaoPendente' in saida) {
+    saida.reavaliacaoPendente = rival.reavaliacaoPendente !== false;
+  }
+  if ('reavaliacaoGatilho' in saida) {
+    saida.reavaliacaoGatilho = textoValido(rival.reavaliacaoGatilho);
+  }
+  return saida;
+}
+
+export function normalizarArquivoCarreira(raw) {
+  if (!ehObjeto(raw) || raw.versao !== SCHEMA_VERSION ||
+      raw.tipo !== 'carreira' || !ehObjeto(raw.carreira)) return null;
+  const bruto = raw.carreira;
+  const criadaEm = dataValida(raw.criadaEm) || dataValida(bruto.criadaEm) ||
+    new Date().toISOString();
+  const decksCarreira = normalizarDecksCarreira(raw.decksCarreira);
+  const carreira = {
+    ...bruto,
+    moedas: inteiroNaoNegativo(bruto.moedas),
+    pacotes: (Array.isArray(bruto.pacotes) ? bruto.pacotes : [])
+      .filter((p) => ehObjeto(p) && textoValido(p.colecao) &&
+        inteiroNaoNegativo(p.quantidade) > 0)
+      .map((p) => ({ ...p, colecao: p.colecao,
+        quantidade: inteiroNaoNegativo(p.quantidade),
+        origem: textoValido(p.origem) || 'guardado' })),
+    medalhas: (Array.isArray(bruto.medalhas) ? bruto.medalhas : [])
+      .filter((m) => textoValido(m) || ehObjeto(m))
+      .map((m) => (ehObjeto(m) ? { ...m } : m)),
+    estatisticas: normalizarEstatisticas(bruto.estatisticas),
+    estatisticasDificuldade: Object.fromEntries(
+      Object.entries(ehObjeto(bruto.estatisticasDificuldade)
+        ? bruto.estatisticasDificuldade : {})
+        .map(([chave, valor]) => [chave, normalizarEstatisticas(valor)])),
+    primeirasVitorias: Object.fromEntries(
+      Object.entries(ehObjeto(bruto.primeirasVitorias)
+        ? bruto.primeirasVitorias : {})
+        .filter(([, valor]) => Boolean(valor))
+        .map(([chave]) => [chave, true])),
+    ultimoArquetipo: Object.fromEntries(
+      Object.entries(ehObjeto(bruto.ultimoArquetipo)
+        ? bruto.ultimoArquetipo : {})
+        .filter(([, valor]) => textoValido(valor))),
+    ultimoNomeIA: textoValido(bruto.ultimoNomeIA),
+    rival: normalizarRivalSalvo(bruto.rival),
+  };
+  if ('criadaEm' in carreira) {
+    carreira.criadaEm = dataValida(bruto.criadaEm) || criadaEm;
+  }
+  const file = {
+    ...raw,
+    tipo: 'carreira',
+    versao: SCHEMA_VERSION,
+    nome: textoValido(raw.nome)?.trim() || 'Carreira',
+    criadaEm,
+    atualizadaEm: dataValida(raw.atualizadaEm) || criadaEm,
+    carreira,
+    colecao: normalizeCollection(ehObjeto(raw.colecao) ? raw.colecao : {}),
+    // Campos do formato atual, normalizados na leitura.
+    desejadasManuais: normalizarDesejadasManuais(raw.desejadasManuais),
+    vitrineAvulsas: normalizarVitrine(raw.vitrineAvulsas),
+    decksCarreira,
+    // Id inválido/ausente vira nenhum deck ativo (ele escolhe na
+    // lista), nunca o primeiro em silêncio.
+    deckSelecionado: decksCarreira.some((d) => d.id === raw.deckSelecionado)
+      ? raw.deckSelecionado
+      : null,
+    historicoBatalhas: normalizarHistoricoBatalhas(raw.historicoBatalhas),
+  };
+  delete file.jogador;
   return file;
 }
 
@@ -251,30 +472,32 @@ export function validateCareerFile(file) {
   if (file.versao !== SCHEMA_VERSION) errors.push('Versão de save não suportada');
   if (file.tipo !== 'carreira') errors.push('Carreira com tipo inválido');
   const c = file.carreira;
-  if (!c || typeof c !== 'object') {
+  if (!ehObjeto(c)) {
     errors.push('Falta "carreira"');
     return errors;
   }
   if (!STARTER_TYPES.includes(c.tipoInicial)) errors.push('Carreira com tipoInicial inválido');
-  if (typeof c.moedas !== 'number' || c.moedas < 0) errors.push('Carreira com moedas inválidas');
-  if (!c.rival || c.rival.tipo !== rivalTypeFor(c.tipoInicial)) {
+  if (!Number.isInteger(c.moedas) || c.moedas < 0) errors.push('Carreira com moedas inválidas');
+  if (!ehObjeto(c.rival) || c.rival.tipo !== rivalTypeFor(c.tipoInicial)) {
     errors.push('Rival não está com o tipo forte contra o tipo inicial');
   }
   return errors;
 }
 
 export function careerSummary(file, arquivo) {
-  const c = file.carreira || {};
+  const c = ehObjeto(file?.carreira) ? file.carreira : {};
+  const estatisticas = ehObjeto(c.estatisticas) ? c.estatisticas : {};
   return {
     arquivo,
-    nome: file.nome || arquivo,
+    nome: textoValido(file?.nome) || arquivo,
     tipoInicial: c.tipoInicial || null,
-    moedas: c.moedas || 0,
-    pacotes: (c.pacotes || []).reduce((s, p) => s + (p.quantidade || 0), 0),
-    criadaEm: file.criadaEm || null,
-    atualizadaEm: file.atualizadaEm || file.criadaEm || null,
-    vitorias: c.estatisticas?.vitorias || 0,
-    derrotas: c.estatisticas?.derrotas || 0,
+    moedas: inteiroNaoNegativo(c.moedas),
+    pacotes: (Array.isArray(c.pacotes) ? c.pacotes : [])
+      .reduce((s, p) => s + inteiroNaoNegativo(p?.quantidade), 0),
+    criadaEm: file?.criadaEm || null,
+    atualizadaEm: file?.atualizadaEm || file?.criadaEm || null,
+    vitorias: inteiroNaoNegativo(estatisticas.vitorias),
+    derrotas: inteiroNaoNegativo(estatisticas.derrotas),
   };
 }
 
@@ -322,50 +545,83 @@ export function applyBattleReward(careerFile, {
   // Desistir/abandonar: recompensa ZERO (sem moedas, sem pacote, sem
   // espelhar pacote para o rival) — senão dá para farmar entrando e
   // desistindo. Derrota jogada até o fim continua pagando.
-  const recompensa = desistiu ? { moedas: 0, pacotes: 0 }
-    : recompensaPronta ? { moedas: recompensaPronta.moedas || 0,
-        pacotes: recompensaPronta.pacotes || 0 }
+  // Saneada: recompensa negativa/fracionária/NaN nunca negativa o
+  // saldo, gera pacote fracionário nem crédito fracionário do rival.
+  const bruta = desistiu ? { moedas: 0, pacotes: 0 }
+    : recompensaPronta ? recompensaPronta
     : vitoria ? tabela.vitoria : tabela.derrota;
+  const recompensa = {
+    moedas: inteiroNaoNegativo(bruta.moedas),
+    pacotes: inteiroNaoNegativo(bruta.pacotes),
+  };
   const c = careerFile.carreira;
-  // Save antigo/incompleto nunca pode derrubar o fim da partida.
-  if (typeof c.moedas !== 'number') c.moedas = 0;
+  // Save antigo/incompleto nunca pode derrubar o fim da partida:
+  // saldo NaN/Infinity/texto/negativo volta a inteiro >= 0 (NaN
+  // gravava null no JSON e apagava as moedas na leitura seguinte).
+  c.moedas = inteiroNaoNegativo(c.moedas);
   if (!Array.isArray(c.pacotes)) c.pacotes = [];
-  c.moedas += recompensa.moedas;
+  c.moedas = Math.min(Number.MAX_SAFE_INTEGER,
+    c.moedas + recompensa.moedas);
   // Pacote ganho em batalha: coleção aleatória do formato Padrão
   // (comprando é que o jogador escolhe a coleção; os iniciais são da
   // coleção mais nova). Hoje só há uma coleção importada.
-  const opcoes = (colecoesPadrao && colecoesPadrao.length) ? colecoesPadrao : [colecaoPacotes];
-  const colecaoDoPacote = opcoes[Math.min(opcoes.length - 1, Math.floor(rng() * opcoes.length))];
+  const opcoes = (Array.isArray(colecoesPadrao) ? colecoesPadrao : [])
+    .filter((id) => textoValido(id));
+  if (!opcoes.length && textoValido(colecaoPacotes)) {
+    opcoes.push(colecaoPacotes);
+  }
+  const sorteio = Number(rng());
+  const indice = Number.isFinite(sorteio)
+    ? Math.max(0, Math.min(opcoes.length - 1,
+        Math.floor(sorteio * opcoes.length))) : 0;
+  const colecaoDoPacote = opcoes[indice] || null;
   // Coleção de cada pacote ganho (tema/especial já resolvidos na
   // recompensaPronta); sem lista, todos da mesma coleção sorteada.
+  // Pacote sem coleção resolvível não é creditado (a entrada sem
+  // colecao sumia na normalização e o jogador perdia o pacote em
+  // silêncio, com o rival espelhado mesmo assim).
   const colecoesDosPacotes = recompensa.pacotes > 0
     ? Array.from({ length: recompensa.pacotes }, (_, k) =>
-        recompensaPronta?.colecoesPacotes?.[k] || colecaoDoPacote)
+        textoValido(recompensaPronta?.colecoesPacotes?.[k]) ||
+        colecaoDoPacote)
+        .filter((id) => textoValido(id))
     : [];
+  recompensa.pacotes = colecoesDosPacotes.length;
   for (const colecao of colecoesDosPacotes) {
-    const entrada = c.pacotes.find((p) => p.colecao === colecao && p.origem === 'batalha');
-    if (entrada) entrada.quantidade += 1;
-    else c.pacotes.push({ colecao, quantidade: 1, origem: 'batalha' });
+    const entrada = c.pacotes.find((p) => p && p.colecao === colecao && p.origem === 'batalha');
+    if (entrada) {
+      entrada.quantidade = Math.min(Number.MAX_SAFE_INTEGER,
+        inteiroNaoNegativo(entrada.quantidade) + 1);
+    } else c.pacotes.push({ colecao, quantidade: 1, origem: 'batalha' });
   }
-  if (recompensa.pacotes > 0 && c.rival) {
+  if (c.rival && typeof c.rival === 'object') {
     // Espelho p/ o rival: mesmo número de pacotes; ao abrir cada um,
-    // ele abre da mesma coleção (fluxo da tela de pacotes).
-    c.rival.pacotesCredito = (c.rival.pacotesCredito || 0) + recompensa.pacotes;
+    // ele abre da mesma coleção (fluxo da tela de pacotes). Crédito
+    // texto/NaN saneado sempre (antes '2' + 1 virava '21').
+    c.rival.pacotesCredito = Math.min(Number.MAX_SAFE_INTEGER,
+      inteiroNaoNegativo(c.rival.pacotesCredito) + recompensa.pacotes);
   }
   // Bônus único de primeira vitória por dificuldade+tipo (v0.11).
   let bonusPrimeiraVitoria = 0;
   if (vitoria && !desistiu && chaveDificuldade) {
-    c.primeirasVitorias = c.primeirasVitorias || {};
+    if (!ehObjeto(c.primeirasVitorias)) c.primeirasVitorias = {};
     if (!c.primeirasVitorias[chaveDificuldade]) {
       c.primeirasVitorias[chaveDificuldade] = true;
       bonusPrimeiraVitoria = BONUS_PRIMEIRA_VITORIA;
-      c.moedas += bonusPrimeiraVitoria;
+      c.moedas = Math.min(Number.MAX_SAFE_INTEGER,
+        c.moedas + bonusPrimeiraVitoria);
     }
   }
   if (dificuldade && !desistiu) {
-    c.estatisticasDificuldade = c.estatisticasDificuldade || {};
-    const ed = c.estatisticasDificuldade[dificuldade] ||
-      (c.estatisticasDificuldade[dificuldade] = { vitorias: 0, derrotas: 0 });
+    if (!ehObjeto(c.estatisticasDificuldade)) {
+      c.estatisticasDificuldade = {};
+    }
+    const ed = ehObjeto(c.estatisticasDificuldade[dificuldade])
+      ? c.estatisticasDificuldade[dificuldade]
+      : (c.estatisticasDificuldade[dificuldade] =
+          { vitorias: 0, derrotas: 0 });
+    ed.vitorias = inteiroNaoNegativo(ed.vitorias);
+    ed.derrotas = inteiroNaoNegativo(ed.derrotas);
     if (vitoria) ed.vitorias++; else ed.derrotas++;
   }
   // Promo de recompensa (v0.12.2): só vitória jogada até o fim;
@@ -382,19 +638,25 @@ export function applyBattleReward(careerFile, {
       [{ id: cartaOponenteCreditada, variante: 'normal',
         quantidade: 1 }]).colecao;
   }
-  c.estatisticas = c.estatisticas || { vitorias: 0, derrotas: 0 };
-  if (!c.estatisticasDificuldade || typeof c.estatisticasDificuldade !== 'object') {
+  if (!ehObjeto(c.estatisticas)) {
+    c.estatisticas = { vitorias: 0, derrotas: 0 };
+  }
+  c.estatisticas.vitorias = inteiroNaoNegativo(c.estatisticas.vitorias);
+  c.estatisticas.derrotas = inteiroNaoNegativo(c.estatisticas.derrotas);
+  if (!ehObjeto(c.estatisticasDificuldade)) {
     c.estatisticasDificuldade = {};
   }
-  if (!c.primeirasVitorias || typeof c.primeirasVitorias !== 'object') {
-    c.primeirasVitorias = {};
-  }
-  if (!c.ultimoArquetipo || typeof c.ultimoArquetipo !== 'object') {
-    c.ultimoArquetipo = {};
-  }
+  if (!ehObjeto(c.primeirasVitorias)) c.primeirasVitorias = {};
+  if (!ehObjeto(c.ultimoArquetipo)) c.ultimoArquetipo = {};
   if (vitoria) c.estatisticas.vitorias++; else c.estatisticas.derrotas++;
   if (tipoBatalha === 'rival' && c.rival) {
-    c.rival.estatisticas = c.rival.estatisticas || { vitorias: 0, derrotas: 0 };
+    if (!ehObjeto(c.rival.estatisticas)) {
+      c.rival.estatisticas = { vitorias: 0, derrotas: 0 };
+    }
+    c.rival.estatisticas.vitorias =
+      inteiroNaoNegativo(c.rival.estatisticas.vitorias);
+    c.rival.estatisticas.derrotas =
+      inteiroNaoNegativo(c.rival.estatisticas.derrotas);
     if (vitoria) c.rival.estatisticas.derrotas++;
     else if (!desistiu) c.rival.estatisticas.vitorias++;
   }

@@ -25,16 +25,19 @@
 
 import {
   montarDeckRival, montarDeckCompetitivoRival, energiaBasicaDoTipo,
+  FIDELIDADE_MINIMA_COMPETITIVO_RIVAL,
 } from './rival.js';
 import { validateDeck, isBasicEnergyEntry } from './decks.js';
 import { canonicalEnergyType } from './energy.js';
 import { collectionCount } from './packs.js';
-import { avaliarDeck } from './especialista.js';
+import { avaliarDeck, pokemonUtilizavelNoDeck } from './especialista.js';
+import { cartaProibidaIA } from './ia-proibidas.js';
 import { capaPrincipalCopiada, capaDoDeck } from './deckbuilder.js';
 import { cardFormats, deckBadge } from './format.js';
 
 // Elementos possíveis, na ordem da tela. O pop-up só OFERECE os
-// que fecham deck válido com a coleção atual no formato escolhido
+// com pelo menos 6 Básicos utilizáveis (d3) que fecham deck válido
+// com a coleção atual no formato escolhido
 // (tiposAutoDeckDisponiveis): sem carta Fada, Fada nem aparece.
 export const TIPOS_AUTO_DECK = [
   'Grass', 'Fire', 'Water', 'Lightning', 'Psychic', 'Fighting',
@@ -46,6 +49,20 @@ const TIPOS_COM_ENERGIA_BASICA = [
 ];
 const ENERGIA_BASICA = Object.fromEntries(
   TIPOS_COM_ENERGIA_BASICA.map((t) => [t, energiaBasicaDoTipo(t)]));
+
+// Molde competitivo x genérico no auto-deck (d2, 2026-12-28):
+// fidelidade alta (>= 0,75 da lista na mão) faz o molde vencer
+// mesmo avaliando um pouco abaixo do genérico — a consistência de
+// Treinador da lista real não aparece na força bruta —, mas só com
+// força mínima: a força do molde já descontada a infidelidade
+// precisa ser pelo menos 70% da força do genérico. Molde fraco/
+// stall com fidelidade alta (ex.: Toucannon ~580 contra genérico
+// ~1500) não vence mais só por ser fiel à lista; abaixo do piso
+// ele só vence pela regra de sempre, avaliando mais que o
+// genérico. A origem continua interna (campo origem da montagem),
+// sem aparecer na tela.
+export const FIDELIDADE_ALTA_MOLDE_AUTO_DECK = 0.75;
+export const FORCA_MINIMA_RELATIVA_MOLDE_AUTO_DECK = 0.7;
 
 export function normalizarTiposAutoDeck(tipos) {
   const saida = [];
@@ -311,15 +328,66 @@ export function listaCompetitivaServeAutoDeck(lista, tipos, {
 // Monta o auto-deck: genérico do Rival sempre; molde competitivo
 // quando há lista dos elementos e ele já tem boa parte dela
 // (fidelidade >= 0,5) e o resultado avalia melhor que o genérico
-// já descontada a parte que não veio da lista. Nunca inventa
-// carta: só coleção + Energia Básica grátis. Sem Básico dos
+// já descontada a parte que não veio da lista — ou, com fidelidade
+// alta (>= 0,75), avalia pelo menos 70% do genérico (d2). Nunca
+// inventa carta: só coleção + Energia Básica grátis. Sem Básico dos
 // elementos na coleção, o deck sai inválido (Deck inválido na
 // tela) em vez de trocar o elemento escolhido por outro.
 // -> { cartas, total, tipos, formato, formatoEfetivo,
 //      tiposEnergia, validacao, origem, arquetipo, forca }
 // formato é o pedido; formatoEfetivo é o das cartas resultantes
 // (Expandido só com carta do Padrão => 'padrao').
-export function montarAutoDeck({
+// Cache da montagem (auditoria deckbuilding 2026-12-28): abrir o
+// modal monta 11 auto-decks (um por elemento) e confirmar remonta
+// o escolhido — com coleção cheia eram ~1s de modal travado.
+// Mesma coleção/elementos/formato/catálogo/efeitos/biblioteca =>
+// mesmo resultado, devolvido clonado p/ quem chama não mutar o
+// cache. Biblioteca baixada troca o array e invalida sozinha.
+const cacheAutoDeck = new WeakMap();
+const SEM_EFEITOS_AUTO = {};
+const SEM_LISTAS_AUTO = [];
+export function montarAutoDeck(opcoes = {}) {
+  const {
+    colecao = {}, tipos = [], formato = 'padrao', cardsById = null,
+    efeitos = null, listasCompetitivas = [],
+  } = opcoes;
+  if (!cardsById || typeof cardsById !== 'object') {
+    return montarAutoDeckSemCache(opcoes);
+  }
+  let porEfeitos = cacheAutoDeck.get(cardsById);
+  if (!porEfeitos) {
+    porEfeitos = new WeakMap();
+    cacheAutoDeck.set(cardsById, porEfeitos);
+  }
+  const chaveEfeitos = efeitos && typeof efeitos === 'object'
+    ? efeitos : SEM_EFEITOS_AUTO;
+  let porListas = porEfeitos.get(chaveEfeitos);
+  if (!porListas) {
+    porListas = new WeakMap();
+    porEfeitos.set(chaveEfeitos, porListas);
+  }
+  const chaveListas = Array.isArray(listasCompetitivas)
+    && listasCompetitivas.length ? listasCompetitivas : SEM_LISTAS_AUTO;
+  let porAssinatura = porListas.get(chaveListas);
+  if (!porAssinatura) {
+    porAssinatura = new Map();
+    porListas.set(chaveListas, porAssinatura);
+  }
+  const assinatura = [
+    normalizarTiposAutoDeck(tipos).join('|'),
+    normalizarFormatoAutoDeck(formato),
+    Object.keys(colecao || {}).sort()
+      .map((id) => `${id}:${collectionCount(colecao, id)}`).join(','),
+  ].join('#');
+  const pronto = porAssinatura.get(assinatura);
+  if (pronto) return structuredClone(pronto);
+  const montagem = montarAutoDeckSemCache(opcoes);
+  if (porAssinatura.size > 64) porAssinatura.clear();
+  porAssinatura.set(assinatura, structuredClone(montagem));
+  return montagem;
+}
+
+function montarAutoDeckSemCache({
   colecao = {}, tipos = [], formato = 'padrao', cardsById = null,
   efeitos = null, listasCompetitivas = [],
 } = {}) {
@@ -417,7 +485,8 @@ export function montarAutoDeck({
       efeitos,
       listasCompetitivas: listas,
     });
-    if (candidato && candidato.fidelidade >= 0.5) {
+    if (candidato
+      && candidato.fidelidade >= FIDELIDADE_MINIMA_COMPETITIVO_RIVAL) {
       // Substituto do molde não pode trocar o elemento: a maioria
       // dos Pokémon continua dos tipos escolhidos/Incolor.
       const serve = cartasNoFormato(candidato.cartas, cardsById,
@@ -450,11 +519,19 @@ export function montarAutoDeck({
       // Molde real com fidelidade alta é o deck melhor de verdade
       // (consistência de Treinador não aparece na força bruta, que
       // premia empilhar ex/Mega): com >= 0,75 da lista na mão, o
-      // competitivo vence o genérico. Abaixo disso, só se avaliar
-      // melhor já descontada a infidelidade.
+      // competitivo vence o genérico mesmo avaliando um pouco
+      // abaixo — mas só com força mínima (d2): a força já
+      // descontada a infidelidade precisa ser >= 70% da do
+      // genérico, senão molde fraco/stall fiel à lista perde p/ o
+      // genérico forte. Abaixo da fidelidade alta (ou do piso de
+      // força), só vence avaliando melhor que o genérico. Genérico
+      // inválido continua sendo resgatado pelo molde válido.
+      const fidelidadeAltaComForcaMinima =
+        candidato.fidelidade >= FIDELIDADE_ALTA_MOLDE_AUTO_DECK
+        && forca >= FORCA_MINIMA_RELATIVA_MOLDE_AUTO_DECK * melhor.forca;
       if (serve && candidato.validacao?.valido
         && (!melhor.validacao?.valido
-          || candidato.fidelidade >= 0.75
+          || fidelidadeAltaComForcaMinima
           || forca > melhor.forca)) {
         melhor = {
           cartas: candidato.cartas,
@@ -496,16 +573,74 @@ export function montarAutoDeck({
   };
 }
 
-// Elementos que o pop-up pode oferecer: só os que fecham deck
+// Mínimo de Básicos utilizáveis do elemento p/ ele ser OFERECIDO
+// no pop-up (d3, 2026-12-28): com 1-5 Básicos o deck até fechava
+// válido (Energia Básica completando os 60), mas era mulligan e
+// Ativo único — elemento assim nem aparece. Montar direto
+// (montarAutoDeck) continua como antes; a trava é só da oferta.
+export const MIN_BASICOS_AUTO_DECK = 6;
+
+// Básicos utilizáveis do elemento na coleção, no formato: cópias
+// (teto de 4 por nome) de Pokémon Básico do tipo, legal no
+// formato, fora da lista oculta da IA, que funciona com as
+// Energias do elemento (ataca ou apoia pela habilidade) ou é
+// ancestral de evolução que ele tem no formato (Básico de
+// passagem da linha conta, mesmo sem atacar sozinho).
+export function basicosUtilizaveisAutoDeck(tipo, {
+  colecao = {}, formato = 'padrao', cardsById = {},
+} = {}) {
+  const [elemento] = normalizarTiposAutoDeck([tipo]);
+  if (!elemento || !cardsById) return 0;
+  const formatoPedido = normalizarFormatoAutoDeck(formato);
+  const colecaoFormato = colecaoNoFormato(colecao, cardsById,
+    formatoPedido);
+  const tiposEnergia = tiposEnergiaAutoDeck([elemento],
+    { colecao: colecaoFormato, cardsById });
+  const nomesAncestrais = new Set();
+  for (const id of Object.keys(colecaoFormato)) {
+    const card = cardsById[id];
+    if (card?.category === 'Pokemon' && card.evolveFrom
+      && collectionCount(colecaoFormato, id)) {
+      nomesAncestrais.add(card.evolveFrom);
+    }
+  }
+  const porNome = new Map();
+  for (const id of Object.keys(colecaoFormato)) {
+    const card = cardsById[id];
+    const qtd = collectionCount(colecaoFormato, id);
+    if (!card || !qtd || cartaProibidaIA(id)) continue;
+    if (card.category !== 'Pokemon') continue;
+    const estagio = String(card.stage || '').replace(/\s+/g, '');
+    if (estagio !== 'Basic') continue;
+    const tiposCarta = (card.types || [])
+      .map((t) => canonicalEnergyType(t)).filter(Boolean);
+    if (!tiposCarta.includes(elemento)) continue;
+    if (!pokemonUtilizavelNoDeck(card, tiposEnergia)
+      && !nomesAncestrais.has(card.name)) continue;
+    porNome.set(card.name,
+      Math.min(4, (porNome.get(card.name) || 0) + qtd));
+  }
+  return [...porNome.values()].reduce((s, q) => s + q, 0);
+}
+
+// Elementos que o pop-up pode oferecer: só os com pelo menos
+// MIN_BASICOS_AUTO_DECK Básicos utilizáveis (d3) E que fecham deck
 // válido de verdade com a coleção atual no formato escolhido
 // (linha evolutiva, atacante pagável e montagem inteira julgados
 // pela própria montagem, um elemento por vez). Sem carta do
 // elemento, ou só evolução sem Básico, ou atacante sem Energia
 // pagável, o elemento nem aparece.
 export function tiposAutoDeckDisponiveis(opcoes = {}) {
+  // Atalho: se o genérico já fecha deck válido, o elemento está
+  // disponível sem varrer a biblioteca competitiva inteira (era o
+  // custo do modal). Só elemento que o genérico não fecha tenta o
+  // molde competitivo como resgate.
   return TIPOS_AUTO_DECK.filter((tipo) =>
-    montarAutoDeck({ ...opcoes, tipos: [tipo] })
-      .validacao?.valido);
+    basicosUtilizaveisAutoDeck(tipo, opcoes) >= MIN_BASICOS_AUTO_DECK
+    && (montarAutoDeck({ ...opcoes, tipos: [tipo], listasCompetitivas: [] })
+      .validacao?.valido
+    || montarAutoDeck({ ...opcoes, tipos: [tipo] })
+      .validacao?.valido));
 }
 
 // Deck novo a partir da montagem: nome e capa pelo principal

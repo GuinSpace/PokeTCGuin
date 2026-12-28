@@ -31,7 +31,9 @@ export function isAceSpec(card) {
 }
 
 function entriesOf(cartas) {
-  return (cartas || [])
+  // Entrada malformada (save/importação) não derruba a validação:
+  // não-lista vira deck vazio, que já reprova em total/semBasico.
+  return (Array.isArray(cartas) ? cartas : [])
     .map((e) => (typeof e === 'string'
       ? { id: e, quantidade: 1 }
       : { id: e?.id, quantidade: Math.max(0, Math.floor(Number(e?.quantidade) || 0)) }))
@@ -128,6 +130,25 @@ export function copiesUsedInDecks(decks, id) {
   return max;
 }
 
+// Mesmo resultado de copiesUsedInDecks p/ todos os ids de uma vez
+// (proposta 4 do relatório back-end): mapa id -> maior quantidade
+// num único deck, montado 1x por desenho da grade em vez de
+// varrer todos os decks em cada tile. Id fora do mapa = 0.
+export function mapaCopiasUsadasEmDecks(decks) {
+  const mapa = new Map();
+  for (const deck of decks || []) {
+    const cartas = Array.isArray(deck) ? deck : deck?.cartas;
+    const nesteDeck = new Map();
+    for (const e of entriesOf(cartas)) {
+      nesteDeck.set(e.id, (nesteDeck.get(e.id) || 0) + e.quantidade);
+    }
+    for (const [id, used] of nesteDeck) {
+      if (used > (mapa.get(id) || 0)) mapa.set(id, used);
+    }
+  }
+  return mapa;
+}
+
 
 // Cartas que faltam para o deck ser jogável na Carreira (v0.11):
 // deck copiado do histórico ou montado com cartas não possuídas entra
@@ -142,7 +163,11 @@ export function cartasFaltantesDeck(cartas, { cardsById = {}, colecao = null } =
   const faltantes = [];
   for (const [id, noDeck] of porId) {
     const card = cardsById[id];
-    if (isBasicEnergyEntry(id, card)) continue;
+    // Só Energia Básica de verdade (no catálogo ou apelido antigo)
+    // é grátis: mee-* desconhecida é cartaDesconhecida e também
+    // aparece como faltante, em vez de sumir da lista.
+    if ((card || String(id).startsWith('energia-basica-')) &&
+        isBasicEnergyEntry(id, card)) continue;
     const possuidas = collectionCount(colecao, id);
     if (noDeck > possuidas) {
       faltantes.push({ id, noDeck, possuidas, faltam: noDeck - possuidas });

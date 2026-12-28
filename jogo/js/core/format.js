@@ -45,8 +45,16 @@ export function deckBadge(entries, cardsById) {
   let tudoExpandido = true;
   const porNome = new Map();
 
-  for (const e of entries || []) {
-    total += e.quantidade;
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!e || typeof e.id !== 'string') {
+      problems.push('Entrada inválida no deck');
+      tudoPadrao = false;
+      tudoExpandido = false;
+      continue;
+    }
+    const quantidade = Number.isFinite(Number(e.quantidade))
+      ? Math.max(0, Math.floor(Number(e.quantidade))) : 0;
+    total += quantidade;
     const card = cardsById[e.id];
     if (!card) {
       if (String(e.id).startsWith('energia-basica-')) continue; // energia básica grátis
@@ -63,7 +71,7 @@ export function deckBadge(entries, cardsById) {
     }
     if (!f.expandido) tudoExpandido = false;
     if (!isBasicEnergy(card)) {
-      porNome.set(card.name, (porNome.get(card.name) || 0) + e.quantidade);
+      porNome.set(card.name, (porNome.get(card.name) || 0) + quantidade);
     }
   }
   for (const [name, qtd] of porNome) {

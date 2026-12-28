@@ -280,12 +280,12 @@
     "tipo": "ativada",
     "acoes": [
      {
-      "tipo": "anexarEnergiaMao",
+      "tipo": "anexarEnergiaMaoTiposOpcionais",
       "tipos": [
        "Fire",
        "Lightning"
       ],
-      "nomes": [
+      "nomesAlvo": [
        "Electivire",
        "Magmortar"
       ]
@@ -520,7 +520,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "energiaOponenteTotal",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -556,8 +557,9 @@
    "0": {
     "acoes": [
      {
-      "tipo": "moedaEfeitoDefensivoSi",
-      "efeito": "previneDanoEfeitos"
+      "tipo": "efeitoDefensivoSi",
+      "efeito": "previneDanoEfeitos",
+      "seMoeda": true
      }
     ]
    }
@@ -594,7 +596,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "cartasMaoOponente",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -904,7 +907,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "contadoresAtivoOponente",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -917,7 +921,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "seusPokemon",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -948,7 +953,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "bancoOponente",
-      "n": 70
+      "n": 70,
+      "subtraiBase": true
      }
     ]
    },
@@ -998,7 +1004,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 40
      }
     ]
    }
@@ -1037,13 +1044,9 @@
     "tipo": "ativada",
     "acoes": [
      {
-      "tipo": "olharTopo",
+      "tipo": "olharTopoAnexarEnergias",
       "n": 6,
-      "filtro": {
-       "energiaBasica": true
-      },
-      "destino": "anexarDragao",
-      "resto": "embaralhar"
+      "tipoPokemonAlvo": "Dragon"
      }
     ]
    }
@@ -1160,7 +1163,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "energiaFogoEletricoSeus",
-      "n": 50
+      "n": 50,
+      "subtraiBase": true
      }
     ]
    }
@@ -1451,12 +1455,12 @@
     "tipo": "ativada",
     "acoes": [
      {
-      "tipo": "anexarEnergiaMao",
+      "tipo": "anexarEnergiaMaoTiposOpcionais",
       "tipos": [
        "Fire",
        "Lightning"
       ],
-      "nomes": [
+      "nomesAlvo": [
        "Electivire",
        "Magmortar"
       ]
@@ -1493,7 +1497,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "energiaOponenteTotal",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -1699,7 +1704,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "bancoOponente",
-      "n": 70
+      "n": 70,
+      "subtraiBase": true
      }
     ]
    },
@@ -1913,7 +1919,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "energiaFogoEletricoSeus",
-      "n": 50
+      "n": 50,
+      "subtraiBase": true
      }
     ]
    }
@@ -1970,7 +1977,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "energiaFogoEletricoSeus",
-      "n": 50
+      "n": 50,
+      "subtraiBase": true
      }
     ]
    }
@@ -2070,7 +2078,7 @@
   "habilidades": [
    {
     "tipo": "passiva",
-    "passiva": "previneEfeitos",
+    "passiva": "previneEfeitosAtaqueHabilidade",
     "acoes": []
    }
   ]
@@ -2090,7 +2098,7 @@
   "habilidades": [
    {
     "tipo": "passiva",
-    "passiva": "previneEfeitos",
+    "passiva": "previneEfeitosAtaqueHabilidade",
     "acoes": []
    }
   ]
@@ -2218,7 +2226,7 @@
      {
       "tipo": "danoUmOponente",
       "n": 30,
-      "porEnergiaTipo": "energiaAguaSi"
+      "porEnergiaTipo": "energiaTipoSi:Water"
      }
     ]
    }
@@ -2354,8 +2362,9 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "energiaEletricaSi",
-      "n": 60
+      "fonte": "energiaTipoSi:Lightning",
+      "n": 60,
+      "subtraiBase": true
      }
     ]
    },
@@ -2447,7 +2456,7 @@
   "habilidades": [
    {
     "tipo": "passiva",
-    "passiva": "previneEfeitos",
+    "passiva": "previneEfeitosAtaqueHabilidade",
     "acoes": []
    }
   ]
@@ -2468,7 +2477,7 @@
   "habilidades": [
    {
     "tipo": "passiva",
-    "passiva": "previneEfeitos",
+    "passiva": "previneEfeitosAtaqueHabilidade",
     "acoes": []
    }
   ]
@@ -2542,7 +2551,8 @@
      {
       "tipo": "danoExtraPor",
       "fonte": "recuoAtivoOponente",
-      "n": 30
+      "n": 30,
+      "subtraiBase": true
      }
     ]
    }
@@ -3307,8 +3317,9 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "energiaEletricaSi",
-      "n": 60
+      "fonte": "energiaTipoSi:Lightning",
+      "n": 60,
+      "subtraiBase": true
      }
     ]
    },
@@ -3536,8 +3547,9 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "energiaEletricaSi",
-      "n": 60
+      "fonte": "energiaTipoSi:Lightning",
+      "n": 60,
+      "subtraiBase": true
      }
     ]
    },
@@ -3912,7 +3924,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -4058,7 +4071,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -4294,7 +4308,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basico"
      }
     ]
    },
@@ -4427,7 +4442,8 @@
       "max": 3,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -4621,7 +4637,8 @@
       "tipo": "comprar",
       "n": 3
      }
-    ]
+    ],
+    "umaVezNome": "Lunar Cycle"
    }
   ]
  },
@@ -4915,7 +4932,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -4988,7 +5006,8 @@
       "tipo": "comprar",
       "n": 2
      }
-    ]
+    ],
+    "umaVezNome": "Run Errand"
    }
   ]
  },
@@ -5190,7 +5209,8 @@
      "max": 1,
      "filtro": {
       "megaEx": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -5292,7 +5312,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Pokemon"
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "descartarOutras2"
@@ -5648,7 +5669,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basico"
      }
     ]
    },
@@ -5750,7 +5772,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -5785,7 +5808,8 @@
       "tipo": "comprar",
       "n": 2
      }
-    ]
+    ],
+    "umaVezNome": "Run Errand"
    }
   ]
  },
@@ -5812,6 +5836,7 @@
      "max": 2,
      "filtro": {
       "basico": true,
+      "categoria": "Pokemon",
       "hpMax": 70
      },
      "destino": "banco"
@@ -5873,7 +5898,8 @@
      "max": 1,
      "filtro": {
       "megaEx": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -6022,7 +6048,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -6057,7 +6084,8 @@
       "tipo": "comprar",
       "n": 2
      }
-    ]
+    ],
+    "umaVezNome": "Run Errand"
    }
   ]
  },
@@ -6360,7 +6388,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -6472,7 +6501,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -6652,7 +6682,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -6931,7 +6962,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -7042,7 +7074,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -7065,7 +7098,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basico"
      }
     ]
    }
@@ -7212,22 +7246,26 @@
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
-      "basico": true
-     }
+      "basico": true,
+      "categoria": "Pokemon"
+     },
+     "destino": "mao"
     },
     {
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
       "estagio": "Stage 1"
-     }
+     },
+     "destino": "mao"
     },
     {
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
       "estagio": "Stage 2"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -7247,7 +7285,8 @@
       "energiaBasicaTipos": [
        "Fire"
       ]
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -7361,7 +7400,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -7447,7 +7487,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -7665,22 +7706,26 @@
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
-      "basico": true
-     }
+      "basico": true,
+      "categoria": "Pokemon"
+     },
+     "destino": "mao"
     },
     {
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
       "estagio": "Stage 1"
-     }
+     },
+     "destino": "mao"
     },
     {
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
       "estagio": "Stage 2"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -7695,7 +7740,8 @@
       "energiaBasicaTipos": [
        "Fire"
       ]
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -7822,22 +7868,26 @@
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
-      "basico": true
-     }
+      "basico": true,
+      "categoria": "Pokemon"
+     },
+     "destino": "mao"
     },
     {
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
       "estagio": "Stage 1"
-     }
+     },
+     "destino": "mao"
     },
     {
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
       "estagio": "Stage 2"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -7922,7 +7972,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Erika's Pokémon",
+      "fonte": "pokemonPrefixoSeus:Erika's",
       "n": 40,
       "subtraiBase": true
      }
@@ -8108,7 +8158,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Team Rocket's Pokémon",
+      "fonte": "pokemonPrefixoSeus:Team Rocket's",
       "n": 30,
       "subtraiBase": true
      }
@@ -8484,7 +8534,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -9009,7 +9060,8 @@
       "max": 3,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -9219,7 +9271,8 @@
       "tipo": "comprar",
       "n": 3
      }
-    ]
+    ],
+    "umaVezNome": "Lunar Cycle"
    }
   ]
  },
@@ -9525,7 +9578,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -9602,9 +9656,12 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "contadoresBancoNome:Cynthia's Pokémon. This attack's damage isn't affected by Weakness",
+      "fonte": "contadoresBancoPrefixo:Cynthia's",
       "n": 10,
       "subtraiBase": true
+     },
+     {
+      "tipo": "ignorarFraqueza"
      }
     ]
    }
@@ -9615,7 +9672,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -9626,7 +9683,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      },
      {
       "tipo": "descartarTopoOponente",
@@ -9680,7 +9737,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -9771,7 +9828,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -9923,7 +9981,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -10050,7 +10109,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "jogouCartaTurno:a Supporter card that has \"Team Rocket\" in its name",
+      "condicao": "jogouApoiadorNomeContem:Team Rocket",
       "n": 100
      }
     ]
@@ -10125,7 +10184,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -10179,7 +10239,8 @@
       },
       "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Fan Call"
    }
   ]
  },
@@ -10321,7 +10382,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -10371,6 +10433,7 @@
      "max": 2,
      "filtro": {
       "basico": true,
+      "categoria": "Pokemon",
       "hpMax": 70
      },
      "destino": "banco"
@@ -10480,7 +10543,8 @@
      "max": 1,
      "filtro": {
       "megaEx": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -10538,7 +10602,8 @@
      "filtro": {
       "categoria": "Pokemon",
       "semCaixaRegras": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -10636,7 +10701,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Trainer"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -10712,7 +10778,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Pokemon"
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "descartarOutras2"
@@ -11138,9 +11205,12 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "contadoresBancoNome:Cynthia's Pokémon. This attack's damage isn't affected by Weakness",
+      "fonte": "contadoresBancoPrefixo:Cynthia's",
       "n": 10,
       "subtraiBase": true
+     },
+     {
+      "tipo": "ignorarFraqueza"
      }
     ]
    }
@@ -11176,7 +11246,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -11245,7 +11316,8 @@
       },
       "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Fan Call"
    }
   ]
  },
@@ -11418,7 +11490,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Pokemon"
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "descartarOutras2"
@@ -11537,7 +11610,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      },
      {
       "tipo": "descartarTopoOponente",
@@ -11810,7 +11883,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      },
      {
       "tipo": "descartarTopoOponente",
@@ -12135,7 +12208,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -12258,6 +12332,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -12501,7 +12578,8 @@
        "energiaBasicaTipos": [
         "Psychic"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -12599,7 +12677,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -12755,7 +12834,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -12875,9 +12955,11 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Last-Ditch Catch"
    }
   ]
  },
@@ -13005,7 +13087,8 @@
      "max": 1,
      "filtro": {
       "energiaBasica": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -13062,7 +13145,8 @@
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
-      "basico": true
+      "basico": true,
+      "categoria": "Pokemon"
      },
      "destino": "banco"
     }
@@ -13074,7 +13158,8 @@
    "acoes": [
     {
      "tipo": "curarCondicaoAtivo",
-     "n": 20
+     "n": 20,
+     "uma": true
     }
    ]
   }
@@ -13111,7 +13196,8 @@
      "filtro": {
       "categoria": "Pokemon",
       "semCaixaRegras": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -13183,6 +13269,7 @@
       "max": 2,
       "filtro": {
        "basico": true,
+       "categoria": "Pokemon",
        "tipoPokemon": "Psychic"
       },
       "destino": "banco"
@@ -13213,7 +13300,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -13422,6 +13510,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -13521,9 +13612,11 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Last-Ditch Catch"
    }
   ]
  },
@@ -13565,7 +13658,8 @@
      "tipo": "buscarNoDeck",
      "max": 1,
      "filtro": {
-      "basico": true
+      "basico": true,
+      "categoria": "Pokemon"
      },
      "destino": "banco"
     }
@@ -13591,7 +13685,8 @@
      "filtro": {
       "categoria": "Pokemon",
       "semCaixaRegras": true
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -13661,6 +13756,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -13729,9 +13827,11 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Last-Ditch Catch"
    }
   ]
  },
@@ -13919,7 +14019,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -14057,7 +14158,8 @@
       "max": 3,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -14173,7 +14275,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -14232,7 +14335,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "comHabilidade"
      }
     ]
    }
@@ -14350,7 +14454,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -14468,7 +14572,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basico"
      }
     ]
    }
@@ -14831,7 +14936,8 @@
      "tipo": "anexarEnergiaDescarteBanco",
      "max": 2,
      "tipoEnergia": "Metal",
-     "tipoPokemon": "Metal"
+     "tipoPokemon": "Metal",
+     "incluirAtivo": true
     }
    ]
   }
@@ -14918,7 +15024,8 @@
       "max": 3,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -15132,7 +15239,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -15251,7 +15358,8 @@
      "tipo": "anexarEnergiaDescarteBanco",
      "max": 2,
      "tipoEnergia": "Metal",
-     "tipoPokemon": "Metal"
+     "tipoPokemon": "Metal",
+     "incluirAtivo": true
     }
    ]
   }
@@ -15623,7 +15731,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -15637,7 +15746,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "siComEnergiaNome:{Lightning} Energy",
+      "condicao": "siComEnergiaTipo:Lightning",
       "n": 80
      }
     ]
@@ -15690,7 +15799,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -15865,7 +15975,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -16170,7 +16281,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "siComEnergiaNome:{Fire} Energy",
+      "condicao": "siComEnergiaTipo:Fire",
       "n": 80
      }
     ]
@@ -16290,7 +16401,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    }
@@ -16700,6 +16812,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -17046,7 +17161,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Pokemon"
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "descartarOutras2"
@@ -17109,7 +17225,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -17425,7 +17542,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    }
@@ -17485,6 +17603,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -17539,7 +17660,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    }
@@ -17606,6 +17728,11 @@
    {
     "tipo": "ativada",
     "semLimite": true,
+    "bloqueiaSeCondicao": [
+     "adormecido",
+     "confuso",
+     "paralisado"
+    ],
     "acoes": [
      {
       "tipo": "transformarEnergiasSiTipo",
@@ -17665,7 +17792,7 @@
    "acoes": [
     {
      "tipo": "efeitoJogadorDanoExtraNomeTurno",
-     "nome": "missy",
+     "nome": "Misty",
      "n": 20
     }
    ],
@@ -18269,7 +18396,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:{G} Pokémon",
+      "fonte": "pokemonTipoSeus:Grass",
       "n": 30,
       "subtraiBase": true
      }
@@ -18424,7 +18551,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      },
      {
       "tipo": "descartarTopoOponente",
@@ -18496,7 +18623,8 @@
       "max": 1,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -19241,7 +19369,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "jogouCartaTurno:a Future Supporter card",
+      "condicao": "jogouApoiadorMarcador:Future",
       "n": 100
      }
     ]
@@ -19666,7 +19794,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 30
      }
     ]
    }
@@ -19743,7 +19872,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Ancient Pokémon",
+      "fonte": "pokemonMarcadorSeus:Ancient",
       "n": 30,
       "subtraiBase": true
      }
@@ -19922,7 +20051,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -19957,7 +20087,8 @@
       "tipo": "buscarNoDeck",
       "max": 3,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -20115,6 +20246,7 @@
      "max": 2,
      "filtro": {
       "basico": true,
+      "categoria": "Pokemon",
       "hpMax": 70
      },
      "destino": "banco"
@@ -20155,10 +20287,8 @@
  },
  "sv05-148": {
   "treinador": {
-   "reducaoNomeAmbos": {
-    "nome": "{M}",
-    "n": 30
-   }
+   "passiva": "reducaoTipoAmbos:Metal",
+   "n": 30
   }
  },
  "sv05-149": {
@@ -20197,14 +20327,16 @@
      "max": 1,
      "filtro": {
       "categoria": "Pokemon"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
  },
  "sv05-154": {
   "ferramenta": {
-   "danoExtra": 50
+   "danoExtra": 50,
+   "contraEx": true
   }
  },
  "sv05-155": {
@@ -20229,7 +20361,8 @@
      "tipo": "trocarBancoOponente"
     },
     {
-     "tipo": "trocarAtivoProprio"
+     "tipo": "trocarAtivoProprio",
+     "seTrocou": true
     }
    ]
   }
@@ -20528,7 +20661,8 @@
       "tipo": "buscarNoDeck",
       "max": 3,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -20581,7 +20715,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:{G} Pokémon",
+      "fonte": "pokemonTipoSeus:Grass",
       "n": 30,
       "subtraiBase": true
      }
@@ -21245,7 +21379,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -21489,7 +21624,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -21679,7 +21815,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -21754,7 +21891,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -21894,7 +22032,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 10
+      "n": 10,
+      "subtraiBase": true
      }
     ]
    }
@@ -22381,7 +22520,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "danoBancoProprioUm",
+      "tipo": "danoBancoProprio",
       "n": 10
      }
     ]
@@ -22394,7 +22533,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Stage 1 Pokémon",
+      "fonte": "pokemonEstagioSeus:Stage1",
       "n": 40,
       "subtraiBase": true
      }
@@ -22442,7 +22581,8 @@
       "max": 3,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -22830,6 +22970,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -23057,7 +23200,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -23068,7 +23212,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 70
      }
     ]
    }
@@ -23804,7 +23949,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -23941,7 +24087,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -24086,6 +24233,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -24282,7 +24432,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -24351,6 +24502,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -24476,6 +24630,7 @@
      "max": 2,
      "filtro": {
       "basico": true,
+      "categoria": "Pokemon",
       "hpMax": 70
      },
      "destino": "banco"
@@ -24550,6 +24705,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -24693,7 +24851,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basico"
      }
     ]
    }
@@ -24756,7 +24915,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -25300,7 +25460,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -25454,7 +25615,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -25507,7 +25668,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -25614,7 +25776,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarAtivoOponenteBancoDanoPrincipal"
+      "tipo": "trocarAtivoOponenteBancoDanoPrincipal",
+      "danoNovoAtivo": 160
      }
     ]
    },
@@ -25818,7 +25981,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -25897,7 +26061,8 @@
       },
       "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Fan Call"
    }
   ]
  },
@@ -26004,7 +26169,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -26166,6 +26332,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -26605,7 +26774,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -26654,7 +26824,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -26745,7 +26916,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -27275,7 +27447,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -27800,7 +27973,8 @@
      {
       "tipo": "embaralharBancoOponenteDois"
      }
-    ]
+    ],
+    "naoSeUsouTurnoAnterior": "Angelite"
    }
   }
  },
@@ -27973,7 +28147,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -28066,7 +28241,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -28091,7 +28267,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -28171,7 +28348,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Basic Pokémon",
+      "fonte": "pokemonEstagioSeus:Basic",
       "n": 20,
       "subtraiBase": true
      }
@@ -28761,7 +28938,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 40
      }
     ]
    }
@@ -28939,7 +29117,8 @@
       "trainerTypes": [
        "Supporter"
       ]
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "segundoPrimeiroTurno"
@@ -29011,7 +29190,8 @@
     {
      "tipo": "curarUmTipo",
      "n": 60,
-     "tipoPokemon": "Dragon"
+     "tipoPokemon": "Dragon",
+     "somenteAtivo": true
     }
    ]
   }
@@ -29529,7 +29709,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 40
      }
     ]
    }
@@ -29679,7 +29860,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -30155,7 +30337,9 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "danoAte",
+      "teto": 60
      }
     ]
    }
@@ -30516,7 +30700,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 10
+      "n": 10,
+      "subtraiBase": true
      }
     ]
    }
@@ -30830,7 +31015,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -30948,7 +31134,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -30977,7 +31164,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -31455,7 +31643,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -31497,7 +31686,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:opponent's Pokémon ex",
+      "fonte": "pokemonExOponente",
       "n": 60,
       "subtraiBase": true
      }
@@ -31970,7 +32159,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -32009,7 +32199,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -32115,7 +32306,8 @@
       "max": 1,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -32190,7 +32382,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:opponent's Pokémon ex",
+      "fonte": "pokemonExOponente",
       "n": 60,
       "subtraiBase": true
      }
@@ -32656,7 +32848,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Team Rocket's Pokémon",
+      "fonte": "pokemonPrefixoSeus:Team Rocket's",
       "n": 30,
       "subtraiBase": true
      }
@@ -33431,7 +33623,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "danoBancoProprioUm",
+      "tipo": "danoBancoProprio",
       "n": 40
      }
     ]
@@ -33490,6 +33682,9 @@
      {
       "tipo": "moedasBancoOponenteDanoAtivo",
       "n": 80
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -33570,7 +33765,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -33650,7 +33845,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 30
      }
     ]
    }
@@ -34167,7 +34363,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -34198,9 +34395,12 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "contadoresBancoNome:Cynthia's Pokémon. This attack's damage isn't affected by Weakness",
+      "fonte": "contadoresBancoPrefixo:Cynthia's",
       "n": 10,
       "subtraiBase": true
+     },
+     {
+      "tipo": "ignorarFraqueza"
      }
     ]
    }
@@ -34595,7 +34795,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarAtivoOponente"
+      "tipo": "trocarAtivoOponente",
+      "opcional": true
      }
     ]
    }
@@ -34788,7 +34989,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Trainer"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -34923,7 +35125,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Team Rocket's Pokémon",
+      "fonte": "pokemonPrefixoSeus:Team Rocket's",
       "n": 30,
       "subtraiBase": true
      }
@@ -35133,7 +35335,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -35603,7 +35806,8 @@
      "max": 1,
      "filtro": {
       "categoria": "Trainer"
-     }
+     },
+     "destino": "mao"
     }
    ]
   }
@@ -35970,7 +36174,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "siComEnergiaNome:{L} Energy",
+      "condicao": "siComEnergiaTipo:Lightning",
       "n": 80
      }
     ]
@@ -36068,7 +36272,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "antigo"
      }
     ]
    }
@@ -36095,7 +36300,8 @@
       "max": 3,
       "filtro": {
        "categoria": "Pokemon"
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -36363,7 +36569,8 @@
        "trainerTypes": [
         "Supporter"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -36439,7 +36646,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:opponent's Pokémon ex",
+      "fonte": "pokemonExVOponente",
       "n": 60,
       "subtraiBase": true
      }
@@ -36467,7 +36674,8 @@
       "condicao": "naoJogouCartaTurno:Xerosic's Machinations"
      },
      {
-      "tipo": "trocarBancoOponenteOuSemDano"
+      "tipo": "trocarBancoOponenteOuSemDano",
+      "danoNovoAtivo": 120
      }
     ]
    }
@@ -37450,7 +37658,8 @@
      "max": 2,
      "filtro": {
       "energiaBasica": true
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "descartarOutraCarta"
@@ -37689,7 +37898,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -37785,6 +37995,9 @@
      {
       "tipo": "danoCadaExOponente",
       "n": 60
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    },
@@ -37972,7 +38185,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    },
@@ -38071,7 +38284,8 @@
      {
       "tipo": "embaralharBancoOponenteDois"
      }
-    ]
+    ],
+    "naoSeUsouTurnoAnterior": "Angelite"
    }
   }
  },
@@ -38300,6 +38514,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -38379,7 +38596,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -38617,7 +38834,8 @@
       },
       "destino": "mao"
      }
-    ]
+    ],
+    "umaVezNome": "Fan Call"
    }
   ]
  },
@@ -38672,7 +38890,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -38705,7 +38924,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -38796,6 +39016,7 @@
      "max": 2,
      "filtro": {
       "basico": true,
+      "categoria": "Pokemon",
       "hpMax": 70
      },
      "destino": "banco"
@@ -38856,7 +39077,8 @@
      "max": 2,
      "filtro": {
       "energiaBasica": true
-     }
+     },
+     "destino": "mao"
     }
    ],
    "condicaoUso": "descartarOutraCarta"
@@ -38993,7 +39215,8 @@
  },
  "sv08.5-117": {
   "ferramenta": {
-   "danoExtra": 50
+   "danoExtra": 50,
+   "contraEx": true
   }
  },
  "sv08.5-118": {
@@ -39013,7 +39236,8 @@
      "tipo": "trocarBancoOponente"
     },
     {
-     "tipo": "trocarAtivoProprio"
+     "tipo": "trocarAtivoProprio",
+     "seTrocou": true
     }
    ]
   }
@@ -39397,7 +39621,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    },
@@ -39423,6 +39648,9 @@
      {
       "tipo": "danoCadaExOponente",
       "n": 60
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    },
@@ -39532,7 +39760,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    },
@@ -39561,7 +39789,8 @@
      {
       "tipo": "embaralharBancoOponenteDois"
      }
-    ]
+    ],
+    "naoSeUsouTurnoAnterior": "Angelite"
    }
   }
  },
@@ -39637,6 +39866,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -39817,7 +40049,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -39992,7 +40225,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -40166,7 +40400,7 @@
   "habilidades": [
    {
     "tipo": "ativada",
-    "custoDescartarCartaNome": "Basic {R} Energy",
+    "custoDescartarEnergiaBasicaTipo": "Fire",
     "acoes": [
      {
       "tipo": "condicaoOponente",
@@ -40312,7 +40546,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 20
      }
     ]
    }
@@ -40338,7 +40573,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -40652,7 +40888,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 10
+      "n": 10,
+      "subtraiBase": true
      }
     ]
    }
@@ -40918,7 +41155,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -41288,7 +41526,7 @@
   "habilidades": [
    {
     "tipo": "ativada",
-    "custoDescartarCartaNome": "Basic {R} Energy",
+    "custoDescartarEnergiaBasicaTipo": "Fire",
     "acoes": [
      {
       "tipo": "condicaoOponente",
@@ -41434,7 +41672,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarBancoOponente"
+      "tipo": "trocarBancoOponente",
+      "danoNovoAtivo": 20
      }
     ]
    }
@@ -41448,7 +41687,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -41659,7 +41899,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 10
+      "n": 10,
+      "subtraiBase": true
      }
     ]
    }
@@ -41895,7 +42136,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -42732,7 +42974,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "siComEnergiaNome:{F} Energy",
+      "condicao": "siComEnergiaTipo:Fighting",
       "n": 20
      }
     ]
@@ -42881,7 +43123,9 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "danoAte",
+      "teto": 40
      }
     ]
    }
@@ -42906,7 +43150,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "contadoresBancoNome:{F} Pokémon",
+      "fonte": "contadoresBancoTipo:Fighting",
       "n": 20,
       "subtraiBase": true
      }
@@ -43001,7 +43245,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -43729,7 +43973,7 @@
     "acoes": [
      {
       "tipo": "danoExtraSe",
-      "condicao": "siComEnergiaNome:{F} Energy",
+      "condicao": "siComEnergiaTipo:Fighting",
       "n": 20
      }
     ]
@@ -43833,7 +44077,9 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "danoAte",
+      "teto": 40
      }
     ]
    }
@@ -43858,7 +44104,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "contadoresBancoNome:{F} Pokémon",
+      "fonte": "contadoresBancoTipo:Fighting",
       "n": 20,
       "subtraiBase": true
      }
@@ -43953,7 +44199,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    }
@@ -44582,7 +44828,7 @@
     "acoes": [
      {
       "tipo": "danoExtraPor",
-      "fonte": "pokemonNomeSeus:Ancient Pokémon",
+      "fonte": "pokemonMarcadorSeus:Ancient",
       "n": 30,
       "subtraiBase": true
      }
@@ -44748,7 +44994,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -44873,6 +45120,9 @@
     "acoes": [
      {
       "tipo": "ignorarEfeitosDefensor"
+     },
+     {
+      "tipo": "ignorarFraquezaResistencia"
      }
     ]
    }
@@ -45274,7 +45524,8 @@
     "acoes": [
      {
       "tipo": "efeitoDefensivoSi",
-      "efeito": "previneDano"
+      "efeito": "previneDano",
+      "de": "basicoNaoIncolor"
      }
     ]
    }
@@ -45381,7 +45632,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "descartarCartaAleatoriaMaoOponente2"
+      "tipo": "descartarCartaAleatoriaMaoOponente"
      }
     ]
    },
@@ -45437,7 +45688,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarAtivoOponente"
+      "tipo": "trocarAtivoOponente",
+      "opcional": true
      }
     ]
    },
@@ -45722,7 +45974,8 @@
        "energiaBasicaTipos": [
         "Grass"
        ]
-      }
+      },
+      "destino": "mao"
      }
     ]
    },
@@ -45743,7 +45996,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -45771,7 +46025,8 @@
       "tipo": "buscarNoDeck",
       "max": 1,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -46143,7 +46398,8 @@
       "tipo": "comprar",
       "n": 3
      }
-    ]
+    ],
+    "umaVezNome": "Lunar Cycle"
    }
   ]
  },
@@ -46245,7 +46501,8 @@
    "0": {
     "acoes": [
      {
-      "tipo": "trocarSiBanco"
+      "tipo": "trocarSiBanco",
+      "opcional": true
      }
     ]
    },
@@ -46416,7 +46673,8 @@
       "max": 2,
       "filtro": {
        "energiaBasica": true
-      }
+      },
+      "destino": "mao"
      }
     ]
    }
@@ -46473,7 +46731,8 @@
       "tipo": "comprar",
       "n": 2
      }
-    ]
+    ],
+    "umaVezNome": "Run Errand"
    }
   ]
  },
@@ -46842,7 +47101,8 @@
     "acoes": [
      {
       "tipo": "danoPorContador",
-      "n": 20
+      "n": 20,
+      "subtraiBase": true
      }
     ]
    }
@@ -47005,7 +47265,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -47021,7 +47282,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }
@@ -47136,7 +47398,7 @@
    "0": {
     "acoes": [
      {
-      "tipo": "danoBancoProprioUm",
+      "tipo": "danoBancoProprio",
       "n": 30
      }
     ]
@@ -47187,8 +47449,7 @@
    "1": {
     "acoes": [
      {
-      "tipo": "nocauteiaAtivoSeCondicao",
-      "condicao": "ativoOponenteCondicao"
+      "tipo": "nocauteSeCondicao"
      }
     ]
    }
@@ -47397,7 +47658,8 @@
       "tipo": "buscarNoDeck",
       "max": 2,
       "filtro": {
-       "basico": true
+       "basico": true,
+       "categoria": "Pokemon"
       },
       "destino": "banco"
      }

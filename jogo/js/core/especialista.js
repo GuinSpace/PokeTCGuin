@@ -260,6 +260,9 @@ function bonusTextoTreinador(texto) {
   if (/search your deck/i.test(texto)) bonus += 2;
   if (/switch (in )?1 of your opponent|attach .*energy|put .*onto your bench/i
     .test(texto)) bonus += 1;
+  // Doce Raro: acelera a linha de Estágio 2 (consistência real,
+  // mesmo sem comprar/buscar no texto).
+  if (/skipping the Stage 1|evolve .*Stage 2/i.test(texto)) bonus += 2;
   return Math.min(4, bonus);
 }
 
@@ -587,6 +590,11 @@ function pontuarTreinador(card) {
     [/from your discard pile into your hand/i, () => 8],
     [/discard .*from your opponent's hand/i, () => 7],
     [/look at the top/i, () => 5],
+    // Doce Raro (auditoria deckbuilding 2026-12-28): sem bônus ele
+    // ficava fora do pool e NENHUM deck do especialista com linha
+    // de Estágio 2 levava Doce Raro. treinadorCoerente só deixa
+    // entrar com Estágio 2 no deck, então o bônus é seguro.
+    [/skipping the Stage 1/i, () => 18],
     [/flip a coin/i, () => -6],
     [/only if/i, () => -5],
     [/during your first turn/i, () => -4],
@@ -722,16 +730,21 @@ function notaLinha(cadeia, tiposEnergia) {
 
 const RECEITAS = {
   facil: {
-    pokemon: 20, treinadores: 22, energias: 18,
+    // 16 Energias como as outras faixas (auditoria 2026-12-28):
+    // 18-20 Energias travava a mão; o handicap do Fácil já é
+    // sem ex/Mega/ACE SPEC e teto de HP/dano.
+    pokemon: 20, treinadores: 24, energias: 16,
     exMaxCopias: 0, exMinCopias: 0, mega: 'nao', aceSpec: false, energiasEspeciais: 0,
     hpMax: 180, danoMax: 170, copiasMaxTreinador: 3,
     apoiadoresMax: 9, tau: 7, pularTopo: 1,
   },
   medio: {
+    // tau 4 (era 6) e exMax 6 (era 4): avaliava ~740, abaixo do
+    // limiar da própria faixa (770) e colado no Fácil; agora ~791.
     pokemon: 20, treinadores: 24, energias: 16,
-    exMaxCopias: 4, exMinCopias: 2, mega: 'nao', aceSpec: false, energiasEspeciais: 2,
+    exMaxCopias: 6, exMinCopias: 2, mega: 'nao', aceSpec: false, energiasEspeciais: 2,
     hpMax: 999, danoMax: 999, copiasMaxTreinador: 4,
-    apoiadoresMax: 11, tau: 6, pularTopo: 0,
+    apoiadoresMax: 11, tau: 4, pularTopo: 0,
   },
   dificil: {
     pokemon: 19, treinadores: 25, energias: 16,
@@ -761,7 +774,9 @@ function quantidadesLinha(cadeia, papel, faixa) {
   if (cadeia.length >= 3) {
     if (papel === 'principal') return forte ? [4, 4, 3] : [4, 3, 3];
     if (papel === 'secundaria') return [3, 2, 2];
-    return [2, 2, 1];
+    // Apoio de Estágio 2 em 2/2/2, não 2/2/1: topo único pode
+    // estar nos Prêmios e a linha inteira vira peso morto.
+    return [2, 2, 2];
   }
   if (cadeia.length === 2) {
     if (papel === 'principal') {
@@ -787,6 +802,20 @@ function pokemonNaFaixa(card, receita) {
 }
 
 // ---------- Treinador coerente ----------
+
+// Donos de Pokémon do catálogo ("N", "Team Rocket", "Ethan"...):
+// prefixo dos nomes "Dono's Pokémon". Cache por mapa do índice.
+const cacheDonos = new WeakMap();
+function donosConhecidos(mapa) {
+  if (!mapa || typeof mapa !== 'object') return [];
+  let donos = cacheDonos.get(mapa);
+  if (!donos) {
+    donos = [...new Set([...mapa.keys()]
+      .map((nome) => nome.match(/^(.+?)'s /)?.[1]).filter(Boolean))];
+    cacheDonos.set(mapa, donos);
+  }
+  return donos;
+}
 
 // Treinador útil neste deck concreto? Fora: símbolo {X} de tipo que
 // o deck não usa, fóssil, referência a Tera/Ancient/Future (sem
@@ -815,9 +844,13 @@ function treinadorCoerente(card, contexto) {
       && !contexto.tiposPokemon.includes(tipo)) return false;
   }
   // Dono específico: "Team Rocket's Pokémon", "Ethan's Pokémon"...
-  for (const m of texto.matchAll(/([A-Z][A-Za-z]*(?: [A-Z][A-Za-z]*)*)'s Pokémon/g)) {
-    const dono = `${m[1]}'s`;
-    if (!contexto.nomesPokemon.some((nome) => nome.startsWith(dono))) return false;
+  // O dono sai dos nomes de Pokémon do catálogo (prefixo antes de
+  // "'s "): a regex genérica capturava "Benched N" / "Basic Team
+  // Rocket" e excluía o Treinador mesmo com o dono no deck.
+  for (const dono of donosConhecidos(contexto.mapa)) {
+    if (texto.includes(`${dono}'s Pokémon`)
+      && !contexto.nomesPokemon.some(
+        (nome) => nome.startsWith(`${dono}'s `))) return false;
   }
   // Subconjunto nomeado: has "MT" in its name etc.
   for (const m of texto.matchAll(/has "([^"]+)" in its name|have "([^"]+)" in their name/g)) {
@@ -830,11 +863,23 @@ function treinadorCoerente(card, contexto) {
       return false;
     }
   }
-  if (/Mega Evolution Pokémon ex/.test(texto) && !contexto.temMega) return false;
-  if (/Pokémon ex/.test(texto) && !contexto.temEx
-    && /search|attach|heal|switch/i.test(texto)) return false;
-  if (/Stage 2 Pokémon/.test(texto) && !contexto.estagios.has(2)) return false;
-  if (/Stage 1 Pokémon/.test(texto) && !contexto.estagios.has(1)) return false;
+  // Mega/ex próprios: menção ao ex do oponente, negação ("isn't a
+  // Mega", Poké Pad buscando quem NÃO tem Rule Box) e uso parcial
+  // (AZ/Kieran) não são requisito.
+  if (!contexto.temMega
+    && /your Mega Evolution Pokémon ex|for a Mega Evolution Pokémon ex/
+      .test(texto)) return false;
+  if (!contexto.temEx
+    && /Search your deck for [^.]*Pokémon ex/.test(texto)) return false;
+  // Estágio 2: Doce Raro fala "Stage 2 card" (não "Stage 2
+  // Pokémon") e escapava do filtro; Dawn busca Básico/Estágio 1/
+  // Estágio 2 e continua útil sem Estágio 2 (uso parcial).
+  if (!contexto.estagios.has(2)
+    && (/skipping the Stage 1/.test(texto)
+      || (/Stage 2 Pokémon/.test(texto)
+        && !/Basic Pokémon/.test(texto)))) return false;
+  if (/Stage 1 Pokémon/.test(texto) && !contexto.estagios.has(1)
+    && !/Basic Pokémon/.test(texto)) return false;
   if (/Evolution Pokémon/.test(texto) && contexto.estagios.size <= 1) return false;
   return true;
 }
@@ -1223,17 +1268,34 @@ export function gerarDeckEspecialista({
     }
   }
 
-  // Impressão de cada Pokémon: a do tema quando existe e continua
+  // Impressão de cada carta: a do tema quando existe e continua
   // equivalente (mesmo estágio/tipo/ex, pagável, na faixa); senão a
-  // representativa.
+  // representativa. Mesmo nome pode ter impressão de outro tipo/
+  // ataque (Ariados Escuridão x Grama, fuzz 2026-12-28): a troca
+  // não pode mudar tipos nem evolveFrom, nem perder o ataque
+  // pagável que a representativa tinha (utilizavel aceita só
+  // habilidade, e o principal precisa bater). Treinador mantém
+  // subtipo/ACE SPEC; Energia Especial, os tipos que fornece.
   const escolherImpressao = (entrada) => {
     if (tema) {
+      const rep = entrada.rep;
+      const mesmosTipos = (c) => JSON.stringify(
+        [...(c.types || [])].sort())
+        === JSON.stringify([...(rep.types || [])].sort());
       const doTema = entrada.impressoes.find((c) => c.setId === tema
-        && c.category === entrada.rep.category
-        && estagio(c) === estagio(entrada.rep)
-        && ehEx(c) === ehEx(entrada.rep) && ehMega(c) === ehMega(entrada.rep)
+        && c.category === rep.category
+        && estagio(c) === estagio(rep)
+        && (c.evolveFrom || null) === (rep.evolveFrom || null)
+        && mesmosTipos(c)
+        && ehEx(c) === ehEx(rep) && ehMega(c) === ehMega(rep)
         && pokemonNaFaixa(c, receita)
-        && (c.category !== 'Pokemon' || utilizavel(c, tiposEnergia)));
+        && (c.category !== 'Trainer'
+          || (c.trainerType === rep.trainerType
+            && isAceSpec(c) === isAceSpec(rep)))
+        && (c.category !== 'Pokemon'
+          || (utilizavel(c, tiposEnergia)
+            && (!temAtaquePagavel(rep, tiposEnergia)
+              || temAtaquePagavel(c, tiposEnergia)))));
       if (doTema) return doTema;
     }
     return entrada.rep;
@@ -1350,6 +1412,47 @@ export function gerarDeckEspecialista({
         if (item.entrada.rep.trainerType === 'Supporter') apoiadores++;
       }
       if (totalTreinadores >= alvoTreinadores) break;
+    }
+  }
+
+  // Acerto do Doce Raro (auditoria deckbuilding 2026-12-28):
+  // deck com linha de Estágio 2 leva Doce Raro de verdade (até 3,
+  // teto da faixa), trocando pelo Treinador mais fraco que não é
+  // busca/compra. Só a nota não bastava: ele perdia o pool p/
+  // Apoiador de compra em toda faixa acima do Fácil.
+  if (contexto.estagios.has(2)) {
+    const doce = candidatosTreinador.find(({ entrada }) =>
+      /skipping the Stage 1/.test(entrada.rep.effect || ''));
+    if (doce) {
+      const querer = Math.min(3, receita.copiasMaxTreinador);
+      let atual = treinadoresEscolhidos.get(doce.entrada.nome);
+      while ((atual?.quantidade || 0) < querer) {
+        if (totalTreinadores >= alvoTreinadores) {
+          const removivel = [...treinadoresEscolhidos.values()]
+            .filter((item) => item.quantidade > 0
+              && item.entrada.nome !== doce.entrada.nome
+              && !isAceSpec(item.entrada.rep))
+            .sort((a, b) => {
+              const busca = (item) => /search your deck|draw \d+ cards?|shuffle your hand .*draw/i
+                .test(item.entrada.rep.effect || '') ? 1 : 0;
+              return busca(a) - busca(b)
+                || pontuarTreinador(a.entrada.rep)
+                - pontuarTreinador(b.entrada.rep);
+            })[0];
+          if (!removivel) break;
+          removivel.quantidade--;
+          totalTreinadores--;
+          if (!removivel.quantidade) {
+            treinadoresEscolhidos.delete(removivel.entrada.nome);
+          }
+        }
+        if (!atual) {
+          atual = { entrada: doce.entrada, quantidade: 0 };
+          treinadoresEscolhidos.set(doce.entrada.nome, atual);
+        }
+        atual.quantidade++;
+        totalTreinadores++;
+      }
     }
   }
 

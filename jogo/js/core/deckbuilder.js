@@ -95,18 +95,40 @@ export function ordenarEntradasDeckPadrao(cartas, cardsById = {},
 // "DETERMINAÇÃO" encontram a mesma carta. Vale p/ construtor,
 // catálogo, coleção e venda, coleção do rival (mesmo filtro) e
 // busca de Pokémon da moeda (main.js importa daqui).
+//
+// Índice de nome normalizado (proposta 4 do relatório back-end):
+// normalizar é função pura do texto, então o resultado fica em
+// cache por texto bruto — cada nome/id da língua em uso é
+// normalizado 1x e reusado a cada tecla, em vez de renormalizar
+// as 3.471 cartas por tecla. Trocar de língua/catálogo invalida
+// (limparCacheTextoBusca, chamado no main.js); o teto abaixo só
+// protege contra textos digitados sem fim, nunca muda resultado.
+const LIMITE_CACHE_TEXTO_BUSCA = 32768;
+const cacheTextoBusca = new Map();
+export function limparCacheTextoBusca() {
+  cacheTextoBusca.clear();
+}
 export function normalizarTextoBusca(valor) {
-  return String(valor || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/ß/g, 'ss').replace(/ẞ/g, 'ss')
-    .replace(/æ/g, 'ae').replace(/Æ/g, 'ae')
-    .replace(/œ/g, 'oe').replace(/Œ/g, 'oe')
-    .replace(/ø/g, 'o').replace(/Ø/g, 'o')
-    .replace(/đ/g, 'd').replace(/Đ/g, 'd')
-    .replace(/ł/g, 'l').replace(/Ł/g, 'l')
-    .replace(/þ/g, 'th').replace(/Þ/g, 'th')
-    .trim().toLowerCase();
+  const bruto = String(valor || '');
+  let normalizado = cacheTextoBusca.get(bruto);
+  if (normalizado === undefined) {
+    if (cacheTextoBusca.size >= LIMITE_CACHE_TEXTO_BUSCA) {
+      cacheTextoBusca.clear();
+    }
+    normalizado = bruto
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/ß/g, 'ss').replace(/ẞ/g, 'ss')
+      .replace(/æ/g, 'ae').replace(/Æ/g, 'ae')
+      .replace(/œ/g, 'oe').replace(/Œ/g, 'oe')
+      .replace(/ø/g, 'o').replace(/Ø/g, 'o')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'd')
+      .replace(/ł/g, 'l').replace(/Ł/g, 'l')
+      .replace(/þ/g, 'th').replace(/Þ/g, 'th')
+      .trim().toLowerCase();
+    cacheTextoBusca.set(bruto, normalizado);
+  }
+  return normalizado;
 }
 
 // Mudança de categoria nos filtros estilo construtor (v0.11.5,
@@ -202,15 +224,19 @@ export function filtrarCartasEditor(cartas, filtros = {}) {
 export function podeAdicionarAoDeck({ id, card, possuidas, noDeck,
   copiasDoNome, totalDeck, aceSpecNoDeck = 0, permitirNaoPossuidas = false,
   totalAuto = 0, autoAtivo = false, outrasAuto = 0 }) {
+  // Contadores malformados (NaN) contam como 0, nunca liberam
+  // além dos tetos por comparação falsa.
+  const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
   // v0.11.3 (Energia auto): deck cheio de auto ainda aceita carta
   // comum — o auto encolhe. Energia auto só "adiciona" transferindo
   // de outra auto. Sem auto, o teto continua 60.
-  if (autoAtivo) return outrasAuto > 0;
-  if (totalDeck - totalAuto >= 60) return false;
+  if (autoAtivo) return num(outrasAuto) > 0;
+  if (num(totalDeck) - num(totalAuto) >= 60) return false;
   if (isBasicEnergyEntry(id, card)) return true;
-  if (!permitirNaoPossuidas && (!(possuidas > 0) || noDeck >= possuidas)) return false;
-  if (copiasDoNome >= 4) return false;
-  if (isAceSpec(card) && aceSpecNoDeck >= 1) return false;
+  if (!permitirNaoPossuidas &&
+      (!(possuidas > 0) || num(noDeck) >= possuidas)) return false;
+  if (num(copiasDoNome) >= 4) return false;
+  if (isAceSpec(card) && num(aceSpecNoDeck) >= 1) return false;
   return true;
 }
 
@@ -276,16 +302,32 @@ export const totalCartasDeck = (deck) => (deck?.cartas || [])
 // das Energias Básicas nas cartas.
 export function normalizarAutoDeck(deck) {
   if (!deck) return deck;
-  deck.cartas = (deck.cartas || [])
-    .filter((e) => e && e.id && e.quantidade > 0)
-    .map((e) => ({ id: e.id, quantidade: Math.floor(e.quantidade) }));
+  // Save/importação malformados não derrubam o editor: campo que
+  // não é lista vira lista vazia, quantidade não finita/negativa
+  // cai fora e duplicatas do mesmo id mesclam (como no save) —
+  // sem mesclar, o painel mostrava só a 1ª entrada e o +/- mexia
+  // nela, com o total do id diferente do exibido.
+  const mescladas = new Map();
+  for (const e of Array.isArray(deck.cartas) ? deck.cartas : []) {
+    if (!e || typeof e.id !== 'string' || !e.id) continue;
+    const qtd = Number(e.quantidade);
+    if (!Number.isFinite(qtd) || qtd < 1) continue;
+    const anterior = mescladas.get(e.id);
+    const soma = Math.min(Number.MAX_SAFE_INTEGER,
+      (anterior?.quantidade || 0) + Math.floor(qtd));
+    if (anterior) anterior.quantidade = soma;
+    else mescladas.set(e.id, { id: e.id, quantidade: soma });
+  }
+  deck.cartas = [...mescladas.values()];
   const ordem = [];
-  for (const id of [...(deck.ordemEnergiasBasicas || []),
-    ...deck.cartas.map((e) => e.id)]) {
+  const ordemSalva = Array.isArray(deck.ordemEnergiasBasicas)
+    ? deck.ordemEnergiasBasicas : [];
+  for (const id of [...ordemSalva, ...deck.cartas.map((e) => e.id)]) {
     if (ehEnergiaBasicaAuto(id) && !ordem.includes(id)) ordem.push(id);
   }
   deck.ordemEnergiasBasicas = ordem;
-  deck.energiasAuto = [...new Set(deck.energiasAuto || [])]
+  deck.energiasAuto = [...new Set(
+    Array.isArray(deck.energiasAuto) ? deck.energiasAuto : [])]
     .filter(ehEnergiaBasicaAuto);
   for (const id of deck.energiasAuto) {
     if (!deck.ordemEnergiasBasicas.includes(id)) {
@@ -516,7 +558,10 @@ export function deckImportadoEditor(raw) {
   if (!Array.isArray(cartas) ||
       !cartas.every((c) => c && typeof c.id === 'string')) return null;
   const deck = {
-    nome: (!Array.isArray(raw) && raw?.nome) || '',
+    // Nome não-texto (objeto/número) vira '' em vez de quebrar o
+    // .trim() de quem importa.
+    nome: (!Array.isArray(raw) && typeof raw?.nome === 'string')
+      ? raw.nome : '',
     cartas: cartas
       .map((c) => ({ id: c.id,
         quantidade: Math.max(0, Math.floor(c.quantidade) || 0) }))
