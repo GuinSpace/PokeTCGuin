@@ -295,8 +295,8 @@ test('Ferramentas de marcador: Ancient/Future Booster e Sparkling Crystal', () =
   state2.jogadores[0].ativo = instDe(SEM_MARCADOR);
   state2.jogadores[0].mao = ['sv05-140'];
   assert.equal(playTrainer(state2, 0, 0,
-    { alvo: state2.jogadores[0].ativo.uid }).ok, false,
-    'Ancient Booster não equipa em quem não é Ancient');
+    { alvo: state2.jogadores[0].ativo.uid }).ok, true,
+    'Ancient Booster equipa em qualquer um, efeito só no Ancient');
 
   const state3 = cenario(18);
   const future = instDe('sv05-121',
@@ -526,7 +526,7 @@ test('IA usa Gemstone Mimicry contra Ativo Tera', () => {
 test('versão v0.9.1 nas 6 línguas, mesmo número de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.16.8', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.0', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, n, lang);
     assert.ok(STRINGS[lang].escolhaDescartarBanco, lang);
     assert.ok(STRINGS[lang].logDescartouBanco, lang);

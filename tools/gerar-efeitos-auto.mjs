@@ -18,6 +18,49 @@ const COND = { Poisoned: 'envenenado', Burned: 'queimado', Asleep: 'adormecido',
   Paralyzed: 'paralisado', Confused: 'confuso' };
 const num = (s) => (s === 'a' || s === 'an' ? 1 : Number(s));
 
+// Descritor de contagem ("your X in play" / "your Benched X") -> fonte
+// estruturada. Nunca gravar o descritor cru como nome de carta: prefixo
+// de dono ("Erika's Pokémon"), tipo ("{G} Pokémon"), marcador
+// ("Ancient Pokémon"), estágio ("Stage 1 Pokémon") e lado do oponente
+// ("opponent's Pokémon ex [and Pokémon V]") têm fonte própria; só nome
+// de Pokémon de verdade cai em pokemonNomeSeus/contadoresBancoNome
+// (Beedrill, Pikachu, Rattata). O validador no fim do arquivo falha se
+// algum descritor novo vazar como nome/frase.
+function fontePokemonSeus(desc) {
+  let m = desc.match(/^opponent's Pokémon ex and Pokémon V$/);
+  if (m) return 'pokemonExVOponente';
+  if (desc === "opponent's Pokémon ex") return 'pokemonExOponente';
+  m = desc.match(/^(.+?'s) Pokémon$/);
+  if (m) return `pokemonPrefixoSeus:${m[1]}`;
+  m = desc.match(/^\{([A-Z])\} Pokémon$/);
+  if (m) return `pokemonTipoSeus:${TIPO[m[1]]}`;
+  m = desc.match(/^(Ancient|Future|Tera) Pokémon$/);
+  if (m) return `pokemonMarcadorSeus:${m[1]}`;
+  if (desc === 'Basic Pokémon') return 'pokemonEstagioSeus:Basic';
+  m = desc.match(/^Stage ([12]) Pokémon$/);
+  if (m) return `pokemonEstagioSeus:Stage${m[1]}`;
+  // "Pikachu and Pikachu ex": nome base casa os dois (includes).
+  m = desc.match(/^(.+?) and \1 ex$/);
+  if (m) return `pokemonNomeSeus:${m[1]}`;
+  return `pokemonNomeSeus:${desc}`;
+}
+function fonteContadoresBanco(desc) {
+  let m = desc.match(/^(.+?'s) Pokémon$/);
+  if (m) return `contadoresBancoPrefixo:${m[1]}`;
+  m = desc.match(/^\{([A-Z])\} Pokémon$/);
+  if (m) return `contadoresBancoTipo:${TIPO[m[1]]}`;
+  return `contadoresBancoNome:${desc}`;
+}
+// "any {L} Energy" / "any {Lightning} Energy" anexada é tipo, não nome
+// de carta; nome de verdade (Team Rocket's Energy) continua por nome.
+function condicaoEnergiaAnexada(desc) {
+  let m = desc.match(/^\{([A-Z])\}$/);
+  if (m) return `siComEnergiaTipo:${TIPO[m[1]]}`;
+  m = desc.match(/^\{(Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon|Colorless)\}$/);
+  if (m) return `siComEnergiaTipo:${m[1]}`;
+  return `siComEnergiaNome:${desc} Energy`;
+}
+
 // Classifica um texto de efeito (ataque/habilidade ativada/Treinador).
 // Retorna lista de ações ou null se alguma frase não casar.
 function classificar(textoBruto) {
@@ -65,7 +108,8 @@ function classificar(textoBruto) {
     [/^Heal (\d+) damage from 1 of your \{([A-Z])\} Pokémon\.?$/,
       (m) => [{ tipo: 'curarUmTipo', n: +m[1], tipoPokemon: TIPO[m[2]] }]],
     [/^Heal (\d+) damage and remove a Special Condition from your Active Pokémon\.?$/,
-      (m) => [{ tipo: 'curarCondicaoAtivo', n: +m[1] }]],
+      // Singular (Lumiose Galette): uma só, à escolha (C1).
+      (m) => [{ tipo: 'curarCondicaoAtivo', n: +m[1], uma: true }]],
     [/^Discard the top (\d+) cards of your deck\.?$/,
       (m) => [{ tipo: 'descartarTopoSi', n: +m[1] }]],
     [/^Shuffle up to (\d+) Basic Energy cards from your discard pile into your deck\.?$/,
@@ -205,9 +249,11 @@ function classificar(textoBruto) {
     [/^If your Benched Pokémon have any Shadowy \{[A-Z]\} Energy attached, this attack does (\d+) more damage\.?$/,
       (m) => [{ tipo: 'danoExtraSe',
         condicao: 'bancoComEnergiaSombriaEspecial', n: +m[1] }]],
+    // Abyss Eye: nocauteSeCondicao, igual às artes me05 (L2) — KO
+    // por efeito, não por contadores de dano (prevenção de dano
+    // não bloqueia); a IA só avalia este tipo.
     [/^If your opponent's Active Pokémon is affected by a Special Condition, it is Knocked Out\.?$/,
-      () => [{ tipo: 'nocauteiaAtivoSeCondicao',
-        condicao: 'ativoOponenteCondicao' }]],
+      () => [{ tipo: 'nocauteSeCondicao' }]],
     [/^If a Stadium that has "Legendary" in its name is in play, this attack also does (\d+) damage to each of your opponent's Benched Pokémon\.?$/,
       (m) => [{ tipo: 'danoBancoSeEstadioLendario', n: +m[1] }]],
     [/^Reveal the bottom (\d+) cards of your deck, and this attack does (\d+) damage for each Pokémon you find there that has the (.+?) attack\. Then, shuffle any revealed Pokémon back into your deck\. Discard the other cards\.?$/,
@@ -234,9 +280,9 @@ function classificar(textoBruto) {
       (m) => [{ tipo: 'danoExtraSe', condicao: `marcadorOponenteEmJogo:${m[1]}`, n: +m[2] }]],
     [/^Look at the top card of your opponent's deck\. You may have your opponent shuffle their deck\.?$/,
       () => [{ tipo: 'olharTopoOponenteEmbaralharOpcional' }]],
-    [/^Switch in 1 of your opponent's Benched Pokémon to the Active Spot\. If you do, this attack does \d+ damage to the new Active Pokémon\. If you didn't play (.+?) from your hand during this turn, this attack does nothing\.?$/,
-      (m) => [{ tipo: 'semEfeitoSe', condicao: `naoJogouCartaTurno:${m[1]}` },
-        { tipo: 'trocarBancoOponenteOuSemDano' }]],
+    [/^Switch in 1 of your opponent's Benched Pokémon to the Active Spot\. If you do, this attack does (\d+) damage to the new Active Pokémon\. If you didn't play (.+?) from your hand during this turn, this attack does nothing\.?$/,
+      (m) => [{ tipo: 'semEfeitoSe', condicao: `naoJogouCartaTurno:${m[2]}` },
+        { tipo: 'trocarBancoOponenteOuSemDano', danoNovoAtivo: +m[1] }]],
     [/^Put (\d+) damage counters on each of your opponent's Pokémon that has any damage counters on it\.?$/,
       (m) => [{ tipo: 'contadoresCadaOponenteComDano', n: +m[1] }]],
     [/^Search your deck for up to (\d+) Basic \{([A-Z])\} Energy cards and attach them to this Pokémon\. If you attached Energy to a Pokémon in this way, this Pokémon is now Poisoned\.?$/,
@@ -423,8 +469,9 @@ function classificar(textoBruto) {
       (m) => [{ tipo: 'danoExtraSe', condicao: 'estadioEmJogo', n: +m[1] },
         { tipo: 'descartarEstadio' }]],
     [/^Switch in 1 of your opponent's Benched Pokémon to the Active Spot\. This attack does (\d+) damage to the new Active Pokémon\.?$/,
-      // dano principal (campo damage) acerta o novo Ativo
-      () => [{ tipo: 'trocarBancoOponente' }]],
+      // Sem dano impresso: o número vive só no texto -> danoNovoAtivo
+      // na ação de troca (o motor aplica ao novo Ativo, sem duplicar).
+      (m) => [{ tipo: 'trocarBancoOponente', danoNovoAtivo: +m[1] }]],
     [/^You may put a \{([A-Z])\} Energy attached to this Pokémon into your hand and have this attack do (\d+) more damage\.?$/,
       (m) => [{ tipo: 'energiaParaMaoSi', tipoEnergia: TIPO[m[1]],
         opcional: true, danoExtra: +m[2] }]],
@@ -499,7 +546,12 @@ function classificar(textoBruto) {
       (m) => [{ tipo: 'danoExtraSe', condicao: `energiaEmJogoMinimo${m[1]}`, n: +m[2] },
         { tipo: 'ignorarFraqueza' }]],
     [/^Switch in 1 of your opponent's Benched Pokémon to the Active Spot\. If you do, switch your Active Pokémon with 1 of your Benched Pokémon\.?$/,
-      () => [{ tipo: 'trocarBancoOponente' }, { tipo: 'trocarAtivoProprio' }]],
+      // Prime Catcher: a 2ª troca é condicional ("If you do") —
+      // seTrocou, senão sem Banco do oponente trocava só o seu.
+      // (Tipos seguem os mesmos: a IA pré-semeia as duas escolhas
+      // por trocarBancoOponente + trocarAtivoProprio.)
+      () => [{ tipo: 'trocarBancoOponente' },
+        { tipo: 'trocarAtivoProprio', seTrocou: true }]],
     [/^Search your deck for up to (\d+) Item cards, reveal them, and put them into your hand\..*Your turn ends\.?$/,
       (m) => [{ tipo: 'buscarNoDeck', max: +m[1],
         filtro: { categoria: 'Trainer', trainerTypes: ['Item'] }, destino: 'mao' },
@@ -587,7 +639,17 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'condicaoSi', condicao: COND[m[1]] })],
       [/^During your opponent's next turn, this Pokémon takes (\d+) less damage from attacks.*$/,
         (m) => ({ tipo: 'efeitoDefensivoSi', efeito: 'reduzDano', n: +m[1] })],
-      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks.*$/,
+      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic non-\{C\} Pokémon\.?$/,
+        () => ({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano', de: 'basicoNaoIncolor' })],
+      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Basic Pokémon\.?$/,
+        () => ({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano', de: 'basico' })],
+      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Pokémon that have an Ability\.?$/,
+        () => ({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano', de: 'comHabilidade' })],
+      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks from Ancient Pokémon\.?$/,
+        () => ({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano', de: 'antigo' })],
+      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks if that damage is (\d+) or less\.?$/,
+        (m) => ({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano', de: 'danoAte', teto: +m[1] })],
+      [/^During your opponent's next turn, prevent all damage done to this Pokémon by attacks\.?$/,
         () => ({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano' })],
       [/^During your opponent's next turn, the Defending Pokémon can't retreat\.?$/,
         () => ({ tipo: 'impedirRecuoDefensor' })],
@@ -617,8 +679,10 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'danoBancoTodosOponente', n: +m[1] })],
       [/^This attack does (\d+) damage to each of your opponent's Pokémon\.?$/,
         (m) => ({ tipo: 'danoTodosOponente', n: +m[1] })],
-      [/^(?:You may switch|Switch) this Pokémon with 1 of your Benched(?: \{[A-Z]\})? Pokémon\.?$/,
-        () => ({ tipo: 'trocarSiBanco' })],
+      // "You may switch" é opcional (M3); "Switch" puro é obrigatório.
+      [/^(You may switch|Switch) this Pokémon with 1 of your Benched(?: \{[A-Z]\})? Pokémon\.?$/,
+        (m) => ({ tipo: 'trocarSiBanco',
+          ...(m[1] === 'You may switch' ? { opcional: true } : {}) })],
       [/^Switch out your opponent's Active Pokémon to the Bench\.?$/,
         () => ({ tipo: 'trocarAtivoOponente' })],
       [/^Switch 1 of your opponent's Benched Pokémon with their Active Pokémon\.?$/,
@@ -638,7 +702,7 @@ function classificar(textoBruto) {
       [/^This attack does (\d+) more damage for each \{([A-Z])\} Energy attached to this Pokémon\.?$/,
         (m) => ({ tipo: 'danoExtraPor', fonte: `energiaTipoSi:${TIPO[m[2]]}`, n: +m[1] })],
       [/^This attack does (\d+) damage for each damage counter on this Pokémon\.?$/,
-        (m) => ({ tipo: 'danoPorContador', n: +m[1] })],
+        (m) => ({ tipo: 'danoPorContador', n: +m[1], subtraiBase: true })],
       [/^Put (\d+) damage counters? on 1 of your opponent's Pokémon\.?$/,
         (m) => ({ tipo: 'contadoresUmOponente', n: +m[1] })],
       [/^Put (\d+) damage counters? on your opponent's Active Pokémon\.?$/,
@@ -677,8 +741,10 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'buscarNoDeck', max: +m[1], filtro: { energiaBasicaTipos: [TIPO[m[2]]] } })],
       [/^This attack does (\d+) damage for each damage counter on your opponent's Active Pokémon\.?$/,
         (m) => ({ tipo: 'danoExtraPor', fonte: 'contadoresAtivoOponente', n: +m[1], subtraiBase: true })],
+      // Knock Off: tipo sem "2", igual às artes me06 (L2); a IA
+      // só avalia o tipo base.
       [/^Discard a random card from your opponent's hand\.?$/,
-        () => ({ tipo: 'descartarCartaAleatoriaMaoOponente2' })],
+        () => ({ tipo: 'descartarCartaAleatoriaMaoOponente' })],
       [/^If your opponent has (\d+) or fewer Prize cards remaining, this attack does (\d+) more damage\.?$/,
         (m) => ({ tipo: 'danoExtraSe', condicao: `premiosOponenteAte${m[1]}`, n: +m[2] })],
       // v0.11.3: "can't use <nome do ataque>" bloqueia SÓ aquele
@@ -687,8 +753,13 @@ function classificar(textoBruto) {
       // acima e continuam naoPodeAtacarProximoTurno.
       [/^During your next turn, this Pokémon can't use .+\.?$/,
         () => ({ tipo: 'naoPodeUsarProximoTurno' })],
-      [/^This attack's damage isn't affected by (?:Weakness or Resistance, or by )?any effects on your opponent's Active Pokémon\.?$/,
-        () => ({ tipo: 'ignorarEfeitosDefensor' })],
+      [/^This attack's damage isn't affected by (Weakness or Resistance, or by )?any effects on your opponent's Active Pokémon\.?$/,
+        (m) => m[1]
+          ? [{ tipo: 'ignorarEfeitosDefensor' },
+             { tipo: 'ignorarFraquezaResistencia' }]
+          : { tipo: 'ignorarEfeitosDefensor' }],
+      [/^This attack's damage isn't affected by Weakness\.?$/,
+        () => ({ tipo: 'ignorarFraqueza' })],
       [/^This attack's damage isn't affected by Resistance\.?$/,
         () => ({ tipo: 'ignorarResistencia' })],
       // ---- v0.9 ----
@@ -767,7 +838,9 @@ function classificar(textoBruto) {
       [/^Attach up to (\d+) Basic \{([A-Z])\} Energy cards from your discard pile to your Benched Pokémon in any way you like\.?$/,
         (m) => ({ tipo: 'anexarEnergiaDescarteBanco', max: +m[1], tipoEnergia: TIPO[m[2]] })],
       [/^Attach up to (\d+) Basic \{([A-Z])\} Energy cards from your discard pile to 1 of your \{[A-Z]\} Pokémon\.?$/,
-        (m) => ({ tipo: 'anexarEnergiaDescarteBanco', max: +m[1], tipoEnergia: TIPO[m[2]], tipoPokemon: TIPO[m[2]] })],
+        // Philippe: "1 of your {M} Pokémon" inclui o Ativo
+        // (incluirAtivo); só Banco é "Benched" (Glass Trumpet).
+        (m) => ({ tipo: 'anexarEnergiaDescarteBanco', max: +m[1], tipoEnergia: TIPO[m[2]], tipoPokemon: TIPO[m[2]], incluirAtivo: true })],
       [/^Search your deck for a card that evolves from this Pokémon and put it onto this Pokémon to evolve it\.?$/,
         () => ({ tipo: 'buscarEvoluirSi' })],
       [/^Discard a \{([A-Z])\} Energy from this Pokémon\.?$/,
@@ -811,7 +884,7 @@ function classificar(textoBruto) {
       [/^During your opponent's next turn, they can't play any Item cards from their hand\.?$/,
         () => ({ tipo: 'efeitoJogadorOponente', efeito: 'naoJogaItem' })],
       [/^This attack does (\d+) damage for each of your (.+?) in play\.?$/,
-        (m) => ({ tipo: 'danoExtraPor', fonte: `pokemonNomeSeus:${m[2].split(' and ')[0]}`, n: +m[1], subtraiBase: true })],
+        (m) => ({ tipo: 'danoExtraPor', fonte: fontePokemonSeus(m[2]), n: +m[1], subtraiBase: true })],
       [/^This attack does (\d+) more damage for each of your Benched Pokémon that has any damage counters on it\.?$/,
         (m) => ({ tipo: 'danoExtraPor', fonte: 'bancoSeuComDano', n: +m[1] })],
       [/^If your opponent's Active Pokémon is an evolved Pokémon, devolve it by putting the highest Stage Evolution card on it into your opponent's hand\.?$/,
@@ -840,6 +913,10 @@ function classificar(textoBruto) {
         () => ({ tipo: 'previneSeNocaute' })],
       [/^If this Pokémon has at least (\d+) extra Energy attached \(in addition to this attack's cost\), this attack also does (\d+) damage to 1 of your opponent's Benched Pokémon\.?$/,
         (m) => ({ tipo: 'danoBancoSeEnergiaExtra', extra: +m[1], n: +m[2] })],
+      [/^If you played a Supporter card that has "(.+?)" in its name from your hand during this turn, this attack does (\d+) more damage\.?$/,
+        (m) => ({ tipo: 'danoExtraSe', condicao: `jogouApoiadorNomeContem:${m[1]}`, n: +m[2] })],
+      [/^If you played a (Ancient|Future|Tera) Supporter card from your hand during this turn, this attack does (\d+) more damage\.?$/,
+        (m) => ({ tipo: 'danoExtraSe', condicao: `jogouApoiadorMarcador:${m[1]}`, n: +m[2] })],
       [/^If you played (.+?) from your hand during this turn, this attack does (\d+) more damage\.?$/,
         (m) => ({ tipo: 'danoExtraSe', condicao: `jogouCartaTurno:${m[1]}`, n: +m[2] })],
       [/^During your opponent's next turn, Energy can't be attached from your opponent's hand to the Defending Pokémon\.?$/,
@@ -864,8 +941,8 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'anexarDescarteAteEnergiaOponente', tipoEnergia: TIPO[m[1]], tipoPokemon: TIPO[m[1]] })],
       [/^Knock Out each of your opponent's Pokémon that has (\d+) HP or less remaining\.?$/,
         (m) => ({ tipo: 'nocauteiaHpRestanteAte', n: +m[1] })],
-      [/^This attack does (\d+) damage for each damage counter on all of your Benched (.+?)\.?$/,
-        (m) => ({ tipo: 'danoExtraPor', fonte: `contadoresBancoNome:${m[2]}`, n: +m[1], subtraiBase: true })],
+      [/^This attack does (\d+) damage for each damage counter on all of your Benched ([^.]+?)\.?$/,
+        (m) => ({ tipo: 'danoExtraPor', fonte: fonteContadoresBanco(m[2]), n: +m[1], subtraiBase: true })],
       [/^Search your deck for a Pokémon that doesn't have a Rule Box, reveal it, and put it into your hand\.?$/,
         () => ({ tipo: 'buscarNoDeck', max: 1, filtro: { categoria: 'Pokemon', semCaixaRegras: true }, destino: 'mao' })],
       [/^Put up to (\d+) in any combination of \{([A-Z])\} Pokémon and Basic \{[A-Z]\} Energy cards from your discard pile into your hand\.?$/,
@@ -1057,7 +1134,7 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'buscarNoDeck', max: +m[1],
           filtro: { nomeContem: m[2], categoria: 'Pokemon' }, destino: 'mao' })],
       [/^If this Pokémon has any (.+?) Energy attached, this attack does (\d+) more damage\.?$/,
-        (m) => ({ tipo: 'danoExtraSe', condicao: `siComEnergiaNome:${m[1]} Energy`, n: +m[2] })],
+        (m) => ({ tipo: 'danoExtraSe', condicao: condicaoEnergiaAnexada(m[1]), n: +m[2] })],
       [/^You may discard a Stadium in play\. If you do, this attack does (\d+) more damage\.?$/,
         (m) => ({ tipo: 'opcionalDescartarEstadioDanoExtra', n: +m[1] })],
       [/^You may do (\d+) more damage\. If you do, this Pokémon also does (\d+) damage to itself\.?$/,
@@ -1095,12 +1172,18 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'danoExtraSe', condicao: `siEnergiaTipoMinimo:${TIPO[m[2]]}:${m[1]}`, n: +m[3] })],
       [/^Search your deck for an Item card, reveal it, and put it into your hand\.?$/,
         () => ({ tipo: 'buscarNoDeck', max: 1, filtro: { trainerTypes: ['Item'] }, destino: 'mao' })],
+      // Overhead Throw e afins: danoBancoProprio, igual à arte
+      // me05-056 (L2); a IA avalia este tipo e escolhe o Banco
+      // com menos HP restante ao usar.
       [/^This attack also does (\d+) damage to 1 of your Benched Pokémon\.?$/,
-        (m) => ({ tipo: 'danoBancoProprioUm', n: +m[1] })],
+        (m) => ({ tipo: 'danoBancoProprio', n: +m[1] })],
       [/^Discard all Energy from this Pokémon, and this attack does (\d+) damage to 1 of your opponent's Benched Pokémon ex\.?$/,
         (m) => ({ tipo: 'descartarEnergiasDanoBancoExOponente', n: +m[1] })],
-      [/^Your opponent flips a coin for each of their Benched Pokémon\. This attack does (\d+) damage to your opponent's Active Pokémon for each tails\..*$/,
-        (m) => ({ tipo: 'moedasBancoOponenteDanoAtivo', n: +m[1] })],
+      [/^Your opponent flips a coin for each of their Benched Pokémon\. This attack does (\d+) damage to your opponent's Active Pokémon for each tails(\. This attack's damage isn't affected by Weakness or Resistance)?\.?$/,
+        (m) => m[2]
+          ? [{ tipo: 'moedasBancoOponenteDanoAtivo', n: +m[1] },
+             { tipo: 'ignorarFraquezaResistencia' }]
+          : { tipo: 'moedasBancoOponenteDanoAtivo', n: +m[1] }],
       [/^Move all damage counters from 1 of your Benched (.+?) Pokémon to your opponent's Active Pokémon\.?$/,
         (m) => ({ tipo: 'moverContadoresBancoNomeParaAtivoOponente', nome: m[1] })],
       [/^Search your deck for up to (\d+) Basic (.+?) Pokémon and put them onto your Bench\.?$/,
@@ -1131,7 +1214,7 @@ function classificar(textoBruto) {
       [/^Discard a card from your hand\. If you do, your opponent discards a card from their hand\.?$/,
         () => ({ tipo: 'descartarMaoOponenteDescarta' })],
       [/^You may switch out your opponent's Active Pokémon to the Bench\..*$/,
-        () => ({ tipo: 'trocarAtivoOponente' })],
+        () => ({ tipo: 'trocarAtivoOponente', opcional: true })],
       [/^Heal (\d+) damage from your Active Pokémon\. If that Pokémon is an? (.+?) Pokémon, heal (\d+) damage from it instead\.?$/,
         (m) => ({ tipo: 'curarAtivoSeNome', n: +m[1], nome: m[2], n2: +m[3] })],
       [/^Turn 1 of your opponent's face-down Prize cards face up and choose a random card from your opponent's hand\. Your opponent reveals that card\. You may have your opponent switch those cards\..*$/,
@@ -1372,7 +1455,9 @@ function classificar(textoBruto) {
       [/^Look at the top (\d+) cards of your deck and put them back in any order, or shuffle them and put them on the bottom of your deck\.?$/,
         (m) => ({ tipo: 'olharTopoReordenarOuFundo', n: +m[1] })],
       [/^Heal (\d+) damage from your Active \{([A-Z])\} Pokémon\.?$/,
-        (m) => ({ tipo: 'curarUmTipo', n: +m[1], tipoPokemon: TIPO[m[2]] })],
+        // Dragon Elixir: "your Active {N} Pokémon" — somenteAtivo,
+        // senão curava Banco do tipo (Jacinthe é "1 of your").
+        (m) => ({ tipo: 'curarUmTipo', n: +m[1], tipoPokemon: TIPO[m[2]], somenteAtivo: true })],
       [/^Look at the bottom (\d+) cards of your deck\. You may reveal a Pokémon you find there and put it into your hand\. Shuffle the other cards back into your deck\.?$/,
         (m) => ({ tipo: 'olharFundoRevelarPokemonMao', n: +m[1] })],
       [/^Search your deck for any number of Basic Energy cards of different types, reveal them, and put them into your hand\..*$/,
@@ -1437,6 +1522,8 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'danoExtraPor', fonte: 'energiaEspecialTodosOponente', n: +m[1], subtraiBase: true })],
       [/^If this Pokémon has more Energy attached than your opponent's Active Pokémon, this attack does (\d+) more damage\.?$/,
         (m) => ({ tipo: 'danoExtraSe', condicao: 'maisEnergiaQueAtivoOponente', n: +m[1] })],
+      [/^Switch out your opponent's Active Pokémon to the Bench\. \(Your opponent chooses the new Active Pokémon\.\) If you do, this attack does (\d+) damage to the new Active Pokémon\.?$/,
+        (m) => ({ tipo: 'trocarAtivoOponenteBancoDanoPrincipal', danoNovoAtivo: +m[1] })],
       [/^Switch out your opponent's Active Pokémon to the Bench\..*$/,
         () => ({ tipo: 'trocarAtivoOponenteBancoDanoPrincipal' })],
       [/^Attach a Basic Energy card from your discard pile to 1 of your Benched Pokémon\.?$/,
@@ -1627,8 +1714,11 @@ function classificar(textoBruto) {
         (m) => ({ tipo: 'danoExtraPor', fonte: 'energiaDefensor', n: +m[1], subtraiBase: true })],
       [/^Discard an Energy card attached to .+?\.?$/,
         () => ({ tipo: 'descartarEnergiasSi', n: 1 })],
-      [/^This attack does (\d+) damage to each of your opponent's Pokémon ex\..*$/,
-        (m) => ({ tipo: 'danoCadaExOponente', n: +m[1] })],
+      [/^This attack does (\d+) damage to each of your opponent's Pokémon ex(\. This attack's damage isn't affected by Weakness or Resistance)?\.?$/,
+        (m) => m[2]
+          ? [{ tipo: 'danoCadaExOponente', n: +m[1] },
+             { tipo: 'ignorarFraquezaResistencia' }]
+          : { tipo: 'danoCadaExOponente', n: +m[1] }],
       [/^This attack does (\d+) damage to 1 of your opponent's Pokémon for each damage counter on that Pokémon\..*$/,
         (m) => ({ tipo: 'danoUmOponentePorContadorNele', porContador: +m[1] })],
       [/^Discard the top (\d+) cards of your deck and put 1 of them into your hand\.?$/,
@@ -1806,7 +1896,7 @@ function classificar(textoBruto) {
     ];
   for (const [re, fn] of simples) {
     const m = texto.match(re);
-    if (m) return [fn(m)];
+    if (m) { const r = fn(m); return Array.isArray(r) ? r : [r]; }
   }
   // Quebra em frases e classifica uma a uma.
   const frases = texto.split(/(?<=\.)\s+/).map((f) => f.trim()).filter(Boolean);
@@ -1817,7 +1907,8 @@ function classificar(textoBruto) {
       if (m) { achou = fn(m); break; }
     }
     if (!achou) return null;
-    acoes.push(achou);
+    if (Array.isArray(achou)) acoes.push(...achou);
+    else acoes.push(achou);
   }
   return acoes.length ? acoes : null;
 }
@@ -2017,6 +2108,10 @@ function classificarHabilidade(textoBruto) {
   }
   if (/^Prevent all effects of your opponent's Pokémon's Abilities done to this Pokémon\.?$/.test(texto)) {
     return { tipo: 'passiva', passiva: 'previneEfeitosHabilidades', acoes: [] };
+  }
+  // Hide 'n' Sneak: ataques E Habilidades (≠ só-ataque, C2).
+  if (/^Prevent all effects of your opponent's Pokémon's attacks and Abilities done to this Pokémon\. \(Damage is not an effect\.\)$/.test(texto)) {
+    return { tipo: 'passiva', passiva: 'previneEfeitosAtaqueHabilidade', acoes: [] };
   }
   m = texto.match(/^If your opponent has exactly (\d+) cards in their hand, ignore all \{C\} Energy in the costs of attacks used by this Pokémon\.?$/);
   if (m) return { tipo: 'passiva', passiva: `ignorarIncolorMaoOponente${m[1]}`, acoes: [] };
@@ -2256,7 +2351,10 @@ function classificarHabilidade(textoBruto) {
     return { tipo: 'aoEvoluir', acoes: [{ tipo: 'trocarBancoOponente' }] };
   }
   m = texto.match(/^As often as you like during your turn \(before your attack\), you may turn all Energy attached to .+? into (Grass|Fire|Water|Lightning|Psychic|Fighting|Darkness|Metal|Dragon|Colorless) Energy for the rest of the turn\..*$/);
+  // Energy Burn: "This power can't be used if Charizard is Asleep,
+  // Confused, or Paralyzed" (auditoria Habilidades H2).
   if (m) return { tipo: 'ativada', semLimite: true,
+    bloqueiaSeCondicao: ['adormecido', 'confuso', 'paralisado'],
     acoes: [{ tipo: 'transformarEnergiasSiTipo', tipoEnergia: m[1] }] };
   m = texto.match(/^When you attach a (.+?) from your hand to this Pokémon, you may switch 1 of your opponent's Benched Pokémon with his or her Active Pokémon\.?$/);
   if (m) return { tipo: 'passiva', acoes: [],
@@ -2553,6 +2651,9 @@ function classificarHabilidade(textoBruto) {
     let resto = m[2].trim();
     resto = resto.charAt(0).toUpperCase() + resto.slice(1);
     const acoes = marcarComprarAteOpcional(classificar(resto));
+    const mBasica = m[1].match(/^Basic \{([A-Z])\} Energy$/);
+    if (acoes && mBasica) return { tipo: 'ativada',
+      custoDescartarEnergiaBasicaTipo: TIPO[mBasica[1]], acoes };
     if (acoes) return { tipo: 'ativada', custoDescartarCartaNome: m[1], acoes };
     return null;
   }
@@ -2639,7 +2740,13 @@ function classificarFerramenta(texto) {
   if (/^The Pokémon this card is attached to has no Retreat Cost\.?$/.test(t)) {
     return { recuoZero: true };
   }
-  m = t.match(/^Attacks used by the Pokémon this card is attached to do (\d+) more damage to your opponent's Active Pokémon.*$/);
+  // Maximum Belt: +N só contra Ativo ex. Antes da genérica abaixo,
+  // que engolia o "ex" no .* e virava danoExtra contra qualquer um
+  // (auditoria Ferramentas/Estádios 2026-12-28, F1). Sem exigência
+  // de portador sem Caixa de Regras (isso é o Brave Bangle).
+  m = t.match(/^Attacks used by the Pokémon this card is attached to do (\d+) more damage to your opponent's Active Pokémon ex.*$/);
+  if (m) return { danoExtra: +m[1], contraEx: true };
+  m = t.match(/^Attacks used by the Pokémon this card is attached to do (\d+) more damage to your opponent's Active Pokémon(?! ex).*$/);
   if (m) return { danoExtra: +m[1] };
   m = t.match(/^The Pokémon this card is attached to gets \+(\d+) HP\.?$/);
   if (m) return { hpExtra: +m[1] };
@@ -2729,7 +2836,11 @@ function classificarEstadio(texto) {
   m = t.match(/^Whenever any player puts a Basic non-\{([A-Z])\} Pokémon onto their Bench during their turn, place (\d+) damage counters on that Pokémon\.?$/);
   if (m) return { contadoresAoBaixarBasicoNaoTipo: { tipo: TIPO[m[1]], n: +m[2] } };
   m = t.match(/^(.+?) Pokémon \(both yours and your opponent's\) take (\d+) less damage from attacks from the opponent's Pokémon.*$/);
-  if (m) return { reducaoNomeAmbos: { nome: m[1], n: +m[2] } };
+  if (m) {
+    const mTipo = m[1].match(/^\{([A-Z])\}$/);
+    if (mTipo) return { passiva: `reducaoTipoAmbos:${TIPO[mTipo[1]]}`, n: +m[2] };
+    return { reducaoNomeAmbos: { nome: m[1], n: +m[2] } };
+  }
   m = t.match(/^Once during each player's turn, that player may search their deck for a (.+?) Pokémon, reveal it, and put it into their hand\..*$/);
   if (m) return { ativavel: true, acoes: [{ tipo: 'buscarNoDeck', max: 1,
     filtro: { nomeContem: m[1], categoria: 'Pokemon' }, destino: 'mao' }] };
@@ -2816,7 +2927,13 @@ for (const carta of Object.values(cartas)) {
       r.ataquesOk++;
     } else if (acoes) {
       def.ataques = def.ataques || {};
-      def.ataques[String(i)] = { acoes };
+      // M1 (Angelite): "If 1 of your Pokémon used X during your last
+      // turn, this attack can't be used" vira trava no objeto do
+      // ataque; o motor lê naoSeUsouTurnoAnterior.
+      const mTrava = atk.effect.match(
+        /If 1 of your Pokémon used (.+?) during your last turn, this attack can't be used\.?/);
+      def.ataques[String(i)] = { acoes,
+        ...(mTrava ? { naoSeUsouTurnoAnterior: mTrava[1] } : {}) };
       r.ataquesOk++;
     }
   });
@@ -2824,6 +2941,24 @@ for (const carta of Object.values(cartas)) {
     r.habilidades++;
     const h = classificarHabilidade(hab.effect);
     if (h) {
+      // M4: "You can't use more than 1 <nome> Ability each/during
+      // your turn" (ou Ability com "X" no nome) é trava por nome
+      // entre cópias — classificarHabilidade só remove a frase.
+      // Quem já tem umaVezNome/umaVezJogoNome (Flip the Script,
+      // Subjugating Chains, VSTAR) fica como está.
+      if (!h.umaVezNome && !h.umaVezJogoNome) {
+        const textoHab = hab.effect || '';
+        const mContem = textoHab.match(
+          /You can't use more than 1 Ability that has "([^"]+)" in its name each turn/);
+        const mNome = textoHab.match(
+          /You can't use more than 1 (.+?) Ability (?:each turn|during your turn)/);
+        if (mContem) {
+          // Chave compartilhada: nome completo da habilidade quando
+          // ele contém o trecho (Last-Ditch Catch nas 3 artes).
+          h.umaVezNome = hab.name?.includes(mContem[1])
+            ? hab.name : mContem[1];
+        } else if (mNome) h.umaVezNome = mNome[1];
+      }
       def.habilidades = def.habilidades ||
         Array((carta.abilities || []).length).fill(null);
       def.habilidades[i] = h;
@@ -3016,6 +3151,397 @@ for (const carta of Object.values(cartas)) {
   if (Object.keys(def).length) efeitos[carta.id] = def;
   else delete efeitos[carta.id];
 }
+// ---- Normalização L2 (auditoria 2026-12-28): mesmo texto de
+// reprint = mesma codificação. Roda sobre o resultado inteiro
+// (manual me05/me06 preservado + automático) antes do validador,
+// p/ arte nova não nascer divergente por padrão/manual antigo:
+// buscarNoDeck sempre com destino explícito (ausente era "mao" no
+// motor) e filtro.basico sempre com categoria Pokemon; tipos
+// equivalentes aposentados viram o canônico que a IA avalia.
+function normalizarEfeitos(efeitos) {
+  const andar = (no) => {
+    if (Array.isArray(no)) { no.forEach(andar); return; }
+    if (!no || typeof no !== 'object') return;
+    if (no.tipo === 'buscarNoDeck') {
+      if (no.destino === undefined) no.destino = 'mao';
+    }
+    if (no.filtro?.basico && !no.filtro.categoria) {
+      // categoria logo após basico, como nas definições manuais.
+      const filtro = {};
+      for (const [k, v] of Object.entries(no.filtro)) {
+        filtro[k] = v;
+        if (k === 'basico') filtro.categoria = 'Pokemon';
+      }
+      no.filtro = filtro;
+    }
+    if (no.tipo === 'descartarCartaAleatoriaMaoOponente2') {
+      no.tipo = 'descartarCartaAleatoriaMaoOponente';
+    }
+    if (no.tipo === 'danoBancoProprioUm') no.tipo = 'danoBancoProprio';
+    if (no.tipo === 'moedaEfeitoDefensivoSi') {
+      no.tipo = 'efeitoDefensivoSi';
+      no.seMoeda = true;
+    }
+    if (no.tipo === 'nocauteiaAtivoSeCondicao' &&
+        no.condicao === 'ativoOponenteCondicao') {
+      no.tipo = 'nocauteSeCondicao';
+      delete no.condicao;
+    }
+    if (no.tipo === 'olharTopo' && no.destino === 'anexarDragao') {
+      no.tipo = 'olharTopoAnexarEnergias';
+      no.tipoPokemonAlvo = 'Dragon';
+      delete no.filtro;
+      delete no.destino;
+      delete no.resto;
+    }
+    if (no.fonte === 'energiaEletricaSi') {
+      no.fonte = 'energiaTipoSi:Lightning';
+    }
+    if (no.fonte === 'energiaAguaSi') no.fonte = 'energiaTipoSi:Water';
+    if (no.porEnergiaTipo === 'energiaEletricaSi') {
+      no.porEnergiaTipo = 'energiaTipoSi:Lightning';
+    }
+    if (no.porEnergiaTipo === 'energiaAguaSi') {
+      no.porEnergiaTipo = 'energiaTipoSi:Water';
+    }
+    Object.values(no).forEach(andar);
+  };
+  for (const [id, def] of Object.entries(efeitos)) {
+    if (!id.startsWith('_')) andar(def);
+  }
+}
+normalizarEfeitos(efeitos);
+
+// ---- Validador final (graves G1/G2/G6 + médios M1/M3/M4/M6,
+// auditoria 2026-12-28) ----
+// Roda sobre o efeitos.json inteiro (manual me05/me06 + automático)
+// ANTES de gravar: qualquer erro aborta a geração. A lista canônica de
+// tipos/passivas conhecidos é o próprio motor (battle.js): tipo de ação
+// ou base de passiva que não aparece no fonte do motor é órfão (efeito
+// morto com selo de suportado). Passiva com parâmetro/número no fim
+// (contraAtaque3, semHabilidadesTipo:Colorless) casa pela base, que é
+// como o motor a referencia (regex/startsWith). effects.js não pode
+// importar battle.js (battle.js importa effects.js), por isso a lista
+// canônica fica aqui e no teste tests/graves-cartas-dados.test.mjs; o
+// selo em effects.js reconhece parâmetro vazado pela forma e órfão
+// quando recebe o conjunto de conhecidos.
+const PENDENTES_MOTOR = new Set([
+  // Nenhum órfão tolerado: danoExtraFixo, oponenteNaoVoltaMao e
+  // reducaoTipoAmbos já têm suporte no motor (graves G2/G6).
+]);
+function validarEfeitos(efeitos, cartas) {
+  // Sem battle.js ao lado (harness que copia só gerador+dados p/ tmp,
+  // tests/v0112-ui integração 4), a checagem de órfãos é pulada; as
+  // demais validações continuam. No repo o arquivo sempre existe.
+  let battleSrc = null;
+  try {
+    battleSrc = readFileSync(join(raiz, 'jogo/js/core/battle.js'), 'utf8');
+  } catch { /* harness sem o motor */ }
+  const nomesCartas = new Set(Object.values(cartas).map((c) => c.name));
+  const erros = [];
+  const tiposEnergia = new Set(Object.values(TIPO));
+  // Schemas cujo parâmetro é nome exato de carta no catálogo.
+  const nomeExato = [
+    /^pokemonNomeSeus:(.+)$/, /^contadoresBancoNome:(.+)$/,
+    /^siComEnergiaNome:(.+)$/, /^jogouCartaTurno:(.+)$/,
+    /^naoJogouCartaTurno:(.+)$/,
+  ];
+  const conferirParametro = (id, chave, valor) => {
+    if (typeof valor !== 'string') return;
+    const param = valor.includes(':')
+      ? valor.slice(valor.indexOf(':') + 1) : valor;
+    // Frase vazada: "{G}", "opponent's...", descritor "... Pokémon",
+    // segunda frase ". This attack...". Nome legítimo com ponto
+    // (Mr. Mime, Lt. Surge's Bargain, Pokégear 3.0) é nome de carta
+    // do catálogo e passa pela exceção abaixo.
+    if (/[{}]/.test(valor) || /opponent/.test(valor) ||
+        / Pokémon(\s|$)/.test(valor) ||
+        (/\. [A-Z]/.test(valor) && !nomesCartas.has(param))) {
+      erros.push(`${id}: parâmetro vazado em ${chave}: ${valor}`);
+    }
+    for (const re of nomeExato) {
+      const m = valor.match(re);
+      // Nome exato ou base de nome existente: pokemonNomeSeus casa por
+      // includes, então "Beedrill" (só há Beedrill ex no catálogo) e
+      // "Pikachu" são legítimos; descritor/frase não é base de nome.
+      if (m && !nomesCartas.has(m[1]) &&
+          ![...nomesCartas].some((n) => n.startsWith(m[1] + ' '))) {
+        erros.push(`${id}: ${chave} não é nome de carta: ${valor}`);
+      }
+    }
+    const mTipo = valor.match(
+      /^(?:pokemonTipoSeus|contadoresBancoTipo|siComEnergiaTipo):(.+)$/);
+    if (mTipo && !tiposEnergia.has(mTipo[1])) {
+      erros.push(`${id}: tipo inválido em ${chave}: ${valor}`);
+    }
+    const mEstagio = valor.match(/^pokemonEstagioSeus:(.+)$/);
+    if (mEstagio && !['Basic', 'Stage1', 'Stage2'].includes(mEstagio[1])) {
+      erros.push(`${id}: estágio inválido em ${chave}: ${valor}`);
+    }
+    const mMarcador = valor.match(
+      /^(?:pokemonMarcadorSeus|jogouApoiadorMarcador):(.+)$/);
+    if (mMarcador &&
+        !['Ancient', 'Future', 'Tera'].includes(mMarcador[1])) {
+      erros.push(`${id}: marcador inválido em ${chave}: ${valor}`);
+    }
+  };
+  const andar = (id, no) => {
+    if (Array.isArray(no)) { no.forEach((v) => andar(id, v)); return; }
+    if (!no || typeof no !== 'object') return;
+    if (typeof no.passiva === 'string') {
+      const base = no.passiva.split(':')[0].replace(/\d+$/, '');
+      if (battleSrc && !battleSrc.includes(base) &&
+          !PENDENTES_MOTOR.has(base)) {
+        erros.push(`${id}: passiva desconhecida do motor: ${no.passiva}`);
+      }
+      const mRed = no.passiva.match(/^reducaoTipoAmbos:(.+)$/);
+      if (mRed && (!tiposEnergia.has(mRed[1]) || !(no.n > 0))) {
+        erros.push(`${id}: reducaoTipoAmbos inválida: ${no.passiva} n=${no.n}`);
+      }
+    }
+    for (const chave of ['fonte', 'condicao', 'custoDescartarCartaNome']) {
+      if (chave in no) conferirParametro(id, chave, no[chave]);
+    }
+    if (no.custoDescartarCartaNome &&
+        !nomesCartas.has(no.custoDescartarCartaNome)) {
+      erros.push(`${id}: custoDescartarCartaNome não é nome de carta: ` +
+        no.custoDescartarCartaNome);
+    }
+    if (no.custoDescartarEnergiaBasicaTipo &&
+        !tiposEnergia.has(no.custoDescartarEnergiaBasicaTipo)) {
+      erros.push(`${id}: custoDescartarEnergiaBasicaTipo inválido: ` +
+        no.custoDescartarEnergiaBasicaTipo);
+    }
+    if (no.reducaoNomeAmbos) {
+      conferirParametro(id, 'reducaoNomeAmbos.nome',
+        no.reducaoNomeAmbos.nome);
+    }
+    if (no.efeito === 'previneDano' && no.de !== undefined &&
+        !['basico', 'basicoNaoIncolor', 'comHabilidade', 'antigo',
+          'danoAte', 'evolucao', 'queimado'].includes(no.de)) {
+      erros.push(`${id}: previneDano de desconhecido: ${no.de}`);
+    }
+    if (no.de === 'danoAte' && !(no.teto > 0)) {
+      erros.push(`${id}: previneDano danoAte sem teto positivo`);
+    }
+    for (const acao of no.acoes || []) {
+      if (acao?.tipo && battleSrc && !battleSrc.includes(acao.tipo) &&
+          !PENDENTES_MOTOR.has(acao.tipo)) {
+        erros.push(`${id}: tipo de ação desconhecido do motor: ${acao.tipo}`);
+      }
+    }
+    // L2: formas não canônicas aposentadas (normalizarEfeitos já
+    // converte; se alguma voltar por edição manual do JSON, falha).
+    if (['descartarCartaAleatoriaMaoOponente2', 'danoBancoProprioUm',
+      'moedaEfeitoDefensivoSi'].includes(no.tipo)) {
+      erros.push(`${id}: tipo não canônico aposentado (L2): ${no.tipo}`);
+    }
+    if (no.tipo === 'buscarNoDeck' && no.destino === undefined) {
+      erros.push(`${id}: buscarNoDeck sem destino explícito (L2)`);
+    }
+    if (no.filtro?.basico && !no.filtro.categoria) {
+      erros.push(`${id}: filtro.basico sem categoria Pokemon (L2)`);
+    }
+    if (no.tipo === 'olharTopo' && no.destino === 'anexarDragao') {
+      erros.push(`${id}: olharTopo/anexarDragao aposentado (L2); ` +
+        'use olharTopoAnexarEnergias');
+    }
+    if (['energiaEletricaSi', 'energiaAguaSi'].includes(no.fonte) ||
+        ['energiaEletricaSi', 'energiaAguaSi'].includes(no.porEnergiaTipo)) {
+      erros.push(`${id}: fonte energia*Si aposentada (L2); ` +
+        'use energiaTipoSi:<tipo>');
+    }
+    Object.values(no).forEach((v) => andar(id, v));
+  };
+  for (const [id, def] of Object.entries(efeitos)) {
+    if (id.startsWith('_')) continue;
+    andar(id, def);
+    // H2: habilidade que o texto proíbe Adormecido/Confuso/
+    // Paralisado precisa de bloqueiaSeCondicao codificado.
+    (cartas[id]?.abilities || []).forEach((ab, idx) => {
+      if (/can't be used if .*Asleep, Confused, or Paralyzed/.test(ab.effect || '') &&
+          !def.habilidades?.[idx]?.bloqueiaSeCondicao) {
+        erros.push(`${id}: falta bloqueiaSeCondicao (Energy Burn)`);
+      }
+    });
+    // Ferramentas/Estádios (auditoria 2026-12-28): chave de topo de
+    // ferramenta/treinador que o motor não lê é efeito morto com
+    // selo de suportado — acoes/passiva já eram validados, estas
+    // chaves não. E danoExtra genérico não pode engolir o "ex" do
+    // texto (Maximum Belt, F1): "Active Pokémon ex" exige contraEx
+    // ou uma das formas danoExtra*ContraEx.
+    if (battleSrc) {
+      for (const bloco of ['ferramenta', 'treinador']) {
+        for (const chave of Object.keys(def[bloco] || {})) {
+          if (!battleSrc.includes(chave)) {
+            erros.push(`${id}: chave órfã de ferramenta/estádio ` +
+              `${bloco}.${chave}`);
+          }
+        }
+      }
+    }
+    const textoCarta = cartas[id]?.effect || '';
+    // Apoiadores/Itens (auditoria 2026-12-28): ação de Treinador
+    // sem case no motor é efeito morto mesmo se o nome aparece em
+    // outro lugar do fonte (Boxed Order: terminaTurno existia como
+    // chave treinador.terminaTurno da Misty, mas não como ação —
+    // a carta falhava com efeitoNaoSuportado). E cláusula de alvo
+    // do texto tem que estar codificada (Dragon Elixir/Philippe/
+    // Prime Catcher).
+    if (battleSrc && def.treinador?.acoes) {
+      const coletarTreinador = (no) => {
+        if (Array.isArray(no)) { no.forEach(coletarTreinador); return; }
+        if (!no || typeof no !== 'object') return;
+        if (no.tipo && !battleSrc.includes(`case '${no.tipo}':`)) {
+          erros.push(`${id}: ação de treinador sem case no motor: ` +
+            no.tipo);
+        }
+        Object.values(no).forEach(coletarTreinador);
+      };
+      coletarTreinador(def.treinador.acoes);
+    }
+    if (/^Heal \d+ damage from your Active \{[A-Z]\} Pokémon\.?$/
+          .test(textoCarta) &&
+        !(def.treinador?.acoes || []).some((a) =>
+          a.tipo === 'curarUmTipo' && a.somenteAtivo)) {
+      erros.push(`${id}: cura do Ativo sem somenteAtivo (Dragon Elixir)`);
+    }
+    if (/^Attach up to \d+ Basic \{[A-Z]\} Energy cards from your discard pile to 1 of your \{[A-Z]\} Pokémon\.?$/
+          .test(textoCarta) &&
+        !(def.treinador?.acoes || []).some((a) =>
+          a.tipo === 'anexarEnergiaDescarteBanco' && a.incluirAtivo)) {
+      erros.push(`${id}: anexar em "1 of your" sem incluirAtivo ` +
+        '(Philippe)');
+    }
+    if (/^Switch in 1 of your opponent's Benched Pokémon to the Active Spot\. If you do, switch your Active Pokémon/
+          .test(textoCarta) &&
+        !(def.treinador?.acoes || []).some((a) =>
+          a.tipo === 'trocarAtivoProprio' && a.seTrocou)) {
+      erros.push(`${id}: Prime Catcher sem seTrocou ` +
+        '(2ª troca condicional)');
+    }
+    if (def.ferramenta?.danoExtra &&
+        /more damage to your opponent's Active Pokémon ex/
+          .test(textoCarta) &&
+        !def.ferramenta.contraEx &&
+        !def.ferramenta.danoExtraContraEx &&
+        !def.ferramenta.danoExtraNomeContraEx) {
+      erros.push(`${id}: danoExtra sem contraEx p/ texto ` +
+        '"Active Pokémon ex" (Maximum Belt)');
+    }
+    // Ataque "X×": ação genérica que soma dano por contagem/moeda tem
+    // que subtrair a base impressa, senão ela soma de novo (G1).
+    // Exceções justificadas: tipos moedas* dedicados (moedasPorTipoSeuDano,
+    // moedasBancoOponenteDanoAtivo etc.) calculam o total no motor e
+    // n<0 é "menos dano por..." — nenhum dos dois entra na lista.
+    const carta = cartas[id];
+    for (const [idx, atk] of Object.entries(def.ataques || {})) {
+      const dano = String(carta?.attacks?.[idx]?.damage || '');
+      const acoes = [];
+      const coletar = (no) => {
+        if (Array.isArray(no)) { no.forEach(coletar); return; }
+        if (!no || typeof no !== 'object') return;
+        if (no.tipo) acoes.push(no);
+        Object.values(no).forEach(coletar);
+      };
+      coletar(atk);
+      for (const acao of acoes) {
+        if (dano.endsWith('×') && acao.n > 0 && !acao.subtraiBase &&
+            ['danoExtraPor', 'danoPorContador', 'moedasDanoExtra',
+             'moedasAteCoroa', 'moedasPorEnergiaSi'].includes(acao.tipo)) {
+          erros.push(`${id}: ataque ${dano} com ${acao.tipo} sem subtraiBase`);
+        }
+        if (acao.danoNovoAtivo !== undefined && dano) {
+          erros.push(`${id}: danoNovoAtivo com dano impresso ${dano} ` +
+            '(duplicaria o dano)');
+        }
+      }
+    }
+    // Médios M1/M3/M4/M6 (auditoria 2026-12-28): cláusula do texto
+    // EN tem que estar codificada, senão a geração falha.
+    for (const [idx, atkCarta] of (carta?.attacks || []).entries()) {
+      const textoAtk = atkCarta.effect || '';
+      const atkDef = def.ataques?.[String(idx)];
+      if (!atkDef) continue;
+      const mTrava = textoAtk.match(
+        /If 1 of your Pokémon used (.+?) during your last turn, this attack can't be used/);
+      // Giratina me06-045 usa restricaoUltimoTurno (manual me06).
+      if (mTrava && atkDef.naoSeUsouTurnoAnterior !== mTrava[1] &&
+          !(atkDef.acoes || []).some(
+            (a) => a.tipo === 'restricaoUltimoTurno')) {
+        erros.push(`${id}: ataque sem naoSeUsouTurnoAnterior=` +
+          mTrava[1]);
+      }
+      const trocaOpcional = [
+        [/^You may switch this Pokémon with 1 of your Benched/,
+          'trocarSiBanco'],
+        [/^You may switch out your opponent's Active Pokémon/,
+          'trocarAtivoOponente'],
+      ];
+      for (const [re, tipo] of trocaOpcional) {
+        if (re.test(textoAtk) && !(atkDef.acoes || []).some(
+            (a) => a.tipo === tipo && a.opcional === true)) {
+          erros.push(`${id}: "You may switch" sem ${tipo} opcional`);
+        }
+      }
+    }
+    for (const [idx, habCarta] of (carta?.abilities || []).entries()) {
+      const textoHab = habCarta.effect || '';
+      const habDef = def.habilidades?.[idx];
+      if (!habDef) continue;
+      if (/You can't use more than 1 (?:.+? Ability (?:each turn|during your turn)|Ability that has "[^"]+" in its name each turn)/
+            .test(textoHab) &&
+          !habDef.umaVezNome && !habDef.umaVezJogoNome) {
+        erros.push(`${id}: habilidade sem umaVezNome (${habCarta.name})`);
+      }
+      // Buddy Boost: "or 1 of each from your hand to your X and Y"
+      // é opcional por tipo, com nomesAlvo (M6).
+      if (/or 1 of each from your hand to your .+? and .+? in any way you like/
+            .test(textoHab) &&
+          !(habDef.acoes || []).some((a) =>
+            a.tipo === 'anexarEnergiaMaoTiposOpcionais' &&
+            Array.isArray(a.nomesAlvo) && a.nomesAlvo.length === 2)) {
+        erros.push(`${id}: Buddy Boost sem ` +
+          'anexarEnergiaMaoTiposOpcionais/nomesAlvo');
+      }
+    }
+  }
+  if (erros.length) {
+    throw new Error('Validação de efeitos falhou:\n' + erros.join('\n'));
+  }
+  return Boolean(battleSrc);
+}
+// Lista gerada p/ o selo "sem suporte" reconhecer órfão sem importar
+// battle.js (ciclo) nem duplicar lista manual: só os tipos/bases que
+// efeitos.json usa e que acabaram de passar na validação contra o
+// motor. Tipo novo sem suporte falha na validação antes de gravar,
+// então a lista antiga continua marcando a carta como sem suporte.
+function gravarTiposConhecidos(efeitos) {
+  const conhecidos = new Set();
+  const andar = (no) => {
+    if (Array.isArray(no)) { no.forEach(andar); return; }
+    if (!no || typeof no !== 'object') return;
+    if (typeof no.passiva === 'string') {
+      conhecidos.add(no.passiva.split(':')[0].replace(/\d+$/, ''));
+    }
+    for (const acao of no.acoes || []) {
+      if (acao?.tipo) conhecidos.add(acao.tipo);
+    }
+    Object.values(no).forEach(andar);
+  };
+  Object.entries(efeitos).forEach(([id, def]) => {
+    if (!id.startsWith('_')) andar(def);
+  });
+  const lista = [...conhecidos].sort()
+    .map((nome) => `  '${nome}',`).join('\n');
+  writeFileSync(join(raiz, 'jogo/js/core/tipos-conhecidos.js'),
+    '// Gerado por tools/gerar-efeitos-auto.mjs — não editar à mão.\n' +
+    '// Tipos de ação e bases de passiva de efeitos.json validados\n' +
+    '// contra battle.js; effects.js usa p/ selo de sem suporte.\n' +
+    'export const TIPOS_CONHECIDOS_MOTOR = new Set([\n' +
+    lista + '\n]);\n');
+}
+if (validarEfeitos(efeitos, cartas)) gravarTiposConhecidos(efeitos);
 writeFileSync(join(raiz, 'jogo/data/efeitos.json'),
   JSON.stringify(efeitos, null, 1) + '\n');
 console.log(JSON.stringify(relatorio, null, 1));

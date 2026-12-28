@@ -41,6 +41,84 @@ const LANGS = [
 const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'jogo', 'data');
 mkdirSync(OUT, { recursive: true });
 
+// L1 (auditoria 2026-12-28, relatório 07-leves-l1-l2): textos que a
+// TCGdex não traz por língua. Cópia exata de reprint na mesma língua
+// (mep-087=me03-042, 30th-126=me03-081, 30th-127=me01-130) é
+// resolvida no catálogo já mesclado; aqui ficam os compostos do EN
+// com o fraseado oficial do catálogo (Misty/N da Coleção Clássica e
+// ataques de svp-155/158 em de), p/ reimportar não apagar o texto.
+// Só preenche campo faltante: se a TCGdex passar a trazer o texto
+// oficial localizado, ele vence. EN da Misty vinha "missy" (o nome
+// impresso é Misty; o gerador de efeitos captura esse nome).
+const CORRECOES_TEXTO = {
+  '30th-c-005': {
+    'pt-BR': 'Descarte 2 das outras cartas da sua mão para jogar esta carta. Se o ataque deste turno causar dano ao Pokémon Defensor (depois de aplicar Fraqueza e Resistência) e o Pokémon atacante tiver Misty no nome, o ataque causará 20 pontos de dano a mais ao Pokémon Defensor.',
+    es: 'Descarta 2 de las demás cartas de tu mano para jugar esta carta. Si el ataque de este turno inflige daño al Pokémon Defensor (después de aplicar Debilidad y Resistencia) y el Pokémon atacante tiene Misty en su nombre, el ataque inflige 20 puntos de daño más al Pokémon Defensor.',
+    fr: "Défaussez 2 des autres cartes de votre main pour jouer cette carte. Si l'attaque de ce tour inflige des dégâts au Pokémon Défenseur (après application de la Faiblesse et de la Résistance) et si le Pokémon attaquant a Ondine dans son nom, l'attaque inflige 20 dégâts supplémentaires au Pokémon Défenseur.",
+    de: 'Lege 2 der anderen Karten aus deiner Hand auf deinen Ablagestapel, um diese Karte zu spielen. Wenn die Attacke dieses Zuges dem Verteidigenden Pokémon Schaden zufügt (nachdem Schwäche und Resistenz verrechnet wurden) und das angreifende Pokémon Misty in seinem Namen hat, fügt die Attacke dem Verteidigenden Pokémon 20 Schadenspunkte mehr zu.',
+    it: "Scarta 2 delle altre carte che hai in mano per giocare questa carta. Se l'attacco di questo turno infligge danni al Pokémon difensore (dopo aver applicato Debolezza e Resistenza) e il Pokémon attaccante ha Misty nel nome, l'attacco infligge 20 danni in più al Pokémon difensore.",
+  },
+  '30th-c-021': {
+    'pt-BR': 'Cada jogador embaralha a própria mão no próprio baralho. Em seguida, cada jogador compra uma carta para cada uma das suas cartas de Prêmio restantes.',
+    es: 'Cada jugador baraja las cartas de su mano en su baraja. Después, cada jugador roba 1 carta por cada una de sus cartas de Premio restantes.',
+    fr: 'Chaque joueur mélange sa main avec son deck. Ensuite, chaque joueur pioche 1 carte pour chacune de ses cartes Récompense restantes.',
+    de: 'Jeder Spieler mischt seine Handkarten in sein Deck und zieht dann 1 Karte für jede seiner verbleibenden Preiskarten. Du kannst während deines Zuges nur 1 Unterstützerkarte spielen.',
+    it: 'Ciascun giocatore rimischia le carte che ha in mano nel proprio mazzo. Poi ciascun giocatore pesca una carta per ciascuna delle proprie carte Premio rimanenti.',
+  },
+  // Cópias exatas de reprint (30th-126=me03-081, 30th-127=me01-130).
+  '30th-126': {
+    es: 'Busca en tu baraja 1 Pokémon que no tenga un recuadro de regla, enséñalo y ponlo en tu mano. Después, baraja las cartas de tu baraja. (Los Pokémon ex, Pokémon V, etc., tienen recuadros de regla).',
+    fr: "Cherchez dans votre deck un Pokémon n'ayant pas d'encadré Règle, montrez-le, puis ajoutez-le à votre main. Mélangez ensuite votre deck. (Les Pokémon-ex, Pokémon-V, etc. ont des encadrés Règle.)",
+    de: 'Durchsuche dein Deck nach 1 Pokémon, das kein Regelfeld hat, zeige es deinem Gegner und nimm es auf deine Hand. Mische anschließend dein Deck. (Pokémon-ex, Pokémon-V usw. haben Regelfelder.) Du kannst während deines Zuges beliebig viele Itemkarten spielen.',
+    it: 'Cerca nel tuo mazzo un Pokémon che non ha una regola speciale, mostralo e aggiungilo alle carte che hai in mano. Poi rimischia il tuo mazzo. I Pokémon-ex, i Pokémon-V, ecc. hanno regole speciali.',
+  },
+  '30th-127': {
+    es: 'Cambia tu Pokémon Activo por uno de tus Pokémon en Banca.',
+    fr: "Échangez votre Pokémon Actif contre l'un de vos Pokémon de Banc.",
+    de: 'Tausche dein Aktives Pokémon gegen 1 Pokémon auf deiner Bank aus. Du kannst während deines Zuges beliebig viele Itemkarten spielen.',
+    it: 'Scambia il tuo Pokémon attivo con uno nella tua panchina.',
+  },
+};
+const CORRECOES_ATAQUE = {
+  // mep-087 = me03-042 (cópia exata por língua).
+  'mep-087': {
+    'pt-BR': [{ effect: 'Compre 2 cartas.' }],
+    es: [{ effect: 'Roba 2 cartas.' }],
+    de: [{ effect: 'Ziehe 2 Karten.' }],
+    it: [{ effect: 'Pesca due carte.' }],
+  },
+  // Kopfnuss/Mini-Blitz: nome exato das outras artes; os demais,
+  // compostos do EN com fraseado de me02-080/30th-103 em de.
+  'svp-155': { de: [
+    { name: 'Wasserschöpfen',
+      effect: 'Mische bis zu 3 Basis-{W}-Energiekarten aus deinem Ablagestapel in dein Deck.' },
+    { name: 'Kopfnuss' },
+  ] },
+  'svp-158': { de: [
+    { name: 'Knisternde Ladung',
+      effect: 'Wirf 3 Münzen. Lege bis zu so viele Basis-{L}-Energiekarten, wie du Kopf geworfen hast, aus deinem Ablagestapel beliebig an die Pokémon auf deiner Bank an.' },
+    { name: 'Mini-Blitz' },
+  ] },
+};
+function aplicarCorrecoesTexto(langCode, carta) {
+  if (!carta) return carta;
+  if (carta.id === '30th-c-005' && typeof carta.effect === 'string') {
+    carta.effect = carta.effect.replace('has missy in its name',
+      'has Misty in its name');
+  }
+  const texto = CORRECOES_TEXTO[carta.id]?.[langCode];
+  if (texto && !carta.effect) carta.effect = texto;
+  if (CORRECOES_ATAQUE[carta.id]?.[langCode]) {
+    (carta.attacks || []).forEach((atk, i) => {
+      const corr = CORRECOES_ATAQUE[carta.id][langCode][i];
+      if (!corr) return;
+      if (corr.name && !atk.name) atk.name = corr.name;
+      if (corr.effect && !atk.effect) atk.effect = corr.effect;
+    });
+  }
+  return carta;
+}
+
 function lerJson(caminho, padrao) {
   try {
     return JSON.parse(readFileSync(caminho, 'utf8'));
@@ -174,7 +252,8 @@ if (MARCAS) {
     process.exit(1);
   }
   const detalhesEn = await mapLimit(setEn.cards, 8, (c) =>
-    getJson(`https://api.tcgdex.net/v2/en/cards/${c.id}`).then(trimCard));
+    getJson(`https://api.tcgdex.net/v2/en/cards/${c.id}`).then(trimCard)
+      .then((carta) => aplicarCorrecoesTexto('en', carta)));
   recorteEn = new Map(detalhesEn
     .filter((c) => c && MARCAS.includes(c.regulationMark))
     .map((c) => [c.id, c]));
@@ -204,7 +283,8 @@ for (const lang of LANGS) {
     ? set.cards.filter((c) => recorteEn.has(c.id))
     : set.cards;
   let details = await mapLimit(lista, 8, (c) =>
-    getJson(`https://api.tcgdex.net/v2/${lang.tcgdex}/cards/${c.id}`).then(trimCard),
+    getJson(`https://api.tcgdex.net/v2/${lang.tcgdex}/cards/${c.id}`).then(trimCard)
+      .then((carta) => aplicarCorrecoesTexto(lang.code, carta)),
   );
   let emIngles = 0;
   if (recorteEn) {

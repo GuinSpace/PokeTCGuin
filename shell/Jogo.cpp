@@ -6,6 +6,9 @@
 // carreira/<arquivo>.json (uma carreira por arquivo), com gravação segura
 // (temporário + substituição) e backups discretos por arquivo em
 // save/backups/ (proteção contra corrupção, 1 arquivo por tipo).
+// Batalha em andamento (retomar batalha interrompida):
+// batalha/<arquivo-da-carreira>.json, gravação atômica SEM backup
+// (snapshot descartável gravado a cada ação, não é save).
 // Sem runtime WebView2 na máquina, cai p/ o caminho anterior: janela de
 // aplicativo do Edge/Chrome se houver save/janela.json, senão o navegador
 // padrão, com a janela do executável visível avisando — fechar ela
@@ -107,7 +110,10 @@ static void pruneBackupDir(const std::wstring& backupDir) {
         bool digitos = true;
         for (wchar_t c : numero) if (c < L'0' || c > L'9') digitos = false;
         if (!digitos) continue;
-        if (std::stoi(numero) >= 2)
+        // So backup-1.json fica: numero >= 2, zero a esquerda
+        // (backup-01) e numero gigante (stoi lancaria e derrubava
+        // o shell) saem sem converter p/ inteiro.
+        if (nome != L"backup-1.json")
             DeleteFileW((backupDir + L"\\" + nome).c_str());
     } while (FindNextFileW(busca, &fd));
     FindClose(busca);
@@ -347,7 +353,7 @@ static void handleClient(SOCKET s) {
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
         else sendResponse(s, 200, "application/json",
             "{\"app\":\"pokemon-tcg\",\"versao\":\"0.16.3\","
-            "\"rotas\":[\"perfil\",\"carreira\",\"competitivos\",\"limitless\",\"janela\"]}");
+            "\"rotas\":[\"perfil\",\"carreira\",\"competitivos\",\"limitless\",\"janela\",\"batalha\"]}");
     } else if (path == "/api/perfil" && method == "GET") {
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
         else {
@@ -427,6 +433,36 @@ static void handleClient(SOCKET s) {
         else if (writeSaveFile(saveDir + L"\\decks-competitivos.json", L"decks-competitivos"))
             sendResponse(s, 200, "application/json", "{\"ok\":true}");
         else sendResponse(s, 500, "application/json", "{\"erro\":\"falha ao gravar\"}");
+    } else if (path == "/api/batalha" &&
+               (method == "GET" || method == "PUT" || method == "DELETE")) {
+        // Batalha em andamento p/ retomar ao reabrir: um arquivo
+        // por carreira (mesmo nome seguro dela), separado do save
+        // da carreira. PUT é atômico mas NÃO rotaciona backup:
+        // grava a cada ação e é snapshot descartável — não encosta
+        // no limite de 1 backup/tipo nem paga escrita dupla.
+        std::string arquivo = queryParam(query, "arquivo");
+        if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
+        else if (!safeCareerFilename(arquivo))
+            sendResponse(s, 400, "application/json", "{\"erro\":\"nome de arquivo invalido\"}");
+        else if (method == "GET") {
+            std::string data;
+            if (readFile(saveDir + L"\\batalha\\" + utf8ToWide(arquivo), data) && !data.empty())
+                sendResponse(s, 200, "application/json; charset=utf-8", data);
+            else sendResponse(s, 404, "application/json", "{}");
+        } else if (method == "DELETE") {
+            std::wstring full = saveDir + L"\\batalha\\" + utf8ToWide(arquivo);
+            if (DeleteFileW(full.c_str()) || GetLastError() == ERROR_FILE_NOT_FOUND)
+                sendResponse(s, 200, "application/json", "{\"ok\":true}");
+            else sendResponse(s, 500, "application/json", "{\"erro\":\"falha ao apagar\"}");
+        } else if (body.empty() || body.front() != '{') {
+            sendResponse(s, 400, "application/json", "{\"erro\":\"batalha invalida\"}");
+        } else {
+            CreateDirectoryW(saveDir.c_str(), nullptr);
+            CreateDirectoryW((saveDir + L"\\batalha").c_str(), nullptr);
+            if (writeFileAtomic(saveDir + L"\\batalha\\" + utf8ToWide(arquivo), body))
+                sendResponse(s, 200, "application/json", "{\"ok\":true}");
+            else sendResponse(s, 500, "application/json", "{\"erro\":\"falha ao gravar\"}");
+        }
     } else if (path == "/api/limitless" && method == "GET") {
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
         else {

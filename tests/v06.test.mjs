@@ -48,17 +48,17 @@ test('catálogo: era Mega Evolution completa nas 6 línguas (3471/língua)', () 
   }
 });
 
-test('preços: especial 2.000, regular 1.000', () => {
+test('preços: especial 2.000, regular e 30th 1.000', () => {
   for (const setId of SPECIAL_SETS) {
     assert.equal(isSpecialSet(setId), true);
-    assert.equal(packPrice(setId), 2000, setId);
+    assert.equal(packPrice(setId), setId === '30th' ? 1000 : 2000, setId);
   }
   for (const setId of ['me01', 'me02', 'me03', 'me04', 'me05', 'me06']) {
     assert.equal(packPrice(setId), 1000, setId);
   }
 });
 
-test('pacote de cada coleção abre com 10 cartas da própria coleção', () => {
+test('pacote de cada coleção abre no tamanho do booster dela', () => {
   let seed = 42;
   const rng = () => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
@@ -67,9 +67,12 @@ test('pacote de cada coleção abre com 10 cartas da própria coleção', () => 
   for (const setId of Object.keys(ESPERADO)) {
     for (let i = 0; i < 50; i++) {
       const pack = openPack({ cardsById: cards, setId, rng });
-      assert.equal(pack.length, 10, setId);
+      assert.equal(pack.length,
+        setId === '30th' ? 5 : setId === '30th-c' ? 3 : 10, setId);
       for (const item of pack) {
-        assert.ok(item.id.startsWith(`${setId}-`), `${setId}: ${item.id}`);
+        assert.ok(item.id.startsWith(`${setId}-`) ||
+          (setId === '30th' && item.id.startsWith('30th-c-')),
+          `${setId}: ${item.id}`);
       }
     }
   }
@@ -136,7 +139,7 @@ test('strings v0.6 nas 6 línguas, mesmo número de chaves', () => {
   const linguas = Object.keys(STRINGS);
   const base = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of linguas) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, base, lingua);
     for (const chave of ['iaVsIa', 'pausar', 'continuar', 'encerrarDisputa',
       'lojaPacotes', 'colecaoEspecial', 'assistirPartida']) {

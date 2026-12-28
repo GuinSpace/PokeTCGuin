@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import {
   buscarListasLimitless, cartasDeDecklistLimitless,
   chaveListaCompetitiva, importarDecklistTexto,
-  mesclarListasCompetitivas,
+  mesclarListasCompetitivas, normalizarListaCompetitiva,
 } from '../jogo/js/core/competitivos.js';
 
 const raiz = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,9 +23,12 @@ const catalogos = Object.fromEntries(LINGUAS.map((l) => [l,
   JSON.parse(fs.readFileSync(
     path.join(raiz, 'jogo/data', `cartas.${l}.json`), 'utf8'))]));
 const destino = path.join(raiz, 'jogo/data/decks-competitivos.json');
-const existentes = fs.existsSync(destino)
-  ? (JSON.parse(fs.readFileSync(destino, 'utf8')).listas || [])
+const existentesBrutas = fs.existsSync(destino)
+  ? JSON.parse(fs.readFileSync(destino, 'utf8'))?.listas
   : [];
+const existentes = (Array.isArray(existentesBrutas)
+  ? existentesBrutas : [])
+  .map(normalizarListaCompetitiva).filter(Boolean);
 
 function hashCurto(texto) {
   let h = 5381;
@@ -38,12 +41,18 @@ function hashCurto(texto) {
 async function listasNovas() {
   const i = process.argv.indexOf('--de-bruto');
   if (i >= 0) {
+    if (!process.argv[i + 1]) {
+      throw new Error('uso: --de-bruto <arquivo.json>');
+    }
     const bruto = JSON.parse(fs.readFileSync(process.argv[i + 1], 'utf8'));
-    return (bruto.listas || []).map((e) => {
+    return (Array.isArray(bruto?.listas) ? bruto.listas : [])
+      .filter((e) => e && typeof e === 'object').map((e) => {
       const { cartas, naoResolvidas } =
         cartasDeDecklistLimitless(e.decklist, catalogos);
       const total = cartas.reduce((s, c) => s + c.quantidade, 0) +
-        naoResolvidas.reduce((s, l) => s + (parseInt(l, 10) || 0), 0);
+        naoResolvidas.reduce((s, l) => s +
+          (Number(String(l).match(/^(\d+)\b/)?.[1] ??
+            String(l).match(/[x×]\s*(\d+)$/i)?.[1]) || 0), 0);
       const lista = {
         id: '', arquetipo: e.arquetipo_normalizado ||
           e.arquetipo?.nome || 'Outro',
@@ -74,8 +83,12 @@ for (const lista of existentes) {
   if (!lista.naoResolvidas?.length) continue;
   const r = importarDecklistTexto(
     lista.naoResolvidas.join('\n'), catalogos);
-  const porId = new Map((lista.cartas || [])
-    .map((e) => [e.id, e.quantidade]));
+  // Duplicatas do mesmo id somam (Map direto guardava só a última
+  // e a lista perdia cópias na re-resolução).
+  const porId = new Map();
+  for (const e of lista.cartas || []) {
+    porId.set(e.id, (porId.get(e.id) || 0) + e.quantidade);
+  }
   for (const e of r.cartas) {
     porId.set(e.id, (porId.get(e.id) || 0) + e.quantidade);
   }
@@ -83,12 +96,14 @@ for (const lista of existentes) {
     .map(([id, quantidade]) => ({ id, quantidade }));
   lista.naoResolvidas = r.naoResolvidas.map((n) => n.texto);
   const total = lista.cartas.reduce((s2, c) => s2 + c.quantidade, 0) +
-    lista.naoResolvidas.reduce(
-      (s2, l) => s2 + (parseInt(l, 10) || 0), 0);
+    lista.naoResolvidas.reduce((s2, l) => s2 +
+      (Number(String(l).match(/^(\d+)\b/)?.[1] ??
+        String(l).match(/[x×]\s*(\d+)$/i)?.[1]) || 0), 0);
   lista.aguardando = lista.naoResolvidas.length > 0 || total !== 60;
 }
 
-const novas = await listasNovas();
+const novas = (await listasNovas())
+  .map(normalizarListaCompetitiva).filter(Boolean);
 // Re-resolução completa das listas já existentes que voltarem na
 // fonte (auditoria v0.12.1): antes, lista existente só re-resolvia
 // as linhas naoResolvidas e a mescla descartava a versão nova pela
@@ -96,7 +111,8 @@ const novas = await listasNovas();
 // Pokémon igual, carta diferente) ficava para sempre. Preserva id e
 // metadados; só cartas/naoResolvidas/aguardando são refeitos com o
 // catálogo atual.
-const identidade = (l) => `${l.torneio}|${l.jogador}|${l.colocacao}`;
+const identidade = (l) =>
+  `${l.torneio ?? ''}|${l.jogador ?? ''}|${l.colocacao ?? ''}`;
 const novasPorIdentidade = new Map(novas.map((l) => [identidade(l), l]));
 for (const lista of existentes) {
   const nova = novasPorIdentidade.get(identidade(lista));
@@ -107,9 +123,10 @@ for (const lista of existentes) {
 }
 const { listas, adicionadas } =
   mesclarListasCompetitivas(existentes, novas);
-listas.sort((a, b) => a.arquetipo.localeCompare(b.arquetipo) ||
-  String(b.data).localeCompare(String(a.data)) ||
-  (a.colocacao ?? 999) - (b.colocacao ?? 999));
+listas.sort((a, b) =>
+  String(a.arquetipo ?? '').localeCompare(String(b.arquetipo ?? '')) ||
+  String(b.data ?? '').localeCompare(String(a.data ?? '')) ||
+  (Number(a.colocacao) || 999) - (Number(b.colocacao) || 999));
 fs.writeFileSync(destino, JSON.stringify({
   fonte: 'Limitless TCG (API pública e páginas públicas de torneios)',
   atualizadoEm: new Date().toISOString().slice(0, 10),

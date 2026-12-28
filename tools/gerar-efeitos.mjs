@@ -4,7 +4,10 @@
 // da mesma carta (mesmo nome/ataques/habilidades/efeito) recebem a mesma
 // definição automaticamente.
 //
-// Uso: node tools/gerar-efeitos.mjs
+// Uso: node tools/gerar-efeitos.mjs (depois rodar gerar-efeitos-auto.mjs,
+// que preserva me05/me06, regenera o resto e valida o resultado final).
+// Ataque "X×" com danoExtraPor leva subtraiBase (senão a base soma de
+// novo); Drag Off leva danoNovoAtivo (não há dano impresso).
 // Textos conferidos: catálogo en da TCGdex (ataques/habilidades e
 // Treinadores me05) + Limitless/Bulbapedia/Pokémon.com para os
 // Treinadores/Energias me06 (a TCGdex não traz o texto deles).
@@ -49,9 +52,11 @@ const BASE = {
     0: A({ tipo: 'danoExtraSe', condicao: 'premiosOponenteAte4', n: 90 }),
     1: A({ tipo: 'danoSiMesmo', n: 50 }) } },
   'me06-020': { ataques: { 0: A(buscar(2, { energiaBasica: true }, 'mao')) } },
+  // Buddy Boost: "a Basic Fire Energy, a Basic Lightning Energy, or
+  // 1 of each" — cada tipo é opcional, igual à arte mep-112 (M6).
   'me06-021': { habilidades: [hab('ativada',
-    [{ tipo: 'anexarEnergiaMao', tipos: ['Fire', 'Lightning'],
-       nomes: ['Electivire', 'Magmortar'] }])] },
+    [{ tipo: 'anexarEnergiaMaoTiposOpcionais', tipos: ['Fire', 'Lightning'],
+       nomesAlvo: ['Electivire', 'Magmortar'] }])] },
   'me06-022': { ataques: { 0: A({ tipo: 'condicaoOponente', condicao: 'queimado' }),
     1: A({ tipo: 'naoPodeUsarProximoTurno' }) } },
   'me06-023': { ataques: {
@@ -77,15 +82,16 @@ const BASE = {
   'me06-034': { ataques: { 0: A({ tipo: 'moedaCondicao', condicao: 'paralisado' }) } },
   'me06-035': { ataques: { 0: A({ tipo: 'ignorarEfeitosDefensor' }) },
     habilidades: [passiva('ignorarIncolorIncarnate')] },
-  'me06-036': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'energiaOponenteTotal', n: 20 }) } },
+  'me06-036': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'energiaOponenteTotal', n: 20, subtraiBase: true }) } },
   'me06-037': { ataques: { 0: A({ tipo: 'moedaDanoExtra', n: 20 }) } },
   'me06-039': { habilidades: [hab('ativada',
     [{ tipo: 'anexarEnergiaDescarte', tipoEnergia: 'Lightning' }])] },
-  'me06-040': { ataques: { 0: A({ tipo: 'moedaEfeitoDefensivoSi', efeito: 'previneDanoEfeitos' }) } },
+  // Agility: mesma codificação da arte 30th-044 (L2).
+  'me06-040': { ataques: { 0: A({ tipo: 'efeitoDefensivoSi', efeito: 'previneDanoEfeitos', seMoeda: true }) } },
   'me06-041': { ataques: { 0: A({ tipo: 'danoExtraSe', condicao: 'evoluiuNesteTurno', n: 90 }) } },
   'me06-042': { ataques: { 1: A({ tipo: 'naoPodeUsarProximoTurno' }) } },
   'me06-044': { ataques: {
-    0: A({ tipo: 'danoExtraPor', fonte: 'cartasMaoOponente', n: 20 }),
+    0: A({ tipo: 'danoExtraPor', fonte: 'cartasMaoOponente', n: 20, subtraiBase: true }),
     1: A({ tipo: 'condicaoOponente', condicao: 'adormecido' }) } },
   'me06-045': { ataques: { 0: A({ tipo: 'restricaoUltimoTurno' },
     { tipo: 'efeitoDefensivoSi', efeito: 'previneDano' }) } },
@@ -118,22 +124,24 @@ const BASE = {
   'me06-062': { ataques: { 0: A({ tipo: 'moedaDescartarEnergiaOponente' }) } },
   'me06-063': { ataques: { 0: A(buscar(2,
     { energiaBasicaTipos: ['Darkness'] }, 'anexarSi')) } },
-  'me06-065': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'contadoresAtivoOponente', n: 20 }) } },
+  'me06-065': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'contadoresAtivoOponente', n: 20, subtraiBase: true }) } },
   'me06-067': { ataques: {
-    0: A({ tipo: 'danoExtraPor', fonte: 'seusPokemon', n: 20 }),
+    0: A({ tipo: 'danoExtraPor', fonte: 'seusPokemon', n: 20, subtraiBase: true }),
     1: A({ tipo: 'naoPodeUsarProximoTurno' }) } },
   'me06-068': { ataques: { 0: A({ tipo: 'descartarCartaAleatoriaMaoOponente' }) } },
   'me06-069': { ataques: {
-    0: A({ tipo: 'danoExtraPor', fonte: 'bancoOponente', n: 70 }),
+    0: A({ tipo: 'danoExtraPor', fonte: 'bancoOponente', n: 70, subtraiBase: true }),
     1: A({ tipo: 'condicaoOponente', condicao: 'confuso' }) } },
   'me06-070': { ataques: { 0: A(buscar(2, { categoria: 'Pokemon', basico: true }, 'banco')) } },
   'me06-071': { ataques: { 1: A({ tipo: 'moedasDanoExtra', moedas: 2, n: 150, ambasCaras: true }) } },
-  'me06-072': { ataques: { 0: A({ tipo: 'trocarBancoOponente' }) } },
+  'me06-072': { ataques: { 0: A({ tipo: 'trocarBancoOponente', danoNovoAtivo: 40 }) } },
   'me06-073': { ataques: { 0: A({ tipo: 'efeitoDefensivoSi', efeito: 'reduzDano', n: 30 }) } },
   'me06-074': { ataques: { 0: A({ tipo: 'moedasDanoExtra', moedas: 2, n: 70, subtraiBase: true }) } },
+  // Beat Scales: mesma codificação da arte mep-114 (L2) — topo
+  // inteiro no modal, alvo Dragão um a um, sem Dragão não pega nada.
   'me06-075': { habilidades: [hab('ativada',
-    [{ tipo: 'olharTopo', n: 6, filtro: { energiaBasica: true },
-       destino: 'anexarDragao', resto: 'embaralhar' }])] },
+    [{ tipo: 'olharTopoAnexarEnergias', n: 6,
+       tipoPokemonAlvo: 'Dragon' }])] },
   'me06-076': { ataques: { 1: A({ tipo: 'danoBanco', n: 30 }) } },
   'me06-077': { ataques: { 0: A({ tipo: 'danoPorContador', n: 10 }) } },
   'me06-078': { ataques: { 0: A({ tipo: 'curarSiMesmo', n: 20 }) } },
@@ -146,7 +154,7 @@ const BASE = {
   'me06-081': { ataques: { 0: A({ tipo: 'trocarSiBanco' }) } },
   'me06-082': { habilidades: [passiva('semRecuoBasicos')] },
   'me06-083': { ataques: { 0: A({ tipo: 'revelarMaoTiposDano', n: 30 }) } },
-  'me06-084': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'energiaFogoEletricoSeus', n: 50 }) },
+  'me06-084': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'energiaFogoEletricoSeus', n: 50, subtraiBase: true }) },
     habilidades: [hab('aoJogarBanco',
       [{ tipo: 'olharTopo', n: 4, filtro: { energiaBasica: true }, max: 1,
          destino: 'anexarSi', resto: 'fundo' }])] },
@@ -197,10 +205,10 @@ const BASE = {
     0: A({ tipo: 'danoExtraSe', condicao: 'curouNesteTurno', n: 200 }),
     1: A({ tipo: 'efeitoDefensivoSi', efeito: 'reduzDano', n: 50 }) } },
   'me05-005': { ataques: { 0: A({ tipo: 'contadoresAtivoOponente', n: 1 }) },
-    habilidades: [passiva('previneEfeitos')] },
+    habilidades: [passiva('previneEfeitosAtaqueHabilidade')] },
   'me05-006': { ataques: { 0: A({ tipo: 'contadoresTodosOponenteSe',
       condicao: 'hideSneakDescarte6', n: 4 }) },
-    habilidades: [passiva('previneEfeitos')] },
+    habilidades: [passiva('previneEfeitosAtaqueHabilidade')] },
   'me05-007': { ataques: {
     0: A({ tipo: 'condicaoOponente', condicao: 'queimado' }),
     1: A({ tipo: 'efeitoDefensivoSi', efeito: 'previneDano', de: 'queimado' }) } },
@@ -214,7 +222,7 @@ const BASE = {
     1: A({ tipo: 'danoSiMesmo', n: 30 }) } },
   'me05-011': { ataques: { 0: A({ tipo: 'moedaSemEfeito' }) } },
   'me05-012': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'bancoComEnergiaFogo', n: 40 }) } },
-  'me05-014': { ataques: { 0: A({ tipo: 'danoUmOponente', n: 30, porEnergiaTipo: 'energiaAguaSi' }) } },
+  'me05-014': { ataques: { 0: A({ tipo: 'danoUmOponente', n: 30, porEnergiaTipo: 'energiaTipoSi:Water' }) } },
   'me05-016': { ataques: { 1: A({ tipo: 'condicaoSi', condicao: 'adormecido' }) } },
   'me05-017': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'bancoAntique', n: 30 }) } },
   'me05-020': { ataques: { 0: A({ tipo: 'embaralharSiNoDeck' }) },
@@ -229,7 +237,8 @@ const BASE = {
     0: A({ tipo: 'danoUmOponente', n: 50 }),
     1: A({ tipo: 'semEfeitoSemEnergia', energiaId: 'me05-084' }) } },
   'me05-027': { ataques: {
-    0: A({ tipo: 'danoExtraPor', fonte: 'energiaEletricaSi', n: 60 }),
+    // Thunderous Fist: fonte genérica, igual à arte mep-089 (L2).
+    0: A({ tipo: 'danoExtraPor', fonte: 'energiaTipoSi:Lightning', n: 60, subtraiBase: true }),
     1: A({ tipo: 'trocarSiBanco' }) } },
   'me05-028': { ataques: { 0: A({ tipo: 'danoSiMesmo', n: 30 }) },
     habilidades: [passiva('cordaFoton')] },
@@ -239,16 +248,16 @@ const BASE = {
   'me05-032': { ataques: {
     0: A({ tipo: 'descartarDefensorAtrasado' }),
     1: A({ tipo: 'moedaCondicao', condicao: 'paralisado' }) } },
-  'me05-033': { habilidades: [passiva('previneEfeitos')] },
+  'me05-033': { habilidades: [passiva('previneEfeitosAtaqueHabilidade')] },
   'me05-034': { ataques: { 0: A(buscar(1, {}, 'mao')) },
-    habilidades: [passiva('previneEfeitos')] },
+    habilidades: [passiva('previneEfeitosAtaqueHabilidade')] },
   'me05-035': { ataques: { 0: A({ tipo: 'quadruplicarContadoresSe',
     condicao: 'hideSneakDescarte13' }) } },
   'me05-037': { ataques: { 0: A(buscar(3, { nomeIgualOrigem: true }, 'banco', { bancoQualquer: true })) } },
   'me05-038': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'recuoAtivoOponente', n: 50 }) },
     habilidades: [passiva('recuoOponenteMais1')] },
   'me05-039': { ataques: { 0: A({ tipo: 'danoExtraSe', condicao: 'hideSneakDescarte4', n: 140 }) } },
-  'me05-040': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'recuoAtivoOponente', n: 30 }) } },
+  'me05-040': { ataques: { 0: A({ tipo: 'danoExtraPor', fonte: 'recuoAtivoOponente', n: 30, subtraiBase: true }) } },
   'me05-041': { ataques: { 0: A({ tipo: 'contadoresUmOponente', n: 5, banco: true }) },
     habilidades: [passiva('corpoDuravel')] },
   'me05-044': { ataques: { 0: A({ tipo: 'trocarAtivoOponente' }) } },

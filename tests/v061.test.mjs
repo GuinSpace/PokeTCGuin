@@ -62,11 +62,11 @@ test('IA vs IA: lista de decks filtra os inválidos da Carreira', () => {
   assert.ok(fn.includes('if (v.valido)'), fn);
 });
 
-test('deck válido com 1 Básico pode falhar no mulligan; início tenta de novo', () => {
+test('deck válido com 1 Básico sempre começa; início mantém tentativa segura', () => {
   const deck1 = [{ id: 'me06-001', quantidade: 1 },
     { id: 'mee-001', quantidade: 59 }];
   assert.equal(validateDeck(deck1, { cardsById: cards }).valido, true);
-  // Evidência do bug: em 200 sementes, parte não posiciona Ativo.
+  // Mulligan sem teto: em 200 sementes, nenhuma fica sem Ativo.
   let falhas = 0;
   for (let seed = 1; seed <= 200; seed++) {
     const state = createBattle({
@@ -75,8 +75,8 @@ test('deck válido com 1 Básico pode falhar no mulligan; início tenta de novo'
     });
     if (!startBattle(state).ok) falhas++;
   }
-  assert.ok(falhas > 0, 'esperava falhas de mulligan com 1 Básico');
-  // A correção: iniciarBatalhaIAvsIA só entra na batalha com
+  assert.equal(falhas, 0, 'mulligan não pode deixar mão sem Básico');
+  // Defesa em profundidade: iniciarBatalhaIAvsIA só entra na batalha com
   // startBattle ok (tentando outra semente) e volta à seleção se
   // nenhuma tentativa começar — nunca a preparação travada.
   const fn = trecho('function iniciarBatalhaIAvsIA(',
@@ -123,7 +123,7 @@ test('strings v0.6.1 nas 6 línguas, mesmo número de chaves', () => {
   const linguas = Object.keys(STRINGS);
   const base = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of linguas) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, base, lingua);
   }
 });

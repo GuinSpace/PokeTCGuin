@@ -37,9 +37,9 @@ test('1) 30th-c: sem pacote na loja/ganhável, cartas seguem no catálogo', () =
   // Cartas continuam: save/deck com carta dela não quebra.
   assert.ok(Object.keys(en).some((id) => id.startsWith('30th-c-')));
   assert.ok(colecoes.some((c) => c.id === '30th-c'));
-  // Pacote já guardado no save continua abrindo 10 cartas.
+  // Pacote já guardado: booster Clássica da UPC, 3 cartas.
   const itens = openPack({ cardsById: en, setId: '30th-c', rng: () => 0.5 });
-  assert.equal(itens.length, 10);
+  assert.equal(itens.length, 3);
   // Loja e recompensa só listam coleções com pacote (v0.12.1: a
   // tela soma tile só-Abrir p/ pacote guardado fora da loja, sem
   // botão de comprar — colecoesDaTela).
@@ -125,7 +125,7 @@ test('5) regulares do Padrão: sv05–sv10 importadas, 3471 cartas/língua', () 
     assert.ok(itens.every((i) => i.id.startsWith(`${set}-`)), set);
   }
   assert.equal(packPrice('me02.5'), 2000);
-  assert.equal(packPrice('30th'), 2000);
+  assert.equal(packPrice('30th'), 1000);
   // Carta SV marca H entra no Padrão; reimpressão marca G, não.
   const svH = Object.values(en).find((c) =>
     c.id.startsWith('sv05-') && c.regulationMark === 'H');
@@ -206,7 +206,7 @@ test('6b) modal próprio com as 3 opções, guarda central em irPara', () => {
 test('strings v0.7 nas 6 línguas, mesmo número de chaves', () => {
   const base = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.16.8', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.0', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, base, lang);
   }
 });
