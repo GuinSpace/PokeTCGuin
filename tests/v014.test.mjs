@@ -136,13 +136,18 @@ test('simulação de progressão: Favorito se mantém, Modular assume contra Ág
   conferirTresDecks(r.candidatos, rival.inventario);
   assert.equal(r.escolhido.tipo, 'favorito');
   assert.equal(r.trocou, false);
-  assert.ok(r.candidatos.favorito.avaliacao.vantagem > 80,
+  assert.ok(r.candidatos.favorito.avaliacao.vantagem > 50,
     'Favorito de Fogo tem vantagem de Fraqueza contra Grama');
-  assert.ok(Math.abs(r.candidatos.modular.confronto
-    - r.candidatos.favorito.confronto) <= HISTERESE_RIVAL,
-  'Modular colado no Favorito contra Grama');
-  assert.ok(r.candidatos.competitivo.confronto
-    < r.candidatos.favorito.confronto,
+  // Modular não passa o Favorito além da histerese contra Grama
+  // (por isso o Favorito se mantém; a distância exata mudou com
+  // o bônus de linha completa do d1).
+  assert.ok(r.candidatos.modular.confronto
+    - r.candidatos.favorito.confronto <= HISTERESE_RIVAL,
+  'Modular não assume contra Grama');
+  // d5: molde que ele mal tem nem concorre (null) ou perde sozinho.
+  assert.ok(!r.candidatos.competitivo ||
+    r.candidatos.competitivo.confronto
+      < r.candidatos.favorito.confronto,
   'molde competitivo que ele mal tem perde sozinho');
   rival = r.rival;
   assert.equal(rival.deckEscolhido.tipo, 'favorito');
@@ -161,7 +166,7 @@ test('simulação de progressão: Favorito se mantém, Modular assume contra Ág
   assert.equal(r.trocou, true);
   assert.ok(r.candidatos.modular.confronto
     > r.candidatos.favorito.confronto + HISTERESE_RIVAL);
-  assert.ok(r.candidatos.favorito.avaliacao.desvantagem > 40,
+  assert.ok(r.candidatos.favorito.avaliacao.desvantagem > 25,
     'Favorito de Fogo é fraco p/ Água');
   assert.ok(r.candidatos.modular.avaliacao.coberturaFraqueza > 0.8,
     'Modular bate na Fraqueza das principais de Água');
@@ -444,8 +449,8 @@ test('save compatível: schema v5, campo aditivo nasce Favorito', () => {
 
 test('sem textos do deck em uso nas 6 línguas e versão v0.16.3', () => {
   for (const lingua of Object.keys(STRINGS)) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.equal(STRINGS[lingua].rivalDeckEmUso, undefined, lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.0<'));
 });

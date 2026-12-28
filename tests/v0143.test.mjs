@@ -83,7 +83,7 @@ test('adormecido: moeda visível no checkup, cara acorda e coroa continua', () =
   }
   for (const lingua of LINGUAS) {
     assert.ok(STRINGS[lingua].logContinuaAdormecido?.includes('{carta}'), lingua);
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
   }
 });
 

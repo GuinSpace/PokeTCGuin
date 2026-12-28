@@ -78,7 +78,9 @@ test('1.6 buscarCartasTopoOrdenar: 1ª clicada fica no topo', () => {
   assert.equal(r.precisaEscolha?.tipo, 'buscarNoDeck');
   assert.equal(r.precisaEscolha.ordem, true);
   assert.equal(r.precisaEscolha.textoChave, 'escolhaOrdenarBuscaTopo');
-  assert.equal(r.precisaEscolha.min, 0);
+  // Ciphermaniac: "Search your deck for 2 cards" é obrigatório
+  // (auditoria Apoiadores/Itens 2026-12-28: min era 0).
+  assert.equal(r.precisaEscolha.min, 2);
   const r2 = playTrainer(state, 0, 0, { fila: [[5, 2]] });
   assert.equal(r2.ok, true);
   assert.deepEqual(state.jogadores[0].deck.slice(0, 2),

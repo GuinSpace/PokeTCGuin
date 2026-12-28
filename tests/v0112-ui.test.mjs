@@ -21,6 +21,7 @@ import {
   trainerSupported, effectDef, temMarcador, isFirstPlayerFirstTurn,
   custoDescartarMaoTreinador, endTurn, retreat, evolve, resolvePending,
   treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura,
+  treinadorSemAlvoGeral,
   hpMax, ferramentasDe, remainingHp,
 } from '../jogo/js/core/battle.js';
 import { rotacaoCondicao, estadoBarraVida } from '../jogo/js/core/coin.js';
@@ -121,7 +122,9 @@ test('item 7: sem home; topo enxuto, Livre/IA vs IA em Batalhar (v0.11.5)', () =
   assert.ok(indexHtml.includes('id="botao-configuracoes"'));
   assert.ok(!mainJs.includes('function telaInicio'));
   assert.ok(!mainJs.includes("irPara('inicio')"));
-  assert.ok(mainJs.includes("irPara('carreira');\n}\n\niniciar();"));
+  assert.ok(mainJs.includes("irPara('carreira');"));
+  assert.ok(mainJs.includes('if (carreirasIgnoradas) mostrarFeedback'));
+  assert.ok(mainJs.trimEnd().endsWith('iniciar();'));
   // Modo Livre dentro de Batalhar > Outras Batalhas, deck de cada
   // lado na própria página (v0.11.6: sem página separada).
   assert.ok(!mainJs.includes("irPara('livre')"));
@@ -417,7 +420,7 @@ test('integração 2: textos voltarDeck/fundoDeck e simNao com n nas 6 línguas'
     p.deck = ['me06-003', ENERGIA_TESTE, ENERGIA_TESTE];
     const r = playTrainer(state, 0, 0, {});
     assert.equal(r.precisaEscolha.acao, 'voltarDeck');
-    assert.equal(r.precisaEscolha.min, 0);
+    assert.equal(r.precisaEscolha.min, 1); // Perrin: "up to 2" = 1..2
     assert.equal(r.precisaEscolha.max, 2);
   }
   {
@@ -479,13 +482,14 @@ test('integração 3: custo impagável, Tomo sem par e Naveen sem deck apagados'
     'canEvolveOnto', 'trainerSupported', 'effectDef', 'temMarcador',
     'isFirstPlayerFirstTurn', 'custoDescartarMaoTreinador',
     'treinadorSemAlvoEvolucao', 'treinadorSemAlvoDescarte',
-    'treinadorSemAlvoCura',
+    'treinadorSemAlvoCura', 'treinadorSemAlvoGeral',
     `${extrairFuncao('alvosValidos')}\nreturn alvosValidos;`)(
     { state, espectador: false }, () => null, () => false, cardDef,
     isBasicPokemon, limiteBanco, habilidadesDef, isBasicEnergyId,
     canEvolveOnto, trainerSupported, effectDef, temMarcador,
     isFirstPlayerFirstTurn, custoDescartarMaoTreinador,
-    treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura);
+    treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura,
+    treinadorSemAlvoGeral);
   const jogavel = (state, idx = 0) => {
     const a = alvosDe(state)(idx);
     return a.uids.size > 0 || a.zonas.size > 0;

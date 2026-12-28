@@ -129,7 +129,7 @@ test('loja: Cartas avulsas no topo, Pacotes acima dos pacotes, sem moedas', () =
   for (const [lingua, [avulsas, pacotes]] of Object.entries(esperado)) {
     assert.equal(STRINGS[lingua].lojaAvulsasTitulo, avulsas, lingua);
     assert.equal(STRINGS[lingua].pacotesTitulo, pacotes, lingua);
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.ok(STRINGS[lingua].rivalAtualizandoDeck.length > 3, lingua);
   }
   const tela = mainJs.slice(mainJs.indexOf('function telaPacotes()'),
@@ -143,7 +143,7 @@ test('loja: Cartas avulsas no topo, Pacotes acima dos pacotes, sem moedas', () =
     'nenhum título geral da página');
   assert.ok(!tela.includes("tr('coins')"),
     'sem linha de moedas na página (já ficam no topo)');
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.0<'));
 });
 
 test('pendência: ação marca sem reavaliar; reavaliar limpa', () => {
@@ -345,5 +345,6 @@ test('performance: inventário grande + biblioteca completa', () => {
     cardsById: cards, efeitos, deckJogador,
     listasCompetitivas: listas,
   });
-  assert.equal(c1, c2, 'mesma assinatura, mesmos candidatos');
+  // Cache devolve clone (não a mesma referência): conteúdo igual.
+  assert.deepEqual(c1, c2, 'mesma assinatura, mesmos candidatos');
 });

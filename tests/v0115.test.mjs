@@ -292,7 +292,7 @@ test('item 7: salvar deck permanece na edição daquele deck', () => {
 test('v0.11.5: versão e textos novos nas 6 línguas, schema 5, coroa intacta', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     for (const chave of ['batalhar', 'outrasBatalhas', 'abrirPacotesX',
         'confirmarVendaTitulo', 'confirmarVendaCarta',
         'confirmarVendaRepetidas', 'confirmarVendaBotao']) {
@@ -302,7 +302,7 @@ test('v0.11.5: versão e textos novos nas 6 línguas, schema 5, coroa intacta', 
   const contagens = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(contagens.every((n) => n === contagens[0]),
     `chaves: ${contagens}`);
-  assert.ok(indexHtml.includes('v0.16.8'));
+  assert.ok(indexHtml.includes('v0.17.0'));
   const coroa = readFileSync(
     new URL('../jogo/img/moeda-coroa.png', import.meta.url));
   assert.equal(createHash('md5').update(coroa).digest('hex'),

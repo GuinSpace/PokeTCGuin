@@ -356,11 +356,11 @@ test('item 6: telas sem botão Todas; catálogo nasce em Padrão', () => {
 // ---------- Versão, línguas, save, coroa ----------
 test('v0.11.7: versão, textos nas 6 línguas, schema 5, coroa intacta', () => {
   assert.equal(SCHEMA_VERSION, 5);
-  assert.ok(indexHtml.includes('v0.16.8'));
+  assert.ok(indexHtml.includes('v0.17.0'));
   const chaves = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(chaves.every((n) => n === chaves[0]), chaves.join(','));
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     for (const chave of ['semRecompensa', 'semRecompensaEspectador',
       'escolherDeckBatalhas']) {
       assert.ok(STRINGS[lingua][chave], `${lingua}:${chave}`);
@@ -419,9 +419,11 @@ test('item 7: abrir pacotes de todas as coleções nunca vaza carta', () => {
       const itens = openPack({
         cardsById: cartas, setId: colecao.id, rng,
       });
-      assert.equal(itens.length, 10, colecao.id);
+      assert.equal(itens.length, colecao.id === '30th' ? 5 : colecao.id === '30th-c' ? 3 : 10, colecao.id);
       for (const item of itens) {
-        assert.equal(cartas[item.id].setId, colecao.id,
+        // 30th pode trazer Clássica (30th-c) no slot de hit.
+        assert.ok(cartas[item.id].setId === colecao.id ||
+          (colecao.id === '30th' && cartas[item.id].setId === '30th-c'),
           `${colecao.id} sorteou ${item.id}`);
       }
     }

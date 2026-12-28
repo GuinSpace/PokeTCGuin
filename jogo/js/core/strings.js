@@ -3986,7 +3986,7 @@ Object.assign(STRINGS.it, {
   grupoApoiador: 'Aiuto', grupoEstadio: 'Stadio',
 });
 for (const lingua of Object.keys(STRINGS)) {
-  Object.assign(STRINGS[lingua], { version: 'v0.16.8' });
+  Object.assign(STRINGS[lingua], { version: 'v0.17.0' });
 }
 
 // v0.16.1: scroll preservado nos redesenhos da mesma tela, modal
@@ -4421,6 +4421,9 @@ Object.assign(STRINGS['pt-BR'], {
   escolhaAlvosDano: 'Escolha até {max} Pokémon para receber o dano:',
   escolhaAlvosEmbaralhar: 'Escolha até {max} Pokémon para embaralhar no deck:',
   escolhaAlvosContadores: 'Escolha até {max} Pokémon para os contadores:',
+  escolhaDistribuirContadores: 'Coloque o contador {posicao} de {total}: escolha o Pokémon (pode repetir):',
+  escolhaDistribuirContadoresMulti: 'Escolha o Pokémon {posicao} de {total} para receber {n} contadores:',
+  escolhaDistribuirDano: 'Escolha o Pokémon para os {n} de dano ({posicao} de {total}, pode repetir):',
   escolhaMoverEnergiaKO: '{carta}: mova {energia} para 1 Pokémon do seu Banco ({n} restante(s)) ou pule:',
   escolhaMoverEnergiaKOGen: 'Mova {energia} para 1 Pokémon do seu Banco ({n} restante(s)) ou pule:',
   escolhaBuscarAoNocaute: '{carta}: escolha até {max} cartas do seu deck:',
@@ -4446,6 +4449,9 @@ Object.assign(STRINGS.en, {
   escolhaAlvosDano: 'Choose up to {max} Pokémon to take the damage:',
   escolhaAlvosEmbaralhar: 'Choose up to {max} Pokémon to shuffle into the deck:',
   escolhaAlvosContadores: 'Choose up to {max} Pokémon for the damage counters:',
+  escolhaDistribuirContadores: 'Place damage counter {posicao} of {total}: choose the Pokémon (you may repeat):',
+  escolhaDistribuirContadoresMulti: 'Choose Pokémon {posicao} of {total} to take {n} damage counters:',
+  escolhaDistribuirDano: 'Choose the Pokémon for the {n} damage ({posicao} of {total}, you may repeat):',
   escolhaMoverEnergiaKO: '{carta}: move {energia} to 1 of your Benched Pokémon ({n} left) or skip:',
   escolhaMoverEnergiaKOGen: 'Move {energia} to 1 of your Benched Pokémon ({n} left) or skip:',
   escolhaBuscarAoNocaute: '{carta}: choose up to {max} cards from your deck:',
@@ -4471,6 +4477,9 @@ Object.assign(STRINGS.es, {
   escolhaAlvosDano: 'Elige hasta {max} Pokémon para recibir el daño:',
   escolhaAlvosEmbaralhar: 'Elige hasta {max} Pokémon para barajar en la baraja:',
   escolhaAlvosContadores: 'Elige hasta {max} Pokémon para los contadores:',
+  escolhaDistribuirContadores: 'Pon el contador {posicao} de {total}: elige el Pokémon (puedes repetir):',
+  escolhaDistribuirContadoresMulti: 'Elige el Pokémon {posicao} de {total} para recibir {n} contadores:',
+  escolhaDistribuirDano: 'Elige el Pokémon para los {n} de daño ({posicao} de {total}, puedes repetir):',
   escolhaMoverEnergiaKO: '{carta}: mueve {energia} a 1 Pokémon de tu Banca ({n} restante(s)) o salta:',
   escolhaMoverEnergiaKOGen: 'Mueve {energia} a 1 Pokémon de tu Banca ({n} restante(s)) o salta:',
   escolhaBuscarAoNocaute: '{carta}: elige hasta {max} cartas de tu baraja:',
@@ -4496,6 +4505,9 @@ Object.assign(STRINGS.fr, {
   escolhaAlvosDano: 'Choisissez jusqu’à {max} Pokémon qui subiront les dégâts :',
   escolhaAlvosEmbaralhar: 'Choisissez jusqu’à {max} Pokémon à mélanger dans le deck :',
   escolhaAlvosContadores: 'Choisissez jusqu’à {max} Pokémon pour les marqueurs :',
+  escolhaDistribuirContadores: 'Placez le marqueur {posicao} sur {total} : choisissez le Pokémon (répétition possible) :',
+  escolhaDistribuirContadoresMulti: 'Choisissez le Pokémon {posicao} sur {total} qui recevra {n} marqueurs :',
+  escolhaDistribuirDano: 'Choisissez le Pokémon pour les {n} dégâts ({posicao} sur {total}, répétition possible) :',
   escolhaMoverEnergiaKO: '{carta} : déplacez {energia} vers 1 de vos Pokémon de Banc ({n} restante(s)) ou passez :',
   escolhaMoverEnergiaKOGen: 'Déplacez {energia} vers 1 de vos Pokémon de Banc ({n} restante(s)) ou passez :',
   escolhaBuscarAoNocaute: '{carta} : choisissez jusqu’à {max} cartes de votre deck :',
@@ -4521,6 +4533,9 @@ Object.assign(STRINGS.de, {
   escolhaAlvosDano: 'Wähle bis zu {max} Pokémon, die den Schaden erhalten:',
   escolhaAlvosEmbaralhar: 'Wähle bis zu {max} Pokémon zum Zurückmischen ins Deck:',
   escolhaAlvosContadores: 'Wähle bis zu {max} Pokémon für die Schadensmarken:',
+  escolhaDistribuirContadores: 'Lege Schadensmarke {posicao} von {total}: Wähle das Pokémon (Wiederholung möglich):',
+  escolhaDistribuirContadoresMulti: 'Wähle Pokémon {posicao} von {total} für {n} Schadensmarken:',
+  escolhaDistribuirDano: 'Wähle das Pokémon für die {n} Schaden ({posicao} von {total}, Wiederholung möglich):',
   escolhaMoverEnergiaKO: '{carta}: Verschiebe {energia} auf 1 Pokémon auf deiner Bank ({n} übrig) oder überspringe:',
   escolhaMoverEnergiaKOGen: 'Verschiebe {energia} auf 1 Pokémon auf deiner Bank ({n} übrig) oder überspringe:',
   escolhaBuscarAoNocaute: '{carta}: Wähle bis zu {max} Karten aus deinem Deck:',
@@ -4546,6 +4561,9 @@ Object.assign(STRINGS.it, {
   escolhaAlvosDano: 'Scegli fino a {max} Pokémon che subiranno i danni:',
   escolhaAlvosEmbaralhar: 'Scegli fino a {max} Pokémon da rimescolare nel mazzo:',
   escolhaAlvosContadores: 'Scegli fino a {max} Pokémon per i segnalini:',
+  escolhaDistribuirContadores: 'Metti il segnalino {posicao} di {total}: scegli il Pokémon (puoi ripetere):',
+  escolhaDistribuirContadoresMulti: 'Scegli il Pokémon {posicao} di {total} che riceverà {n} segnalini:',
+  escolhaDistribuirDano: 'Scegli il Pokémon per i {n} danni ({posicao} di {total}, puoi ripetere):',
   escolhaMoverEnergiaKO: '{carta}: sposta {energia} su 1 Pokémon della tua Panchina ({n} rimasta/e) o salta:',
   escolhaMoverEnergiaKOGen: 'Sposta {energia} su 1 Pokémon della tua Panchina ({n} rimasta/e) o salta:',
   escolhaBuscarAoNocaute: '{carta}: scegli fino a {max} carte dal tuo mazzo:',
@@ -4984,4 +5002,140 @@ Object.assign(STRINGS.it, {
   escolhaAnexarEnergiasTopo: 'Scegli le Energie dalla cima del tuo mazzo da assegnare (max {max}):',
   escolhaBaixarTopoBanco: 'Scegli il Pokémon dalla cima del tuo mazzo per la tua Panchina (max {max}):',
   escolhaEmbaralharDeckOponente: 'In cima al mazzo del tuo avversario c’è {carta}. Far mescolare il mazzo all’avversario?',
+});
+
+// ---- retomar batalha interrompida (r1 faixa na tela Batalhar,
+// r2 slot por carreira, r3-r6 escopo/id/descartar versão
+// anterior/salvar a cada ação — decisões do Guilherme,
+// 2026-12-28; versão anterior descarta em silêncio, sem string
+// de aviso) ----
+Object.assign(STRINGS['pt-BR'], {
+  batalhaEmAndamento: 'Batalha em andamento',
+  batalhaSalvaDetalhe: 'Contra {nome} · turno {turno} · Prêmios {premiosEu} × {premiosOponente}',
+  batalhaSalvaPreparacao: 'Contra {nome} · preparação',
+  batalhaSalvaFim: 'Contra {nome} · batalha terminada',
+  batalhaSalvaEsperandoEscolha: 'esperando você escolher',
+  batalhaSalvaVezOponente: 'vez do oponente',
+  continuarBatalha: 'Continuar batalha',
+  descartarBatalhaSalva: 'Descartar',
+  confirmarDescartarBatalhaTitulo: 'Batalha em andamento',
+  confirmarDescartarBatalhaTexto: 'Descartar a batalha em andamento e começar outra? Ela não paga recompensa nem entra no histórico.',
+  comecarOutraBatalha: 'Começar outra',
+  batalhaSalvaInvalida: 'A batalha salva estava inválida e foi descartada.',
+});
+Object.assign(STRINGS.en, {
+  batalhaEmAndamento: 'Battle in progress',
+  batalhaSalvaDetalhe: 'Against {nome} · turn {turno} · Prizes {premiosEu} × {premiosOponente}',
+  batalhaSalvaPreparacao: 'Against {nome} · setup',
+  batalhaSalvaFim: 'Against {nome} · battle finished',
+  batalhaSalvaEsperandoEscolha: 'waiting for your choice',
+  batalhaSalvaVezOponente: "opponent's turn",
+  continuarBatalha: 'Continue battle',
+  descartarBatalhaSalva: 'Discard',
+  confirmarDescartarBatalhaTitulo: 'Battle in progress',
+  confirmarDescartarBatalhaTexto: 'Discard the battle in progress and start another? It pays no reward and does not enter the history.',
+  comecarOutraBatalha: 'Start another',
+  batalhaSalvaInvalida: 'The saved battle was invalid and was discarded.',
+});
+Object.assign(STRINGS.es, {
+  batalhaEmAndamento: 'Batalla en curso',
+  batalhaSalvaDetalhe: 'Contra {nome} · turno {turno} · Premios {premiosEu} × {premiosOponente}',
+  batalhaSalvaPreparacao: 'Contra {nome} · preparación',
+  batalhaSalvaFim: 'Contra {nome} · batalla terminada',
+  batalhaSalvaEsperandoEscolha: 'esperando tu elección',
+  batalhaSalvaVezOponente: 'turno del rival',
+  continuarBatalha: 'Continuar batalla',
+  descartarBatalhaSalva: 'Descartar',
+  confirmarDescartarBatalhaTitulo: 'Batalla en curso',
+  confirmarDescartarBatalhaTexto: '¿Descartar la batalla en curso y empezar otra? No paga recompensa ni entra en el historial.',
+  comecarOutraBatalha: 'Empezar otra',
+  batalhaSalvaInvalida: 'La batalla guardada era inválida y fue descartada.',
+});
+Object.assign(STRINGS.fr, {
+  batalhaEmAndamento: 'Combat en cours',
+  batalhaSalvaDetalhe: 'Contre {nome} · tour {turno} · Récompenses {premiosEu} × {premiosOponente}',
+  batalhaSalvaPreparacao: 'Contre {nome} · préparation',
+  batalhaSalvaFim: 'Contre {nome} · combat terminé',
+  batalhaSalvaEsperandoEscolha: 'en attente de votre choix',
+  batalhaSalvaVezOponente: "tour de l'adversaire",
+  continuarBatalha: 'Continuer le combat',
+  descartarBatalhaSalva: 'Abandonner',
+  confirmarDescartarBatalhaTitulo: 'Combat en cours',
+  confirmarDescartarBatalhaTexto: "Abandonner le combat en cours et en commencer un autre ? Il ne rapporte aucune récompense et n'entre pas dans l'historique.",
+  comecarOutraBatalha: 'Commencer un autre',
+  batalhaSalvaInvalida: 'Le combat enregistré était invalide et a été abandonné.',
+});
+Object.assign(STRINGS.de, {
+  batalhaEmAndamento: 'Kampf läuft',
+  batalhaSalvaDetalhe: 'Gegen {nome} · Zug {turno} · Preise {premiosEu} × {premiosOponente}',
+  batalhaSalvaPreparacao: 'Gegen {nome} · Vorbereitung',
+  batalhaSalvaFim: 'Gegen {nome} · Kampf beendet',
+  batalhaSalvaEsperandoEscolha: 'wartet auf deine Wahl',
+  batalhaSalvaVezOponente: 'Zug des Gegners',
+  continuarBatalha: 'Kampf fortsetzen',
+  descartarBatalhaSalva: 'Verwerfen',
+  confirmarDescartarBatalhaTitulo: 'Kampf läuft',
+  confirmarDescartarBatalhaTexto: 'Den laufenden Kampf verwerfen und einen neuen beginnen? Er gibt keine Belohnung und kommt nicht in den Verlauf.',
+  comecarOutraBatalha: 'Neuen beginnen',
+  batalhaSalvaInvalida: 'Der gespeicherte Kampf war ungültig und wurde verworfen.',
+});
+Object.assign(STRINGS.it, {
+  batalhaEmAndamento: 'Battaglia in corso',
+  batalhaSalvaDetalhe: 'Contro {nome} · turno {turno} · Premi {premiosEu} × {premiosOponente}',
+  batalhaSalvaPreparacao: 'Contro {nome} · preparazione',
+  batalhaSalvaFim: 'Contro {nome} · battaglia finita',
+  batalhaSalvaEsperandoEscolha: 'in attesa della tua scelta',
+  batalhaSalvaVezOponente: "turno dell'avversario",
+  continuarBatalha: 'Continua battaglia',
+  descartarBatalhaSalva: 'Scarta',
+  confirmarDescartarBatalhaTitulo: 'Battaglia in corso',
+  confirmarDescartarBatalhaTexto: "Scartare la battaglia in corso e iniziarne un'altra? Non dà ricompensa e non entra nella cronologia.",
+  comecarOutraBatalha: "Iniziane un'altra",
+  batalhaSalvaInvalida: 'La battaglia salvata non era valida ed è stata scartata.',
+});
+
+// ---- C13/C14: ordem do Pokémon Checkup (escolha de quem joga o
+// próximo turno, só quando o conflito muda o resultado) e morte
+// súbita (vitória simultânea: partida nova, 1 Prêmio p/ cada um) ----
+Object.assign(STRINGS['pt-BR'], {
+  escolhaOrdemCheckupTitulo: 'Ordem do Pokémon Checkup:',
+  escolhaCheckupCondicoesPrimeiro: 'Condições Especiais primeiro',
+  escolhaCheckupEfeitosPrimeiro: 'Efeitos das cartas primeiro',
+  morteSubitaTitulo: 'Morte súbita — 1 Prêmio para cada um',
+  logMorteSubita: 'Os dois venceram ao mesmo tempo: morte súbita, partida nova com 1 Prêmio para cada um.',
+});
+Object.assign(STRINGS.en, {
+  escolhaOrdemCheckupTitulo: 'Pokémon Checkup order:',
+  escolhaCheckupCondicoesPrimeiro: 'Special Conditions first',
+  escolhaCheckupEfeitosPrimeiro: 'Card effects first',
+  morteSubitaTitulo: 'Sudden Death — 1 Prize card each',
+  logMorteSubita: 'Both players won at the same time: Sudden Death, a new game with 1 Prize card each.',
+});
+Object.assign(STRINGS.es, {
+  escolhaOrdemCheckupTitulo: 'Orden del Pokémon Checkup:',
+  escolhaCheckupCondicoesPrimeiro: 'Condiciones Especiales primero',
+  escolhaCheckupEfeitosPrimeiro: 'Efectos de las cartas primero',
+  morteSubitaTitulo: 'Muerte súbita — 1 Premio para cada uno',
+  logMorteSubita: 'Ambos ganaron al mismo tiempo: muerte súbita, partida nueva con 1 Premio para cada uno.',
+});
+Object.assign(STRINGS.fr, {
+  escolhaOrdemCheckupTitulo: 'Ordre du Pokémon Checkup :',
+  escolhaCheckupCondicoesPrimeiro: "Conditions Spéciales d'abord",
+  escolhaCheckupEfeitosPrimeiro: "Effets des cartes d'abord",
+  morteSubitaTitulo: 'Mort subite — 1 Récompense chacun',
+  logMorteSubita: 'Les deux ont gagné en même temps : mort subite, nouvelle partie avec 1 Récompense chacun.',
+});
+Object.assign(STRINGS.de, {
+  escolhaOrdemCheckupTitulo: 'Reihenfolge im Pokémon-Checkup:',
+  escolhaCheckupCondicoesPrimeiro: 'Besondere Bedingungen zuerst',
+  escolhaCheckupEfeitosPrimeiro: 'Karteneffekte zuerst',
+  morteSubitaTitulo: 'Sudden Death — je 1 Preiskarte',
+  logMorteSubita: 'Beide haben gleichzeitig gewonnen: Sudden Death, neues Spiel mit je 1 Preiskarte.',
+});
+Object.assign(STRINGS.it, {
+  escolhaOrdemCheckupTitulo: 'Ordine del Pokémon Checkup:',
+  escolhaCheckupCondicoesPrimeiro: 'Condizioni Speciali prima',
+  escolhaCheckupEfeitosPrimeiro: 'Effetti delle carte prima',
+  morteSubitaTitulo: 'Morte improvvisa — 1 Premio a testa',
+  logMorteSubita: 'Entrambi hanno vinto allo stesso tempo: morte improvvisa, nuova partita con 1 Premio a testa.',
 });

@@ -101,9 +101,10 @@ test('backup: 1 arquivo por tipo, sem limpeza na abertura', () => {
   assert.ok(!shell.includes('pruneAllBackups'));
   assert.ok(!shell.includes('/api/save'));
   assert.ok(shell.includes('pruneBackupDir(backupDir);'));
-  // Só backup-N.json com N >= 2 é apagado; backup-1 e o save
-  // principal nunca.
-  assert.ok(shell.includes('std::stoi(numero) >= 2'));
+  // Só backup-1.json fica; N >= 2, zero a esquerda e numero
+  // gigante saem sem stoi (que lancaria e derrubava o shell).
+  assert.ok(shell.includes('nome != L"backup-1.json"'));
+  assert.ok(!shell.includes('std::stoi(numero)'));
   assert.ok(!shell.includes('backup-2'));
   assert.ok(!shell.includes('backup-3'));
   assert.ok(shell.includes('backup-1.json'));

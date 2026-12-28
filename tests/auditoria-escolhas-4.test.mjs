@@ -132,6 +132,9 @@ test('1.8 Azucrinabot: simNao mostra carta da mão e Prêmio', () => {
   state.jogadores[0].mao = ['sv10-172'];
   state.jogadores[1].mao = [basico];
   state.jogadores[1].premios = ['mee-002'];
+  // Prêmio virado p/ baixo (sem isto, Bother-Bot não tem o que
+  // virar e é bloqueado como sem efeito — auditoria 2026-12-28).
+  state.jogadores[1].premiosVirados = [];
   const r = playTrainer(state, 0, 0, {});
   assert.equal(r.precisaEscolha?.tipo, 'simNao');
   assert.equal(r.precisaEscolha.textoChave, 'escolhaPremioTrocarMao');

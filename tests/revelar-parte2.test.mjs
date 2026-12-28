@@ -290,7 +290,8 @@ test('auditoria: casos olhar-topo passam topo inteiro + candidatos', () => {
     'olharTopoAnexarEnergiaTipoSiRestoMao',
     'olharTopoAnexarEnergiaBasicaSeus',
     'olharTopoAnexarEnergiaBasicaTipoFundo']) {
-    const idx = battleSrc.indexOf(`case '${tipo}'`);
+    // lastIndexOf: o bloco sem-alvo (treinadorSemAlvo*) também tem cases.
+    const idx = battleSrc.lastIndexOf(`case '${tipo}'`);
     assert.ok(idx >= 0, tipo);
     const bloco = battleSrc.slice(idx, idx + 2200);
     assert.match(bloco, /topo\.map\(\(id, idx\) => \(\{ indice: idx, carta: id \}\)\)/, tipo);
@@ -418,7 +419,7 @@ test('mulligan revela a mão (evento p/ os dois, tela filtra)', () => {
   assert.match(main, /batalha\.espectador\) return false/);
 });
 
-test('busca p/ Banco cheio cai na mão revelada + log', () => {
+test('busca p/ Banco cheio não busca (c3: limitada às vagas)', () => {
   const state = batalha();
   setAtivo(state, 0, 'me06-030', ['Grass']); // Electabuzz Call for Family
   defensor(state);
@@ -431,12 +432,14 @@ test('busca p/ Banco cheio cai na mão revelada + log', () => {
   state.jogadores[0].mao = [];
   const r = attack(state, 0, 0, { fila: [[0, 1]] });
   assert.equal(r.ok, true);
-  assert.ok(state.jogadores[0].mao.includes('sv05-126'));
+  // c3: sem vaga no Banco não há busca — nada cai na mão revelada,
+  // deck intacto e sem log de busca.
+  assert.ok(!state.jogadores[0].mao.includes('sv05-126'));
+  assert.equal(state.jogadores[0].deck[0], 'sv05-126');
   const evMao = state.eventosAnimacao.filter((e) =>
     e.tipo === 'mao' && e.revelar);
-  assert.equal(evMao.length, 2);
-  assert.ok(state.log.some((e) => e.chave === 'logBuscou' &&
-    e.params.carta === 'sv05-126'));
+  assert.equal(evMao.length, 0);
+  assert.ok(!state.log.some((e) => e.chave === 'logBuscou'));
 });
 
 test('UI: posição na mão da IA não rastreável', () => {

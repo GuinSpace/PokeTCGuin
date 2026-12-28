@@ -166,7 +166,8 @@ test('Espelho: moedas da tabela antiga + promo pela faixa do deck', () => {
     faixa: 'experiente', vitoria: true, promos,
     rng: (() => { const v = [0.5, 0]; return () => v.shift(); })() });
   const r = applyBattleReward(dados, {
-    vitoria: true, tipoBatalha: 'espelho', promoId });
+    vitoria: true, tipoBatalha: 'espelho', promoId,
+    colecaoPacotes: 'me06' });
   assert.deepEqual([r.moedas, r.pacotes], [400, 1]);
   assert.equal(collectionCount(dados.colecao, promoId), 1);
 });
@@ -181,7 +182,7 @@ test('histórico registra a promo ganha', () => {
 
 test('textos da promo e versão nas 6 línguas', () => {
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.match(STRINGS[lingua].chancePromo, /\{n\} ?%/, lingua);
     assert.match(STRINGS[lingua].recompensaPromoRecebida, /\{nome\}/, lingua);
   }

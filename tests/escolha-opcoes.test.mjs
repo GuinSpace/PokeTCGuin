@@ -98,7 +98,9 @@ test('outras escolhas 1-entre-opções não usam simNao', () => {
   for (const trecho of ['moedaEscolherCondicao', 'moedaEscolherCondicaoEntre',
     'adivinharHpPokemonMao', 'opcionalContadoresSiDano',
     'descartarBasicasTipoOuTipoDano', 'escolhaTrocarOuDanoExtraExV']) {
-    const i = battleSrc.indexOf(`case '${trecho}'`);
+    // Handler de verdade é a última ocorrência (o sem-efeito de
+    // Treinador usa o mesmo nome de ação, antes no fonte).
+    const i = battleSrc.lastIndexOf(`case '${trecho}'`);
     assert.ok(i >= 0, trecho);
     const bloco = battleSrc.slice(i, i + 1400).split(/\n      case '/)[0];
     assert.match(bloco, /'escolhaOpcoes'/, trecho);

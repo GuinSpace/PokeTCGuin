@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  PACK_PRICE, PACK_SIZE, RARITY_KEYS, rarityKey, packPool, openPack,
+  PACK_PRICE, PACK_SIZE, RARITY_KEYS, PACK_RARITY_KEYS, rarityKey, packPool, openPack,
   sellValue, normalizeCollection, collectionCount, addToCollection,
   sellFromCollection, excessCopies, rivalReceivePack,
 } from '../jogo/js/core/packs.js';
@@ -54,7 +54,7 @@ test('rarityKey mapeia raridades EN e PT, desconhecida vira common', () => {
 
 test('packPool da me06: só a coleção, sem energias básicas mee-*', () => {
   const pool = packPool(cards, 'me06');
-  assert.deepEqual(Object.keys(pool), RARITY_KEYS);
+  assert.deepEqual(Object.keys(pool), PACK_RARITY_KEYS);
   assert.equal(pool.common.length, 50);
   assert.equal(pool.uncommon.length, 33);
   assert.equal(pool.rare.length, 10);

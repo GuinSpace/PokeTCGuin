@@ -133,7 +133,7 @@ test('barra de progresso junto da % (lista, arquétipo, núcleo)', () => {
   assert.ok(tela.includes('barraPosseHtml(possePorId.get(lista.id)'));
   assert.ok(tela.includes('barraPosseHtml(posseNucleo.percentual)'));
   assert.ok(tela.includes("tr('posseNucleo'"));
-  assert.ok(tela.includes('cartasPrincipaisArquetipo(grupo.listas)'));
+  assert.ok(tela.includes('cartasPrincipaisArquetipo(grupo.listas,')); // c15 c/ catálogo
   assert.ok(tela.includes('deckBaseDoNucleo(grupo.listas'));
   assert.ok(tela.includes("tr('montarDeckBase')"));
 });
@@ -458,7 +458,7 @@ test('save atual normaliza campos, schema v5', () => {
 test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, n, lingua);
     for (const chave of ['cartasPrincipais', 'nucleoArquetipo',
         'ajusteArquetipo', 'posseNucleo', 'montarDeckBase',
@@ -468,7 +468,7 @@ test('v0.13: textos novos nas 6 línguas, mesmo nº de chaves', () => {
     }
     assert.match(STRINGS[lingua].posseNucleo, /\{n\} ?%/, lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('v0.16.8'));
+  assert.ok(texto('../jogo/index.html').includes('v0.17.0'));
 });
 
 // ---------- Bug Onix me01-070: moeda → condição especial ----------

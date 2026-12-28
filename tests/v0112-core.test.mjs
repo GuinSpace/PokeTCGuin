@@ -200,8 +200,11 @@ test('custos semelhantes: Caixa Secreta (3), Canari (1), Maçarico, Tomo', () =>
     assert.equal(playTrainer(state, 0, 0, {}).erro, 'condicaoUso');
     p.mao = ['me02-086', 'mee-002'];
     const r = playTrainer(state, 0, 0, {});
-    assert.equal(r.ok, true); // sem alvo, efeito não faz nada
-    assert.deepEqual([...p.descarte].sort(), ['me02-086', 'mee-002']);
+    // Sem alvo (sem Estádio/Ferramenta/Energia Especial), Treinador sem
+    // efeito conhecido não pode ser jogado: bloqueado, custo não pago.
+    assert.equal(r.ok, false);
+    assert.deepEqual(p.descarte, []);
+    assert.equal(p.mao.length, 2);
   }
   // Tomo de Transformação me04-083: exige a outra cópia na mão.
   {

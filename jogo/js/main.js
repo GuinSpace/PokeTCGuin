@@ -3,7 +3,13 @@ import {
   storeCareerFile, deleteCareerFile, exportJsonFile, importJsonFile,
   loadCompetitiveLists, storeCompetitiveLists, fetchLimitless,
   shellAntigo, shellTemRotaJanela, loadWindowConfig, storeWindowConfig,
+  loadSavedBattle, storeSavedBattle, deleteSavedBattle,
 } from './platform.js';
+import {
+  serializarPartida, restaurarPartida, resumoPartida, gerarBatalhaId,
+  ehTipoBatalhaRetomavel, batalhaRetomavel, batalhaJaNoHistorico,
+  entradaHistoricoDaBatalha,
+} from './core/partida-salva.js';
 import {
   TAMANHOS_JANELA, normalizarConfigJanela, mostrarConfigJanela,
   ehJanelaWebView2,
@@ -12,7 +18,7 @@ import {
 } from './core/plataforma-ui.js';
 import {
   defaultProfile, normalizarPerfil, validateProfile, createCareerFile,
-  normalizarArquivoCarreira, validateCareerFile, careerSummary,
+  SCHEMA_VERSION, normalizarArquivoCarreira, validateCareerFile, careerSummary,
   uniqueCareerFilename, applyBattleReward, syncPlayerName, registrarHistoricoBatalha,
 } from './core/save.js';
 import { LANGUAGES, pickLocalized } from './core/i18n.js';
@@ -29,7 +35,7 @@ import {
   createBattle, expandDeck, setupChooseActive, setupToggleBench,
   startBattle,
   playBasic, attachEnergy, playTrainer, retreat, attack, endTurn, concede,
-  evolve, resolvePending, cardDef, isBasicPokemon, isBasicEnergyId, canPayCost,
+  evolve, resolvePending, cardDef, isBasicPokemon, isBasicEnergyId, canPayCostInst,
   attackCost, attackSupported, attackPartialInfo, trainerSupported, remainingHp,
   canEvolveOnto, isFirstPlayerFirstTurn, isOwnFirstTurn, BASIC_ENERGY_CATALOG_ID,
   useAbility, abilityUsable, useAbilityFromHand, useStadium, stadiumUsable,
@@ -37,10 +43,14 @@ import {
   effectDef, ataquesDisponiveis, ferramentasDe, limiteBanco, temMarcador,
   custoDescartarMaoTreinador, preverDanoAtaque,
   treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura,
+  treinadorSemAlvoGeral, temPassiva, unidadesEnergiaAnexadas,
   selecaoValidaGruposIndependentes,
 } from './core/battle.js';
 import { aiNextAction, aiResolvePending } from './core/ai.js';
-import { separarMoedasApresentacao } from './core/apresentacao-moedas.js';
+import {
+  separarMoedasApresentacao, moedaEsperaPopupReveladas,
+  popupReveladasEsperaMoeda,
+} from './core/apresentacao-moedas.js';
 import { contadorPilhaOrigemAnimacao } from './core/animacao-pilhas.js';
 import {
   PACK_PRICE, packPrice, isSpecialSet, isPackSet, packArtUrl, temArtePacote, openPack, sellValue, rarityKey, normalizeCollection,
@@ -49,7 +59,8 @@ import {
   raridadeAusente, cardImageUrl, proximaImagemFallback,
 } from './core/packs.js';
 import {
-  validateDeck, copiesUsedInDecks, deckTotal, isAceSpec,
+  validateDeck, copiesUsedInDecks, mapaCopiasUsadasEmDecks,
+  deckTotal, isAceSpec,
   cartasFaltantesDeck, deckJogavelCarreira, cartasDesejadas,
   decksJogaveisCarreira, trocarDeckDasBatalhas,
 } from './core/decks.js';
@@ -74,7 +85,7 @@ import {
   podeTestarDeck, recortarDeckParaTamanho, totalAutoDeck,
   energiasAutoOrdenadas, ehEnergiaBasicaAuto, capaDoDeck,
   capaPrincipalCopiada, ordenarEntradasDeckPadrao,
-  normalizarTextoBusca,
+  normalizarTextoBusca, limparCacheTextoBusca,
 } from './core/deckbuilder.js';
 import {
   cartaSemSuporte, contarSemSuporte, efeitoDaCarta, VARIANTES_MESMO_TEXTO,
@@ -92,6 +103,7 @@ import {
   buscarListasLimitless, mesclarListasCompetitivas,
   deduplicarListasCompetitivas,
   posseListaCompetitiva, cartasPrincipaisArquetipo,
+  faltantesListaCompetitiva, cartasListaComArtesPossuidas,
   posseNucleoArquetipo, deckBaseDoNucleo,
 } from './core/competitivos.js';
 import {
@@ -138,6 +150,16 @@ let efeitos = {};
 let marcadores = {}; // Tera/Ancient/Future (v0.9.1, offline)
 let telaAtual = 'carreira';
 let batalha = null; // { state, tipoBatalha, recompensaAplicada }
+// Retomar batalha interrompida (relatório 09): envelope da
+// carreira atual já carregado p/ a faixa da tela Batalhar.
+// Decisões do Guilherme (2026-12-28): r1 oferta na faixa da
+// Batalhar, r2 um slot (envelope) por arquivo de carreira e r5
+// batalha salva de versão anterior é descartada ao detectar —
+// apaga o envelope daquela carreira, sem faixa nem retomar.
+let batalhaSalvaEnvelope = null;
+let batalhaSalvaArquivo = null; // arquivo p/ o qual já carregou
+let timerSalvarBatalha = null;
+let filaSalvarBatalha = Promise.resolve(); // PUT/DELETE em ordem
 // Geração da partida: sequência global monotônica, nunca reaproveitada
 // (auditoria 2026-12-26). Antes ela nascia de (batalha?.geracao || 0) + 1:
 // ao sair, batalha virava null e a partida seguinte nascia com geração 1
@@ -271,6 +293,13 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lang = () => profile.configuracoes.lingua;
 const tr = (key, params) => t(lang(), key, params);
+// Importação de arquivo (carreira/deck): save e deck reais têm
+// poucos KB; arquivo gigante só pode ser engano e travaria a aba
+// no file.text()+JSON.parse. O limite é folgado p/ nunca barrar
+// um arquivo legítimo.
+const LIMITE_IMPORTACAO_BYTES = 20 * 1024 * 1024;
+const arquivoImportacaoGrandeDemais = (file) =>
+  !file || file.size > LIMITE_IMPORTACAO_BYTES;
 const colecaoPacotes = () => (colecoes[0] ? colecoes[0].id : 'me06');
 // Coleções com pacote ganhável/comprável (30th-c saiu na v0.7; as
 // cartas dela continuam no catálogo para não quebrar saves/decks).
@@ -429,12 +458,12 @@ function ordenarGruposCompetitivos(grupos, possePorId = null,
     String(a.nome).localeCompare(String(b.nome)));
 }
 // Faltantes da lista aberta comparando com a coleção da carreira
-// (v0.12): id -> { id, noDeck, possuidas, faltam }. Energia Básica
-// nunca falta (cartasFaltantesDeck já exclui). Sem carreira, mapa
-// vazio: ver a biblioteca não exige carreira.
+// (v0.12; c15: outra arte da mesma carta abate): id ->
+// { id, noDeck, possuidas, faltam }. Energia Básica nunca falta.
+// Sem carreira, mapa vazio: ver a biblioteca não exige carreira.
 function faltantesPorIdCompetitivo(cartas, colecao) {
   if (!colecao) return new Map();
-  return new Map(cartasFaltantesDeck(cartas,
+  return new Map(faltantesListaCompetitiva(cartas,
     { cardsById: catalogs.en, colecao }).map((f) => [f.id, f]));
 }
 // Texto do resultado do Atualizar listas (v0.12): 0 novas também é
@@ -482,13 +511,18 @@ async function atualizarListasCompetitivas() {
   }
   const { listas: encontradas, torneios } = await buscarListasLimitless(
     (caminho) => fetchLimitless(platform, caminho), catalogos);
-  const { listas, adicionadas } = mesclarListasCompetitivas(
-    decksCompetitivos, encontradas);
+  const { listas, adicionadas, atualizadas } =
+    mesclarListasCompetitivas(decksCompetitivos, encontradas);
   decksCompetitivos = listas;
   const baixadasAntes = await loadCompetitiveLists(platform)
     .catch(() => null);
+  // c16: repetida mais recente (mesmo jogador, mesmas 60 cartas,
+  // outro torneio) não é lista nova, mas a ocorrência nova
+  // substitui a guardada — grava a sobrevivente junto das novas,
+  // senão na próxima abertura volta a ocorrência antiga.
   const todasBaixadas = mesclarListasCompetitivas(
-    baixadasAntes?.listas || [], adicionadas).listas;
+    baixadasAntes?.listas || [],
+    [...adicionadas, ...atualizadas]).listas;
   let salvou = true;
   try {
     await storeCompetitiveLists(platform, {
@@ -763,17 +797,56 @@ async function persistirCarreiraAlvo(carreira) {
   if (entrada) entrada.dados = carreira.dados;
 }
 
+// Catálogo em voo por língua: o arranque dispara pt-BR/en antes
+// de saber a língua do perfil e garantirCatalogos() pede os
+// mesmos de novo — sem isto, duas buscas do mesmo arquivo de
+// ~2,2 MB em paralelo. Quem chega com a busca andando espera a
+// mesma promessa; terminou (bem ou mal), sai do mapa e a
+// próxima chamada decide pelo cache ou busca de novo.
+const catalogosEmVoo = {};
 async function carregarCatalogo(code) {
-  if (!catalogs[code]) {
-    const r = await fetch(`data/cartas.${code}.json`);
-    catalogs[code] = r.ok ? await r.json() : {};
+  if (catalogs[code]) return catalogs[code];
+  if (catalogosEmVoo[code]) return catalogosEmVoo[code];
+  const promessa = (async () => {
+    // Falha de rede/arquivo não pode travar em "Carregando…" nem
+    // cachear catálogo vazio p/ a sessão inteira: erro diagnosticável
+    // (console + aviso com o arquivo e a causa), devolve vazio só
+    // nesta chamada e a próxima tentativa busca de novo. Quem chama
+    // já tolera catálogo vazio (garantirDeckAtivoValido etc.).
+    try {
+      const r = await fetch(`data/cartas.${code}.json`);
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const dados = await r.json();
+      if (!dados || typeof dados !== 'object' || Array.isArray(dados) ||
+          !Object.keys(dados).length) {
+        throw new Error('catálogo vazio ou inválido');
+      }
+      catalogs[code] = dados;
+      // Catálogo novo: índice de nomes normalizados da busca
+      // recomeça (deckbuilder.js); sem isso ele só cresceria.
+      limparCacheTextoBusca();
+    } catch (e) {
+      console.error(`Falha ao carregar data/cartas.${code}.json`, e);
+      mostrarFeedback(`data/cartas.${code}.json — ${e?.message || e}`);
+      return {};
+    }
+    return catalogs[code];
+  })();
+  catalogosEmVoo[code] = promessa;
+  try {
+    return await promessa;
+  } finally {
+    delete catalogosEmVoo[code];
   }
-  return catalogs[code];
 }
 async function garantirCatalogos() {
-  await carregarCatalogo(lang());
-  await carregarCatalogo('pt-BR');
-  await carregarCatalogo('en');
+  // Língua atual + pt-BR + en em paralelo (antes: um await por
+  // catálogo, cada um pagando a ida inteira em série no boot e
+  // na troca de língua). Set tira a repetida quando a língua já
+  // é pt-BR ou en; carregarCatalogo deduplica o que já está
+  // em voo pelo arranque.
+  const codigos = [...new Set([lang(), 'pt-BR', 'en'])];
+  await Promise.all(codigos.map((code) => carregarCatalogo(code)));
 }
 function cartaLocalizada(id) {
   return pickLocalized(catalogs, BASIC_ENERGY_CATALOG_ID[id] || id, lang());
@@ -801,7 +874,7 @@ async function carregarNomesIA(forcar = false) {
 function evitarNomesIA() {
   const dados = carreiraAtual?.dados;
   const ultimaAleatoria = [...(dados?.historicoBatalhas || [])]
-    .reverse().find((h) => h.tipo === 'aleatoria');
+    .reverse().find((h) => h?.tipo === 'aleatoria');
   return [ultimoNomeIA, dados?.carreira?.ultimoNomeIA,
     ultimaAleatoria?.nomeOponente, nomeJogador(),
     profile.configuracoes.nomeRival];
@@ -1202,6 +1275,7 @@ function telaCarreira() {
       if (carreiraAtual) await persistirCarreira();
       await persistirPerfil();
       await garantirDeckAtivoValido();
+      void carregarBatalhaSalva();
       telaCarreira();
     }));
   app.querySelectorAll('[data-excluir]').forEach((b) =>
@@ -1213,6 +1287,14 @@ function telaCarreira() {
         texto: tr('confirmarExclusao', { nome }),
         aoConfirmar: async () => {
           await deleteCareerFile(platform, b.dataset.excluir);
+          // A batalha em andamento dela vai junto (envelope por
+          // carreira); falha aqui não impede excluir a carreira.
+          await deleteSavedBattle(platform, b.dataset.excluir)
+            .catch(() => {});
+          if (batalhaSalvaArquivo === b.dataset.excluir) {
+            batalhaSalvaArquivo = null;
+            batalhaSalvaEnvelope = null;
+          }
           carreiras = carreiras.filter((c) => c.arquivo !== b.dataset.excluir);
           if (profile.ultimaCarreira === b.dataset.excluir) {
             profile.ultimaCarreira = null;
@@ -1327,6 +1409,9 @@ function telaCarreiraCarregada() {
 function telaBatalhaIA() {
   if (!carreiraAtual) return irPara('carreira');
   void carregarNomesIA(); // edição do nomes-ia.txt vale sem reabrir
+  // Batalha em andamento desta carreira (retomar): carrega uma
+  // vez e redesenha com a faixa quando chegar.
+  void carregarBatalhaSalva();
   const dados = carreiraAtual.dados;
   const atual = deckAtualJogavel();
   const modo = selecaoIA.modo;
@@ -1423,6 +1508,7 @@ function telaBatalhaIA() {
           ? `<span class="selo deck-invalido">${esc(tr('deckInvalidoRegras'))}</span>` : ''}
     </div>`;
   desenharApp(`<div class="painel"><h2>${esc(tr('batalhar'))}</h2>
+    ${faixaBatalhaSalvaHtml()}
     ${selectDeckBatalhasHtml}
     <div class="selecao-ia">
       <div class="selecao-ia-grupo"><h3>${esc(tr('escolherDificuldade'))}</h3>
@@ -1449,6 +1535,7 @@ function telaBatalhaIA() {
         <button class="botao" data-voltar-carreira>${esc(tr('voltar'))}</button>
       </div>
     </div></div>`);
+  ligarFaixaBatalhaSalva();
   app.querySelector('[data-voltar-carreira]').onclick = () => irPara('carreira');
   // Trocar no select troca o deck das batalhas de verdade (v0.11.7):
   // valida de novo (só jogável), persiste como deck atual e
@@ -1564,20 +1651,26 @@ function copiarDeckDoHistorico(entrada) {
 function telaHistorico() {
   if (!carreiraAtual) return irPara('carreira');
   const dados = carreiraAtual.dados;
-  const historico = [...(dados.historicoBatalhas || [])].reverse();
+  // Normalização já filtra entrada inválida; a guarda aqui é só
+  // p/ histórico mexido em memória nunca derrubar a tela.
+  const historico = [...(dados.historicoBatalhas || [])]
+    .filter((h) => h && typeof h === 'object').reverse();
   const atual = deckAtualJogavel();
   const desejadas = desejadasAtual();
   desenharApp(`<div class="painel"><h2>${esc(tr('historicoBatalhas'))}</h2>
     ${avisoHistorico ? `<p class="aviso">${esc(avisoHistorico)}</p>` : ''}
     ${historico.length ? `<div class="historico-lista">${historico.map((h, idx) => {
       const temDeck = Array.isArray(h.deckOponente) && h.deckOponente.length;
+      const data = h.data ? new Date(h.data) : null;
+      const dataTexto = data && !Number.isNaN(data.getTime())
+        ? data.toLocaleString(lang()) : '';
       return `<div class="carreira-item"><div>
         <strong>${esc(h.nomeOponente || tr('batalhaContraIA'))}</strong>
         <div class="meta">${esc(tr(h.vitoria ? 'vitoria' : 'derrota'))}
           ${h.dificuldade ? `• ${esc(rotuloDificuldade(h.dificuldade))}` : ''}
           ${h.tipoOponente ? `• ${esc(rotuloTipo(h.tipoOponente))}` : ''}
           ${h.colecaoTema ? `• ${esc(tr('temaColecao', { colecao: nomeColecao(h.colecaoTema) }))}` : ''}
-          • ${esc(new Date(h.data).toLocaleString(lang()))}</div>
+          ${dataTexto ? `• ${esc(dataTexto)}` : ''}</div>
         ${h.recompensa ? `<div class="meta">${h.recompensa.moedas} ${esc(tr('coins'))}` +
           `${h.recompensa.pacotes ? esc(tr('recompensaPacote', { n: h.recompensa.pacotes })) : ''}` +
           `${h.recompensa.promoId ? esc(tr('recompensaPromoRecebida',
@@ -1678,8 +1771,10 @@ function abrirModalImportarDecklist() {
     botao.disabled = true;
     try {
       // Nomes em qualquer língua do jogo resolvem: carrega os 6
-      // catálogos locais antes de importar.
-      for (const { code } of LANGUAGES) await carregarCatalogo(code);
+      // catálogos locais antes de importar (em paralelo; os que
+      // faltam baixam e ficam no cache de uso do SW).
+      await Promise.all(LANGUAGES.map(({ code }) =>
+        carregarCatalogo(code)));
       const resultado = avaliarImportacaoDecklist(importarDecklistTexto(
         document.getElementById('importar-texto').value, catalogs));
       if (!resultado.ok) {
@@ -1813,7 +1908,11 @@ async function telaCompetitivos() {
       document.getElementById('competitivo-copiar');
     if (botaoCopiarCompetitivo) botaoCopiarCompetitivo.onclick =
       async () => {
-        await copiarDeckParaJogador(aberta.cartas,
+        // c15: cópia em outra arte entra com o id possuído, p/ o
+        // deck copiado nascer jogável quando a posse é 100%.
+        await copiarDeckParaJogador(cartasListaComArtesPossuidas(
+          aberta.cartas, { cardsById: catalogs.en,
+            colecao: carreiraAtual.dados.colecao }),
           `${aberta.arquetipo} — ${aberta.jogador}`, {
             arquetipo: aberta.arquetipo,
             listasArquetipo: decksCompetitivos.filter(
@@ -1843,11 +1942,16 @@ async function telaCompetitivos() {
     // vs ajuste, % só do núcleo e deck-base do que ele já tem.
     const principaisHtml = (grupo) => {
       if (competitivoPrincipaisAberto !== grupo.id) return '';
-      const principais = cartasPrincipaisArquetipo(grupo.listas);
+      const principais = cartasPrincipaisArquetipo(grupo.listas,
+        { cardsById: catalogs.en });
       const tile = (pr) => {
         const basica = ENERGIAS_BASICAS.includes(pr.id);
+        // c15: outra arte da mesma carta conta como possuída.
         const possuidas = basica ? pr.copiasRecomendadas
-          : collectionCount(carreiraAtual?.dados.colecao, pr.id);
+          : posseListaCompetitiva(
+            [{ id: pr.id, quantidade: pr.copiasRecomendadas }],
+            { cardsById: catalogs.en,
+              colecao: carreiraAtual?.dados.colecao }).possuidas;
         const faltam = Math.max(0, pr.copiasRecomendadas - possuidas);
         return cartaTileHtml(pr.id, {
           classe: faltam ? 'carta-desejada' : '',
@@ -2090,9 +2194,12 @@ function telaPacotes() {
     const entrada = (c.pacotes || []).find((p) =>
       p.colecao === colecao && p.quantidade > 0);
     if (!entrada) return false;
+    // Abre antes de decrementar: colecao desconhecida/vazia gera
+    // pacote vazio e o guardado nao pode sumir sem cartas.
+    const itens = openPack({ cardsById: catalogs.en, setId: colecao });
+    if (!itens.length) return false;
     entrada.quantidade -= 1;
     c.pacotes = c.pacotes.filter((p) => p.quantidade > 0);
-    const itens = openPack({ cardsById: catalogs.en, setId: colecao });
     const resultado = addToCollection(dados.colecao, itens);
     dados.colecao = resultado.colecao;
     ultimoPacote = {
@@ -2130,14 +2237,14 @@ function telaPacotes() {
     b.addEventListener('click', () => {
       const colecao = b.dataset.comprarPacoteColecao;
       const preco = packPrice(colecao);
-      if (!colecao || c.moedas < preco) return;
+      if (!colecao || !Number.isFinite(c.moedas) || c.moedas < preco) return;
       mostrarModalConfirmar({
         titulo: tr('confirmarCompraTitulo'),
         botao: tr('confirmarCompraBotao'),
         texto: tr('confirmarCompraTexto', { nome: nomeColecao(colecao),
           n: preco }),
         aoConfirmar: async () => {
-          if (c.moedas < preco) { telaPacotes(); return; }
+          if (!Number.isFinite(c.moedas) || c.moedas < preco) { telaPacotes(); return; }
           c.moedas -= preco;
           const entrada = c.pacotes.find((p) => p.colecao === colecao && p.origem === 'compra');
           if (entrada) entrada.quantidade += 1;
@@ -2473,11 +2580,14 @@ function telaColecao() {
     .filter((c) => !f.soProtegidas || dados.colecao[c.id]?.favorito);
   const valoresUnicos = (campo) => [...new Set(todas
     .map((c) => c.card[campo]).filter(Boolean))].sort();
+  // Protegido por deck p/ todos os tiles de uma vez (antes era
+  // copiesUsedInDecks varrendo os decks em cada tile).
+  const protegidosPorDeck = mapaCopiasUsadasEmDecks(dados.decksCarreira);
   const tileHtml = ({ id, nome, possuidas }) => {
     const e = dados.colecao[id];
     const loc = cartaLocalizada(id)?.card;
     const img = imagemCarta(loc, 'low');
-    const protegido = copiesUsedInDecks(dados.decksCarreira, id);
+    const protegido = protegidosPorDeck.get(id) || 0;
     const variantePrincipal = e.foil ? 'foil'
       : e.reverse ? 'reverse' : 'normal';
     const botoes = ['normal', 'reverse', 'foil']
@@ -3007,7 +3117,7 @@ function telaDecks() {
       const capaImg = capa
         ? imagemCarta(cartaLocalizada(capa)?.card, 'low') : '';
       return `<div class="carreira-item deck-item${emUso ? ' em-uso' : ''}">
-        ${capaImg ? `<img class="deck-capa" src="${esc(capaImg)}"
+        ${capaImg ? `<img class="deck-capa" loading="lazy" src="${esc(capaImg)}"
           alt="${esc(nomeCarta(capa))}" draggable="false">` : ''}
         <div class="deck-item-texto">
         <strong>${esc(deck.nome)}</strong>
@@ -3097,22 +3207,40 @@ function telaDecks() {
         dados.decksCarreira.push(copia);
         fecharModal();
         await persistirCarreira();
-        telaDecks();
+        // Navegou durante a gravação: não redesenha Decks por
+        // cima da tela nova (telaAtual ficaria desencontrada).
+        if (telaAtual === 'decks') telaDecks();
         mostrarFeedback(tr('deckDuplicado'));
       }));
   };
   document.getElementById('importar-deck-lista').onchange = async (e) => {
     const file = e.target.files[0];
+    // Zera já: sem isso, escolher o MESMO arquivo de novo (ex.:
+    // depois de corrigir um inválido) não dispara change e a
+    // importação morre em silêncio.
+    e.target.value = '';
     if (!file) return;
     try {
+      // Gigante: cai no mesmo aviso de arquivo inválido abaixo.
+      if (arquivoImportacaoGrandeDemais(file)) {
+        throw new Error('arquivo grande demais');
+      }
       const importado = deckImportadoEditor(await importJsonFile(file));
       if (!importado) { mostrarModalAviso(tr('deckInvalidoImportar')); return; }
       const novo = normalizarAutoDeck(importado);
       novo.id = `deck-${Date.now().toString(36)}`;
       novo.nome = novo.nome?.trim() || tr('novoDeck');
       dados.decksCarreira.push(novo);
-      await persistirCarreira();
-      telaDecks();
+      try {
+        await persistirCarreira();
+      } catch (e) {
+        // Idem carreira: sem gravar, o deck não fica em memória
+        // p/ duplicar na próxima tentativa.
+        dados.decksCarreira = dados.decksCarreira
+          .filter((d) => d !== novo);
+        throw e;
+      }
+      if (telaAtual === 'decks') telaDecks();
       mostrarFeedback(tr('deckImportado'));
     } catch { mostrarModalAviso(tr('deckInvalidoImportar')); }
   };
@@ -3127,7 +3255,7 @@ function telaDecks() {
       dados.deckSelecionado = deck.id;
       marcarRivalPendente('deck-ativo');
       await persistirCarreira();
-      telaDecks();
+      if (telaAtual === 'decks') telaDecks();
     }));
   app.querySelectorAll('[data-excluir-deck]').forEach((b) =>
     b.addEventListener('click', () => {
@@ -3144,7 +3272,7 @@ function telaDecks() {
             marcarRivalPendente('deck-ativo');
           }
           await persistirCarreira();
-          telaDecks();
+          if (telaAtual === 'decks') telaDecks();
         },
       });
     }));
@@ -3399,7 +3527,7 @@ function abrirModalNomeCapaDeck() {
           return `<button type="button"
               class="capa-opcao ${e.id === capaEscolhida ? 'selecionada' : ''}"
               data-capa="${esc(e.id)}" title="${esc(nomeCarta(e.id))}">
-            ${img ? `<img src="${esc(img)}" alt="${esc(nomeCarta(e.id))}" draggable="false">`
+            ${img ? `<img loading="lazy" src="${esc(img)}" alt="${esc(nomeCarta(e.id))}" draggable="false">`
               : `<span>${esc(nomeCarta(e.id))}</span>`}
             ${e.id === capaEscolhida
               ? `<span class="capa-check">${iconeHtml('check')}</span>` : ''}
@@ -3571,7 +3699,7 @@ function telaEditorDeck() {
           ${podeMaisEditor(e.id) ? '' : 'disabled'}>+</button>`;
     return `<div class="editor-painel-linha" data-editor-carta="${esc(e.id)}"
         title="${esc(nomeCarta(e.id))}">
-      ${img ? `<img src="${esc(img)}" alt="" draggable="false">` : '<span class="editor-thumb-vazia"></span>'}
+      ${img ? `<img loading="lazy" src="${esc(img)}" alt="" draggable="false">` : '<span class="editor-thumb-vazia"></span>'}
       <span class="editor-painel-nome"><strong>${esc(nomeCarta(e.id))}</strong>
         <small>${esc(meta)}</small>${seloSemSuporteHtml(e.id)}</span>
       ${iconesCartaHtml(e.id, desejadas, { cadeado: true })}
@@ -3775,8 +3903,12 @@ function telaEditorDeck() {
   };
   document.getElementById('importar-deck').onchange = async (e) => {
     const file = e.target.files[0];
+    e.target.value = ''; // mesmo arquivo de novo tem que disparar
     if (!file) return;
     try {
+      if (arquivoImportacaoGrandeDemais(file)) {
+        throw new Error('arquivo grande demais');
+      }
       const raw = await importJsonFile(file);
       const importado = deckImportadoEditor(raw);
       if (!importado) { mostrarModalAviso(tr('deckInvalidoImportar')); return; }
@@ -3788,7 +3920,7 @@ function telaEditorDeck() {
         editorDeck.energiasAuto = importado.energiasAuto;
         editorDeck.ordemEnergiasBasicas = importado.ordemEnergiasBasicas;
         editorDeck.capa = importado.capa;
-        telaEditorDeck();
+        if (telaAtual === 'editorDeck') telaEditorDeck();
         mostrarFeedback(tr('deckImportado'));
       };
       // Substituir nome/cartas do editor pede confirmação quando há
@@ -4063,6 +4195,265 @@ const seloSemSuporteHtml = (id) => (semSuporte(id)
   : '');
 
 
+// ---------- Retomar batalha interrompida (r1-r6) ----------
+// Oferta (r1) na faixa da tela Batalhar; um envelope por arquivo
+// de carreira (r2), separado do save da carreira. Escopo (r3):
+// Carreira (aleatoria)/Livre/Competitivo/Espelho/Rival salvam a
+// cada ação concluída (r6); IA vs IA e Teste nunca salvam. O
+// envelope e a entrada do histórico levam o mesmo batalhaId
+// (r4): fim retomado cujo id já está no histórico nunca credita
+// de novo. Versão anterior (r5): ao detectar, descarta — apaga
+// o envelope daquela carreira, sem faixa nem tentar retomar.
+// Só salva em ponto estável: com escolhaUI aberta (escolha no
+// meio da ação, continuação numa closure) NÃO salva — vale o
+// checkpoint da última ação concluída e a carta volta p/ a mão.
+// Pendente do motor (promover etc.) é estado e salva normal.
+function idsConhecidosCatalogo() {
+  const ids = Object.keys(catalogs.en || {});
+  if (!ids.length) return null; // catálogo não carregou: não julga
+  const conhecidos = new Set(ids);
+  for (const id of Object.keys(BASIC_ENERGY_CATALOG_ID)) {
+    conhecidos.add(id);
+  }
+  return conhecidos;
+}
+function podeSalvarBatalha(alvo) {
+  return batalhaRetomavel(alvo) && Boolean(alvo.batalhaId) &&
+    Boolean(alvo.carreiraArquivo) && !alvo.escolhaUI &&
+    !alvo.batalhaSalvaEncerrada;
+}
+function enfileirarBatalhaSalva(operacao) {
+  // PUT/DELETE em fila: apagar nunca passa na frente de um salvar
+  // anterior (ressuscitaria o envelope) nem o contrário.
+  const promessa = filaSalvarBatalha.then(operacao).catch(() => {});
+  filaSalvarBatalha = promessa;
+  return promessa;
+}
+function salvarBatalhaAgora(alvo = batalha, { keepalive = false } = {}) {
+  if (!podeSalvarBatalha(alvo)) return Promise.resolve(false);
+  let envelope;
+  try {
+    envelope = serializarPartida({
+      state: alvo.state, tipoBatalha: alvo.tipoBatalha,
+      meta: alvo.meta || null, moedaFace: alvo.moedaFace || null,
+      carreiraArquivo: alvo.carreiraArquivo,
+      batalhaId: alvo.batalhaId,
+      recompensaAplicada: alvo.recompensaAplicada,
+      recompensa: alvo.recompensa || null,
+      versaoJogo: tr('version'),
+    });
+  } catch (e) {
+    // Falha ao salvar nunca trava a partida: no máximo a faixa
+    // de retomada não aparece depois.
+    console.error('Falha ao serializar a batalha p/ retomar', e);
+    return Promise.resolve(false);
+  }
+  if (carreiraAtual?.arquivo === alvo.carreiraArquivo) {
+    batalhaSalvaEnvelope = envelope;
+    batalhaSalvaArquivo = alvo.carreiraArquivo;
+  }
+  if (keepalive) {
+    // Fechando a página/janela: emite já, sem esperar a fila.
+    return storeSavedBattle(platform, alvo.carreiraArquivo,
+      envelope, { keepalive: true }).catch(() => false);
+  }
+  return enfileirarBatalhaSalva(() =>
+    storeSavedBattle(platform, alvo.carreiraArquivo, envelope));
+}
+function agendarSalvarBatalha(alvo = batalha) {
+  if (!podeSalvarBatalha(alvo)) return;
+  clearTimeout(timerSalvarBatalha);
+  timerSalvarBatalha = setTimeout(() => {
+    // Só o alvo ainda vivo salva: partida que já terminou/saiu
+    // foi apagada na finalização e não pode ressuscitar.
+    if (batalha === alvo) void salvarBatalhaAgora(alvo);
+  }, 250);
+}
+function apagarBatalhaSalva(arquivo) {
+  if (!arquivo) return Promise.resolve(false);
+  clearTimeout(timerSalvarBatalha);
+  if (batalhaSalvaArquivo === arquivo) {
+    batalhaSalvaEnvelope = null;
+  }
+  return enfileirarBatalhaSalva(() =>
+    deleteSavedBattle(platform, arquivo));
+}
+// Apaga só o envelope DESTA partida: Teste/IA vs IA terminando
+// nunca apaga a batalha retomável guardada da carreira.
+function apagarBatalhaSalvaDoAlvo(alvo) {
+  if (!batalhaRetomavel(alvo) || !alvo.batalhaId ||
+      !alvo.carreiraArquivo) return Promise.resolve(false);
+  alvo.batalhaSalvaEncerrada = true;
+  return apagarBatalhaSalva(alvo.carreiraArquivo);
+}
+let batalhaSalvaCarregando = null;
+function carregarBatalhaSalva() {
+  const arquivo = carreiraAtual?.arquivo;
+  if (!arquivo || batalhaSalvaArquivo === arquivo) {
+    return Promise.resolve();
+  }
+  if (batalhaSalvaCarregando) return batalhaSalvaCarregando;
+  batalhaSalvaCarregando = (async () => {
+    const envelope = await loadSavedBattle(platform, arquivo)
+      .catch(() => null);
+    if (carreiraAtual?.arquivo !== arquivo) return;
+    batalhaSalvaArquivo = arquivo;
+    batalhaSalvaEnvelope = null;
+    if (envelope) {
+      const r = envelope.carreiraArquivo &&
+          envelope.carreiraArquivo !== arquivo
+        ? { ok: false, erro: 'carreira diferente' }
+        : restaurarPartida(envelope, {
+            cards: catalogs.en, effects: efeitos,
+            markers: marcadores,
+            idsConhecidos: idsConhecidosCatalogo(),
+            versaoAtual: tr('version'),
+          });
+      if (r.ok) {
+        batalhaSalvaEnvelope = envelope;
+      } else if (r.erro === 'versao-diferente') {
+        // r5: salva de versão anterior descarta ao detectar —
+        // apaga o envelope desta carreira (pela fila, p/ não
+        // ressuscitar nem apagar um salvar posterior), envelope
+        // em memória fica null e a faixa não aparece.
+        await apagarBatalhaSalva(arquivo);
+      } else {
+        // Malformada/fora do escopo/carta fora do catálogo:
+        // descarta com aviso discreto e segue o jogo normal.
+        console.error('Batalha salva descartada:', r.erro);
+        await deleteSavedBattle(platform, arquivo).catch(() => {});
+        mostrarFeedback(tr('batalhaSalvaInvalida'));
+      }
+    }
+    if (telaAtual === 'batalhaIA') telaBatalhaIA();
+  })().finally(() => { batalhaSalvaCarregando = null; });
+  return batalhaSalvaCarregando;
+}
+function faixaBatalhaSalvaHtml() {
+  if (!batalhaSalvaEnvelope ||
+      batalhaSalvaArquivo !== carreiraAtual?.arquivo) return '';
+  const resumo = resumoPartida(batalhaSalvaEnvelope);
+  if (!resumo) return '';
+  const nome = resumo.nomeOponente || resumo.nomes?.[1] || '';
+  const detalhe = resumo.fase === 'preparacao'
+    ? tr('batalhaSalvaPreparacao', { nome })
+    : resumo.fase === 'fim'
+      ? tr('batalhaSalvaFim', { nome })
+      : tr('batalhaSalvaDetalhe', {
+          nome, turno: resumo.turno,
+          premiosEu: resumo.premios[0]?.tomados ?? 0,
+          premiosOponente: resumo.premios[1]?.tomados ?? 0,
+        });
+  const extra = resumo.fase !== 'jogando' ? ''
+    : resumo.pendente?.jogador === 0
+      ? ` · ${tr('batalhaSalvaEsperandoEscolha')}`
+      : resumo.jogadorAtual === 1
+        ? ` · ${tr('batalhaSalvaVezOponente')}` : '';
+  // r1: faixa na Batalhar. Só envelope válido da versão atual
+  // chega aqui (r5 já descartou o de versão anterior ao
+  // carregar), então Continuar nasce sempre habilitado.
+  return `<div class="batalha-salva">
+    <h3>${esc(tr('batalhaEmAndamento'))}</h3>
+    <div class="meta">${esc(detalhe + extra)}</div>
+    <button class="botao destaque" id="continuar-batalha-salva">${esc(tr('continuarBatalha'))}</button>
+    <button class="botao" id="descartar-batalha-salva">${esc(tr('descartarBatalhaSalva'))}</button>
+  </div>`;
+}
+function ligarFaixaBatalhaSalva() {
+  document.getElementById('continuar-batalha-salva')
+    ?.addEventListener('click', () => continuarBatalhaSalva());
+  document.getElementById('descartar-batalha-salva')
+    ?.addEventListener('click', async () => {
+      // Descartar não paga recompensa nem entra no histórico.
+      const idDescartado = batalhaSalvaEnvelope?.batalhaId;
+      if (batalha?.batalhaId && batalha.batalhaId === idDescartado) {
+        batalha.batalhaSalvaEncerrada = true;
+      }
+      await apagarBatalhaSalva(carreiraAtual?.arquivo);
+      if (telaAtual === 'batalhaIA') telaBatalhaIA();
+    });
+}
+function continuarBatalhaSalva() {
+  const envelope = batalhaSalvaEnvelope;
+  const arquivo = carreiraAtual?.arquivo;
+  if (!envelope || !arquivo) return;
+  const r = restaurarPartida(envelope, {
+    cards: catalogs.en, effects: efeitos, markers: marcadores,
+    idsConhecidos: idsConhecidosCatalogo(),
+    versaoAtual: tr('version'),
+  });
+  if (!r.ok) {
+    if (r.erro === 'versao-diferente') {
+      // r5, rede de segurança: o normal é o descarte já no
+      // carregarBatalhaSalva; se um envelope de versão anterior
+      // chegar até aqui, apaga o desta carreira sem retomar e
+      // sem faixa (apagar limpa o envelope em memória).
+      void apagarBatalhaSalva(arquivo);
+    } else {
+      console.error('Batalha salva descartada:', r.erro);
+      void apagarBatalhaSalva(arquivo);
+      mostrarFeedback(tr('batalhaSalvaInvalida'));
+    }
+    if (telaAtual === 'batalhaIA') telaBatalhaIA();
+    return;
+  }
+  fecharModal();
+  popupColecaoMudou = false;
+  registroAberto = false; // Registro reabre fechado, como sempre
+  const chavesLog = new Set((r.state.log || []).map((e) => e.chave));
+  batalha = {
+    state: r.state, tipoBatalha: r.tipoBatalha, meta: r.meta,
+    batalhaId: r.batalhaId, carreiraArquivo: arquivo,
+    recompensaAplicada: r.recompensaAplicada,
+    recompensa: r.recompensa, recompensaSalva: false,
+    erroSalvarRecompensa: false, finalizando: null,
+    tentativasFinalizar: 0, timerRevisao: null,
+    selecaoMao: null, escolhaUI: null, arrastando: null,
+    modoAlvo: null, suprimirClique: false, iaJogando: false,
+    destaqueUid: null, geracao: proximaGeracaoBatalha(),
+    moedaFace: r.moedaFace || sortearMoedaPartida(),
+    animSnapshot: null,
+    // Moeda inicial não gira de novo ao retomar.
+    moedaInicialAnimada: true, moedaInicialRevelada: true,
+    animacaoAte: 0, animacoesAtivas: [], mascaraPromocaoUid: null,
+    filaAnimCartas: [], animCartasAtuais: [],
+    animCartasRodando: false, animCartasAte: 0,
+    // Fim já finalizado antes de fechar (r4): vitrine e linhas
+    // do Registro não repetem.
+    vitrineTrocada: batalhaJaNoHistorico(
+      carreiraAtual.dados, r.batalhaId),
+    motivoNoRegistro: chavesLog.has('logMotivoFim'),
+    recompensaNoRegistro: chavesLog.has('recompensaRecebida') ||
+      chavesLog.has('recompensaDesistencia') ||
+      chavesLog.has('livreSemRecompensa'),
+  };
+  const alvo = batalha;
+  irPara('batalha');
+  if (r.state.fase === 'fim') {
+    // Mostra o fim e finaliza (r4: id já no histórico só mostra
+    // e apaga; sem id, credita uma única vez agora).
+    void finalizarBatalhaSeFim(alvo).then(() => {
+      if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
+    });
+  } else if (r.state.fase === 'jogando' &&
+      (r.state.jogadorAtual === 1 || r.state.pendente?.jogador === 1)) {
+    // Vez da IA (ou pendente dela): resolve e continua o turno.
+    void aposAcaoBatalha();
+  }
+  // Preparação/vez dele/pendente dele: a tela já desenhou o
+  // estado retomado (Ativo/Banco e escolha como estavam).
+}
+// Flush do checkpoint: fechar/recarregar/esconder a página
+// grava o ponto estável atual na hora (r6).
+window.addEventListener('pagehide', () => {
+  void salvarBatalhaAgora(batalha, { keepalive: true });
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    void salvarBatalhaAgora(batalha, { keepalive: true });
+  }
+});
+
 // ---------- Modo IA vs IA (v0.6): assistir, sem recompensa/save ----------
 function decksParaIAvsIA() {
   const opcoes = [];
@@ -4166,7 +4557,22 @@ async function rodarEspectadorIAvsIA() {
     await dormir(700);
     let guard = 0;
     while (batalha && batalha.geracao === geracao && telaAtual === 'batalha' &&
-           state.fase === 'jogando' && guard++ < 600) {
+           state.fase !== 'fim' && guard++ < 600) {
+      if (state.fase === 'preparacao') {
+        // Morte súbita (C14): preparação da partida nova no meio
+        // do espectador — moeda nova revela antes de começar.
+        telaBatalha();
+        while (batalha && batalha.geracao === geracao &&
+            telaAtual === 'batalha' && !batalha.moedaInicialRevelada) {
+          await dormir(120);
+        }
+        if (!batalha || batalha.geracao !== geracao ||
+            telaAtual !== 'batalha') return;
+        startBattle(state);
+        telaBatalha();
+        await dormir(700);
+        continue;
+      }
       while (batalha?.pausado && batalha.geracao === geracao &&
              telaAtual === 'batalha') {
         await dormir(250);
@@ -4235,6 +4641,37 @@ function iniciarBatalha(tipoBatalha, opcoes = {}) {
     if (!atual?.jogavel) { irPara('decks'); return; }
   }
   const meuDeck = opcoes.deckJogador || deckSelecionado().cartas;
+  // Retomar batalha (r3): começar outra retomável com uma em
+  // andamento nesta carreira pede confirmação (descartar não
+  // paga recompensa nem entra no histórico). Teste/IA vs IA
+  // ficam fora e nunca apagam a guardada. Envelope ainda não
+  // carregado (ex.: Rival/Competitivos sem passar por Batalhar):
+  // carrega e tenta de novo, p/ nunca sobrescrever em silêncio.
+  if (ehTipoBatalhaRetomavel(tipoBatalha) &&
+      !opcoes._retomarVerificado) {
+    if (batalhaSalvaArquivo !== carreiraAtual.arquivo) {
+      void carregarBatalhaSalva().then(() => iniciarBatalha(
+        tipoBatalha, { ...opcoes, _retomarVerificado: true }));
+      return;
+    }
+    if (batalhaSalvaEnvelope) {
+      mostrarModalConfirmar({
+        titulo: tr('confirmarDescartarBatalhaTitulo'),
+        botao: tr('comecarOutraBatalha'), perigo: true,
+        texto: tr('confirmarDescartarBatalhaTexto'),
+        aoConfirmar: async () => {
+          if (batalha?.batalhaId &&
+              batalha.batalhaId === batalhaSalvaEnvelope?.batalhaId) {
+            batalha.batalhaSalvaEncerrada = true;
+          }
+          await apagarBatalhaSalva(carreiraAtual.arquivo);
+          iniciarBatalha(tipoBatalha,
+            { ...opcoes, _retomarVerificado: true });
+        },
+      });
+      return;
+    }
+  }
   let deckOponente;
   let nomeOponente = null; // definido por modo, abaixo (v0.16.0)
   // Meta da partida (v0.11): dificuldade/faixa/tipo/arquétipo/tema e
@@ -4352,6 +4789,11 @@ function iniciarBatalha(tipoBatalha, opcoes = {}) {
   registroAberto = false; // cada partida/revanche começa fechado
   batalha = {
     state, tipoBatalha, meta, recompensaAplicada: false, recompensa: null,
+    // r4: id único desta partida (revanche é partida nova, id
+    // novo); Teste fora do escopo (r3) não ganha id nem envelope.
+    batalhaId: ehTipoBatalhaRetomavel(tipoBatalha)
+      ? gerarBatalhaId() : null,
+    carreiraArquivo: carreiraAtual.arquivo,
     recompensaSalva: false, erroSalvarRecompensa: false,
     finalizando: null, tentativasFinalizar: 0, timerRevisao: null,
     selecaoMao: null, escolhaUI: null, arrastando: null, modoAlvo: null,
@@ -4366,6 +4808,9 @@ function iniciarBatalha(tipoBatalha, opcoes = {}) {
     animCartasAte: 0,
   };
   irPara('batalha');
+  // Checkpoint já na preparação (r6): recarregar antes do
+  // Começar retoma com a mão/Ativo/Banco como estavam.
+  void salvarBatalhaAgora(batalha);
 }
 
 // Revanche (v0.11): mesmo deck do oponente, partida nova, mesmas
@@ -4806,23 +5251,74 @@ function finalizarBatalhaSeFim(alvo = batalha) {
 async function finalizarBatalhaInterno(alvo, carreira) {
   const { state } = alvo;
   const dados = carreira?.dados;
+  const meta = alvo.meta || {};
+  const vitoria = state.vencedor === 0;
+  const desistiu = state.motivoVitoria === 'desistencia' && !vitoria;
+  // r4: esta batalha já finalizou e gravou antes de fechar (id
+  // no histórico)? Retomar o fim só mostra o resultado e apaga
+  // o envelope — recompensa, histórico e vitrine não repetem.
+  const entradaHistorico = entradaHistoricoDaBatalha(
+    dados, alvo.batalhaId);
+  if (entradaHistorico) alvo.vitrineTrocada = true;
   await trocarVitrineAposPartida(alvo, carreira);
   if (alvo.espectador) {
     registrarRecompensaNoRegistro(alvo);
     return;
   }
-  if (!alvo.recompensaAplicada) {
-    const vitoria = state.vencedor === 0;
-    const desistiu = state.motivoVitoria === 'desistencia' && !vitoria;
-    const meta = alvo.meta || {};
+  if (entradaHistorico) {
+    alvo.recompensa = entradaHistorico.recompensa ||
+      alvo.recompensa || { moedas: 0, pacotes: 0 };
+    alvo.recompensaAplicada = true;
+    alvo.recompensaSalva = true;
+    registrarRecompensaNoRegistro(alvo);
+    await apagarBatalhaSalvaDoAlvo(alvo);
+    return;
+  }
+  // Envelope 'fim' gravado antes de creditar (o watchdog pode
+  // chamar a finalização sem passar pelo aposAcaoBatalha).
+  await salvarBatalhaAgora(alvo);
+  const registrarHistoricoDoAlvo = () =>
+    registrarHistoricoBatalha(dados, {
+      // r4: mesmo id do envelope, p/ nunca creditar duas vezes.
+      batalhaId: alvo.batalhaId || null,
+      data: new Date().toISOString(), tipo: alvo.tipoBatalha, vitoria,
+      motivo: state.motivoVitoria,
+      dificuldade: meta.dificuldade, faixa: meta.faixa,
+      tipoOponente: meta.tipoOponente,
+      tipoPedido: meta.tipoPedido || null,
+      arquetipo: meta.arquetipo,
+      colecaoTema: meta.colecaoTema, nomeOponente: meta.nomeOponente,
+      competitivoId: meta.competitivoId || null,
+      deckOponente: meta.deckOponente,
+      recompensa: { moedas: alvo.recompensa.moedas,
+        pacotes: alvo.recompensa.pacotes,
+        promoId: alvo.recompensa.promoId || null,
+        cartaOponenteId: alvo.recompensa.cartaOponenteId || null },
+    });
+  if (alvo.recompensaAplicada && alvo.recompensa &&
+      !meta.semRecompensa) {
+    // Creditada antes de fechar, mas histórico/save da carreira
+    // não gravaram: registra e grava SEM creditar de novo.
+    try {
+      registrarHistoricoDoAlvo();
+      registrarRecompensaNoRegistro(alvo);
+    } catch (e) {
+      console.error('Falha ao registrar a batalha retomada', e);
+      alvo.erroSalvarRecompensa = true;
+      registrarErroSalvarNoRegistro(alvo);
+      return;
+    }
+  } else if (!alvo.recompensaAplicada) {
     try {
       if (meta.semRecompensa) {
-        // Teste do construtor (v0.11): sem recompensa, sem histórico,
-        // sem tocar no save.
+        // Teste do construtor/Livre: sem recompensa, sem
+        // histórico; o envelope do Livre apaga aqui (o do Teste
+        // nem existe e apagarDoAlvo não toca no guardado).
         alvo.recompensa = { moedas: 0, pacotes: 0 };
         alvo.recompensaAplicada = true;
         alvo.recompensaSalva = true;
         registrarRecompensaNoRegistro(alvo);
+        await apagarBatalhaSalvaDoAlvo(alvo);
         return;
       }
       // Recompensa por dificuldade/faixa (v0.11): Nivelado paga pela
@@ -4863,20 +5359,7 @@ async function finalizarBatalhaInterno(alvo, carreira) {
       // Só marca depois de creditar: se algo falhar antes, uma nova
       // tentativa (watchdog/botão voltar) ainda consegue creditar.
       alvo.recompensaAplicada = true;
-      registrarHistoricoBatalha(dados, {
-        data: new Date().toISOString(), tipo: alvo.tipoBatalha, vitoria,
-        motivo: state.motivoVitoria,
-        dificuldade: meta.dificuldade, faixa: meta.faixa,
-        tipoOponente: meta.tipoOponente, tipoPedido: meta.tipoPedido || null,
-        arquetipo: meta.arquetipo,
-        colecaoTema: meta.colecaoTema, nomeOponente: meta.nomeOponente,
-        competitivoId: meta.competitivoId || null,
-        deckOponente: meta.deckOponente,
-        recompensa: { moedas: alvo.recompensa.moedas,
-          pacotes: alvo.recompensa.pacotes,
-          promoId: alvo.recompensa.promoId || null,
-          cartaOponenteId: alvo.recompensa.cartaOponenteId || null },
-      });
+      registrarHistoricoDoAlvo();
       registrarRecompensaNoRegistro(alvo);
     } catch (e) {
       console.error('Falha ao creditar a recompensa da batalha', e);
@@ -4901,6 +5384,16 @@ async function finalizarBatalhaInterno(alvo, carreira) {
       }
     }
   }
+  if (alvo.recompensaSalva) {
+    // Carreira gravada com histórico+batalhaId: o envelope de
+    // retomada cumpriu o papel e apaga (r4).
+    await apagarBatalhaSalvaDoAlvo(alvo);
+  } else {
+    // Save da carreira falhou: envelope 'fim' com a recompensa
+    // já aplicada fica guardado — retomar registra/grava sem
+    // creditar de novo.
+    await salvarBatalhaAgora(alvo);
+  }
 }
 
 // Rede de segurança do fim da partida, da promoção e da liberação
@@ -4921,9 +5414,14 @@ function garantirRevisaoBatalha() {
   const precisaRevisar = !batalha.espectador && (state.fase === 'fim' ||
     (state.pendente && state.pendente.jogador === 0) ||
     // Turno dele desenhado com animação pendente: sem redesenho ao
-    // expirar, botões e mão ficam desabilitados no visual.
-    (state.fase === 'jogando' && state.jogadorAtual === 0 &&
-      !alvo.iaJogando && restoAnimacao() > 0));
+    // expirar, botões e mão ficam desabilitados no visual. Idem na
+    // preparação (relato 2026-12-28): arrastar o Ativo reserva a
+    // animação da viagem e a mão nasce apagada; sem este ramo ela
+    // ficava apagada p/ sempre, mesmo com Básico p/ o Banco — pelo
+    // clique no pop-up não reservava animação e não acontecia.
+    ((state.fase === 'preparacao' ||
+      (state.fase === 'jogando' && state.jogadorAtual === 0 &&
+        !alvo.iaJogando)) && restoAnimacao() > 0));
   if (!precisaRevisar) return;
   if (state.fase === 'fim' && !batalha.recompensaSalva &&
       !batalha.finalizando && batalha.tentativasFinalizar < 3) {
@@ -4992,6 +5490,11 @@ async function rodarTurnoIA() {
     aiResolvePending(state);
     batalha.destaqueUid = acao?.uid || null;
     telaBatalha();
+    // r6: cada ação da IA também é checkpoint (debounce agrupa
+    // a rajada); recarregar no meio do turno dela retoma daqui,
+    // sem repetir o turno inteiro.
+    if (state.fase === 'fim') void salvarBatalhaAgora(alvo);
+    else agendarSalvarBatalha(alvo);
     // Dano/nocaute/moeda da ação ficam na tela até a animação terminar;
     // a promoção mascarada só entra depois, com uma pausa curta.
     await dormir(Math.max(acao?.tipo === 'ataque' ? 1300 : 950,
@@ -5021,6 +5524,8 @@ async function rodarTurnoIA() {
   if (!batalha || batalha.geracao !== geracao) return;
   alvo.mascaraPromocaoUid = null;
   alvo.destaqueUid = null;
+  if (state.fase === 'fim') await salvarBatalhaAgora(alvo);
+  else agendarSalvarBatalha(alvo);
   await finalizarBatalhaSeFim(alvo);
   if (batalha === alvo && telaAtual === 'batalha') telaBatalha();
   } catch (e) {
@@ -5054,6 +5559,11 @@ async function aposAcaoBatalha() {
   fecharModal();
   try {
   aiResolvePending(state);
+  // r6: checkpoint de cada ação concluída. No fim, grava o
+  // envelope 'fim' ANTES de creditar (r4): fechar entre creditar
+  // e apagar retoma o fim sem creditar de novo (batalhaId).
+  if (state.fase === 'fim') await salvarBatalhaAgora(alvo);
+  else agendarSalvarBatalha(alvo);
   await finalizarBatalhaSeFim(alvo);
   if (batalha !== alvo) return;
   telaBatalha();
@@ -5100,6 +5610,15 @@ function escolhaObrigatoria() {
   if (state.pendente && state.pendente.jogador === 0 && !aguardandoAnimacao()) {
     const pend = state.pendente;
     const tipo = pend.tipo;
+    // C13: ordem do checkup no mesmo pop-up central de opções
+    // (botões com o rótulo real, carta da cura ao lado); o clique
+    // resolve o pendente direto no motor.
+    if (tipo === 'ordemCheckup') {
+      return { tipo: 'escolhaOpcoes', uids: [],
+        texto: tr('escolhaOrdemCheckupTitulo'),
+        opcoes: pend.opcoes || [], pendenteOrdemCheckup: true,
+        cartaId: pend.carta };
+    }
     // Pendente em modal (busca ao KO / Energia do Powerglass):
     // mesmo modal de grade das buscas, título com a carta.
     if (TIPOS_PENDENTE_MODAL.includes(tipo)) {
@@ -5236,6 +5755,14 @@ const TIPOS_PENDENTE_MODAL = ['buscarAoNocaute', 'powerglassEnergia',
 // 1.11): nem todo alvo é "no Banco" — pode ser Ativo ou próprio.
 function textoAlvoPokemon(escolha) {
   const { state } = batalha;
+  // Distribuição de contadores/dano (Dragapult ex e família): a
+  // faixa diz qual unidade está sendo colocada e que pode repetir
+  // o mesmo Pokémon, em vez do título genérico de alvo.
+  if (escolha?.textoChave) {
+    return trSeguro(escolha.textoChave, {
+      posicao: escolha.posicao, total: escolha.total, n: escolha.n,
+    }, 'escolhaAlvo');
+  }
   const opcoes = escolha?.opcoes || [];
   const donos = [...new Set(opcoes.map((o) => o.dono))];
   const posicoes = [...new Set(opcoes.map((o) =>
@@ -5476,15 +6003,24 @@ function alvosValidos(maoIndex) {
     }
   } else if (def?.category === 'Trainer' && trainerSupported(state, id)) {
     if (def.trainerType === 'Tool') {
-      const marcadorFerr = effectDef(state, id)?.ferramenta?.marcadorPokemon;
-      for (const alvo of [eu.ativo, ...eu.banco].filter((a) => a && !a.ferramenta &&
-          (!marcadorFerr || temMarcador(state, a, marcadorFerr)))) {
+      // 2º slot: Rotom com a passiva em jogo aceita outra Ferramenta
+      // (o motor permite; a mão não oferecia o alvo).
+      const rotomDuas = [eu.ativo, ...eu.banco].filter(Boolean)
+        .some((a) => temPassiva(state, a, 'rotomDuasFerramentas'));
+      for (const alvo of [eu.ativo, ...eu.banco].filter((a) => a &&
+          (!a.ferramenta || (rotomDuas && !a.ferramenta2 &&
+            (cardDef(state, a.id)?.name || '').includes('Rotom'))))) {
         vazio.uids.add(alvo.uid);
       }
     } else if (def.trainerType === 'Supporter' &&
         (eu.apoiadorUsado || isFirstPlayerFirstTurn(state, 0))) {
       // Apoiador já usado no turno (ou primeiro turno de quem começa):
       // os demais Apoiadores ficam apagados, igual às Energias.
+    } else if (def.trainerType === 'Stadium' &&
+        eu.estadioJogadoContagem === state.contagemTurnos &&
+        !effectDef(state, id)?.treinador?.requerEstadioNome) {
+      // 1 Estadio por turno: os demais apagam na mao (o motor
+      // bloqueia; excecao Ange Floette apos Prism Tower).
     } else if (def.trainerType === 'Stadium' && state.estadio &&
         cardDef(state, state.estadio)?.name === def.name) {
       // Estádio de mesmo nome do que já está em campo (v0.13.3):
@@ -5529,6 +6065,12 @@ function alvosValidos(maoIndex) {
     } else if (treinadorSemAlvoCura(state, 0, effectDef(state, id))) {
       // Cura sem alvo ferido/elegível (Superpoção e afins, todos
       // de HP cheio): apagada na mão, o motor também bloqueia.
+    } else if (treinadorSemAlvoGeral(state, 0, effectDef(state, id))) {
+      // Sem nenhum efeito possível com informação pública (Switch
+      // sem Banco, Boss sem Banco do oponente, Enhanced Hammer sem
+      // Energia Especial...): apagada na mão, o motor também
+      // bloqueia. Só contagens públicas (mão/deck) e campo/descarte
+      // públicos entram na conta — nada de conteúdo oculto.
     } else {
       vazio.zonas.add('campo');
       // Estádio: além da área acima do campo, dá para soltar na
@@ -5689,7 +6231,10 @@ async function executarCartaMao(maoIndex, alvoUid = null, zona = null) {
   if (state.fase === 'preparacao') {
     r = zona === 'ativo' ? setupChooseActive(state, 0, maoIndex)
       : setupToggleBench(state, 0, maoIndex);
-    if (r.ok) { batalha.selecaoMao = null; fecharModal(); telaBatalha(); }
+    if (r.ok) {
+      batalha.selecaoMao = null; fecharModal(); telaBatalha();
+      agendarSalvarBatalha(batalha); // r6: cada escolha salva
+    }
     return;
   }
   if (isBasicPokemon(state, id)) {
@@ -5788,8 +6333,15 @@ function textoForaDosTopicos(textoCompleto) {
   return fora.join('\n').trim();
 }
 function modalOpcoesHtml() {
-  const escolha = batalha.escolhaUI;
   const obrigatoria = escolhaObrigatoria();
+  // C13: pendente de ordem do checkup usa este mesmo modal, sem
+  // escolhaUI (a resposta vai p/ resolvePending, não p/ executar).
+  const escolha = batalha.escolhaUI ||
+    (obrigatoria?.pendenteOrdemCheckup
+      ? { tipo: 'escolhaOpcoes',
+          textoChave: 'escolhaOrdemCheckupTitulo',
+          opcoes: obrigatoria.opcoes, cartaId: obrigatoria.cartaId }
+      : null);
   if (!escolha || obrigatoria?.tipo !== 'escolhaOpcoes') return '';
   if (batalha.moedasAntesPendentes || batalha.revelarAntesPendentes) return '';
   const loc = escolha.cartaId ? cartaLocalizada(escolha.cartaId)?.card : null;
@@ -5820,7 +6372,7 @@ function modalOpcoesHtml() {
       ${escolha.topicosNosBotoes && mostrarTextoEfeito ? ''
         : `<p class="acoes-rotulo">${esc(trSeguro(escolha.textoChave, escolha, 'escolhaOpcoesTitulo'))}</p>`}
       <div class="acoes-popup">${(obrigatoria.opcoes || []).map((o, idx) =>
-        `<button class="botao acao-popup ataque-popup${escolha.topicosNosBotoes ? ' topico-popup' : ''}" data-escolha-valor="${esc(o.valor ?? o.indice ?? o.uid)}">${escolha.topicosNosBotoes ? '• ' : ''}<span>${esc(rotuloOpcaoEscolha(o, idx))}</span></button>`).join('')}</div>
+        `<button class="botao acao-popup ataque-popup${escolha.topicosNosBotoes ? ' topico-popup' : ''}" ${obrigatoria.pendenteOrdemCheckup ? 'data-pendente-valor' : 'data-escolha-valor'}="${esc(o.valor ?? o.indice ?? o.uid)}">${escolha.topicosNosBotoes ? '• ' : ''}<span>${esc(rotuloOpcaoEscolha(o, idx))}</span></button>`).join('')}</div>
     </div>
   </div></div>`;
 }
@@ -5995,6 +6547,12 @@ function snapshotBatalha(state) {
 
 const filaMoedas = [];
 let moedaAnimando = false;
+// Moeda × pop-up das cartas reveladas nunca juntos (2026-12-28):
+// popupReveladasPendentes conta pop-ups já pedidos (mesmo esperando
+// leitura aberta fechar); moedaOverlayAtiva só é true com o giro
+// de fato na tela — moeda enfileirada atrás do pop-up não o segura.
+let popupReveladasPendentes = 0;
+let moedaOverlayAtiva = false;
 function moedaFaceHtml(cara, face) {
   if (!cara) {
     // Coroa: desenho aprovado original, sem alteração.
@@ -6083,10 +6641,32 @@ function mostrarMoeda(cara, texto, opcoes = {}) {
     aoTerminar: opcoes.aoTerminar, batalhaDona: batalha });
   if (moedaAnimando) return;
   moedaAnimando = true;
-  const proxima = () => {
+  const proxima = async () => {
     let item = filaMoedas.shift();
     while (item && item.batalhaDona && item.batalhaDona !== batalha) {
       item = filaMoedas.shift(); // partida abandonada: descarta
+    }
+    if (item) {
+      // Cartas pegas/reveladas ANTES desta moeda no efeito mostram
+      // o pop-up primeiro (checkpoint da etapa já traz os eventos;
+      // moeda de antes da escolha pode ser pedida um instante antes
+      // de os eventos serem consumidos no redesenho — o respiro
+      // deixa a fila registrar o pop-up). A moeda só entra na tela
+      // depois de o pop-up fechar e as cartas viajarem.
+      await dormir(60);
+      while ((!item.batalhaDona || item.batalhaDona === batalha) &&
+          moedaEsperaPopupReveladas({
+            popupPendente: popupReveladasPendentes,
+            eventosPendentes: [
+              ...(batalha?.animCartasAtuais || []),
+              ...(batalha?.filaAnimCartas || []),
+            ],
+          })) {
+        await dormir(120);
+      }
+      if (item.batalhaDona && item.batalhaDona !== batalha) {
+        proxima(); return; // abandonada esperando o pop-up
+      }
     }
     if (!item) {
       moedaAnimando = false;
@@ -6106,6 +6686,7 @@ function mostrarMoeda(cara, texto, opcoes = {}) {
       </div>
       <div class="moeda-resultado">${esc(item.texto)}</div>`;
     document.body.appendChild(el);
+    moedaOverlayAtiva = true;
     // Pausar (IA vs IA) congela o giro E o relógio dele (v0.16.2):
     // antes o setTimeout revelava a moeda e desenhava o efeito
     // mesmo pausado. O tempo só conta despausado; a classe pausa
@@ -6119,10 +6700,11 @@ function mostrarMoeda(cara, texto, opcoes = {}) {
       if (!pausado) decorrido += agora - ultimo;
       ultimo = agora;
       if (item.batalhaDona && item.batalhaDona !== batalha) {
-        el.remove(); proxima(); return;
+        el.remove(); moedaOverlayAtiva = false; proxima(); return;
       }
       if (decorrido >= 1950) {
-        el.remove(); item.aoTerminar?.(); proxima(); return;
+        el.remove(); moedaOverlayAtiva = false;
+        item.aoTerminar?.(); proxima(); return;
       }
       setTimeout(tique, 50);
     };
@@ -7307,6 +7889,21 @@ function desenharEtapaMoeda(batalhaDaApresentacao) {
 function telaBatalha() {
   if (!batalha) return irPara('carreira');
   if (apresentarMoedasEmEtapas()) return;
+  // Morte súbita (C14): a partida nova tem moeda nova — gira e
+  // revela como a inicial, sem o banner entregar quem começa
+  // antes do giro. Na primeira tela (retomada) quem gira é o
+  // caminho da moeda inicial, sem duplicar.
+  if (!batalha.apresentacaoMoedas &&
+      (batalha.state.morteSubita || 0) !==
+        (batalha._morteSubitaVista || 0)) {
+    batalha._morteSubitaVista = batalha.state.morteSubita || 0;
+    if (batalha.animSnapshot) {
+      batalha.moedaInicialRevelada = false;
+      mostrarMoeda(batalha.state.moedaInicial === 'cara',
+        tr(batalha.state.primeiroJogador === 0
+          ? 'moedaVoceComeca' : 'moedaComputadorComeca'));
+    }
+  }
   consumirEventosAnimCartas();
   prepararAnimacao();
   const { state } = batalha;
@@ -7393,7 +7990,8 @@ function telaBatalha() {
     // o Banco bloqueado e o lugar do Ativo pulsando já mostram.
     banner = `<div class="banner-topo moeda-banner">
       <div class="banner-texto">
-        <strong>${esc(tr('preparacaoTitulo'))}</strong>
+        <strong>${esc(state.morteSubita
+          ? tr('morteSubitaTitulo') : tr('preparacaoTitulo'))}</strong>
       </div>
     </div>`;
     acoesBatalha = [botaoComecar, botaoDesistir];
@@ -7402,8 +8000,10 @@ function telaBatalha() {
       <span class="moeda-banner-face" title="${esc(tr(state.moedaInicial))}">${
         moedaFaceHtml(state.moedaInicial === 'cara', batalha.moedaFace)}</span>
       <div class="banner-texto">
-        <strong>${esc(tr(state.primeiroJogador === 0
-          ? 'moedaVoceComeca' : 'moedaComputadorComeca'))}</strong>
+        <strong>${esc((state.morteSubita
+          ? `${tr('morteSubitaTitulo')} — ` : '') +
+          tr(state.primeiroJogador === 0
+            ? 'moedaVoceComeca' : 'moedaComputadorComeca'))}</strong>
       </div>
     </div>`;
     acoesBatalha = [botaoComecar, botaoDesistir];
@@ -7839,6 +8439,17 @@ function travarSaidaBatalha(alvo) {
 function ligarEventosBatalha(meuTurno) {
   const alvoBatalha = batalha;
   const { state } = alvoBatalha;
+  // Clique duplo numa resposta de escolha: o 1º clique responde e
+  // o redesenho só vem depois do await (gravar/finalizar); o 2º
+  // clique no mesmo botão ainda vivo relia escolhaUI — já nula
+  // (erro) ou já a PRÓXIMA escolha (respondia ela sem querer).
+  // Uma resposta por desenho; o redesenho religa os botões.
+  let escolhaRespondendo = false;
+  const travarRespostaEscolha = () => {
+    if (escolhaRespondendo) return false;
+    escolhaRespondendo = true;
+    return true;
+  };
   const eu = state.jogadores[0];
   document.getElementById('comecar')?.addEventListener('click', async () => {
     if (!batalha.moedaInicialRevelada) return; // giro ainda não revelou
@@ -7955,10 +8566,13 @@ function ligarEventosBatalha(meuTurno) {
     await aposAcaoBatalha();
   });
   document.getElementById('confirmar-busca')?.addEventListener('click', async () => {
+    if (escolhaRespondendo) return;
     const escolhaAtual = escolhaModalAtual();
+    if (!escolhaAtual) return;
     const selecao = [...selecaoBusca()].slice(0, maxBusca());
     if (escolhaAtual?.pendente) {
       if (!confirmarEscolhaHabilitado(escolhaAtual, selecao.length)) return;
+      if (!travarRespostaEscolha()) return;
       batalha.escolhaPendenteUI = null;
       if (resolvePending(state, selecao).ok) await aposAcaoBatalha();
       else telaBatalha();
@@ -7966,6 +8580,7 @@ function ligarEventosBatalha(meuTurno) {
     }
     // Custo exato (min = max) não confirma com menos (v0.11.2).
     if (!confirmarEscolhaHabilitado(batalha.escolhaUI, selecao.length)) return;
+    if (!travarRespostaEscolha()) return;
     const executar = batalha.escolhaUI.executar;
     const r = executar({ escolha: selecao });
     if (r.ok) { batalha.escolhaUI = null; await aposAcaoBatalha(); }
@@ -7983,6 +8598,7 @@ function ligarEventosBatalha(meuTurno) {
   // Escolhas sim/não e rejogar moedas (Backtrack Badge).
   app.querySelectorAll('[data-escolha-valor]').forEach((el) =>
     el.addEventListener('click', async () => {
+      if (!batalha.escolhaUI || !travarRespostaEscolha()) return;
       const executar = batalha.escolhaUI.executar;
       const bruto = el.dataset.escolhaValor;
       const opcao = (batalha.escolhaUI.opcoes || []).find((o) =>
@@ -8014,6 +8630,7 @@ function ligarEventosBatalha(meuTurno) {
   // pular): resolve direto no motor e segue o fluxo da batalha.
   app.querySelectorAll('[data-pendente-valor]').forEach((el) =>
     el.addEventListener('click', async () => {
+      if (!travarRespostaEscolha()) return;
       if (resolvePending(state, el.dataset.pendenteValor).ok) {
         await aposAcaoBatalha();
       } else telaBatalha();
@@ -8021,13 +8638,14 @@ function ligarEventosBatalha(meuTurno) {
   // Gatilho de habilidade ao jogar/evoluir: usar ou pular.
   app.querySelectorAll('[data-gatilho]').forEach((el) =>
     el.addEventListener('click', async () => {
+      if (!travarRespostaEscolha()) return;
       if (el.dataset.gatilho === 'usar') {
         const pend = batalha.state.pendente;
         await executarComEscolhas((c) => resolvePending(batalha.state, 'usar', c));
         void pend;
       } else if (resolvePending(batalha.state, 'pular').ok) {
         await aposAcaoBatalha();
-      }
+      } else telaBatalha(); // redesenha: solta a trava do clique
     }));
   // Escolha de busca: clicar na carta (ou Enter/Espaço) seleciona até o
   // máximo do efeito; "Ler carta" abre a leitura SOBRE esta tela, sem
@@ -8469,10 +9087,15 @@ function abrirZonaPerdida(dono, opcoes = {}) {
 function mostrarCartasReveladas(ids, titulo, geracao) {
   return new Promise((resolve) => {
     if (!ids.length) { resolve(); return; }
+    // Registrado já no pedido: moeda pedida depois disto espera o
+    // pop-up fechar (cartas pegas antes da moeda aparecem antes).
+    popupReveladasPendentes++;
     let encerrado = false;
     const encerrar = () => {
       if (encerrado) return;
       encerrado = true;
+      popupReveladasPendentes =
+        Math.max(0, popupReveladasPendentes - 1);
       resolve();
     };
     const abrirGrade = () => {
@@ -8502,11 +9125,16 @@ function mostrarCartasReveladas(ids, titulo, geracao) {
             { tipo: 'reveladas', voltarReveladas: abrirGrade })));
     };
     (async () => {
-      // Não atropela leitura aberta pelo jogador: espera fechar.
+      // Não atropela leitura aberta pelo jogador nem moeda já
+      // girando na tela (moeda que decidiu a busca revela antes do
+      // pop-up): espera os dois. Moeda só enfileirada atrás deste
+      // pop-up não segura — ela espera o pop-up fechar.
       while (batalha && batalha.geracao === geracao &&
           telaAtual === 'batalha' &&
-          !document.getElementById('modal')
-            ?.classList.contains('oculto')) {
+          (!document.getElementById('modal')
+            ?.classList.contains('oculto') ||
+            popupReveladasEsperaMoeda(
+              { moedaNaTela: moedaOverlayAtiva }))) {
         await dormir(150);
       }
       if (!batalha || batalha.geracao !== geracao ||
@@ -8660,7 +9288,7 @@ function acoesAtivoHtml(id, inst, meuTurno) {
       const loc = cartaLocalizada(cartaId)?.card.attacks?.[indiceCarta ?? atkIdx];
       // Efeito não suportado não bloqueia: libera o dano base, com aviso.
       const parcial = attackPartialInfo(state, inst, atkIdx);
-      const pagavel = canPayCost(inst.energias, attackCost(state, inst, atkIdx));
+      const pagavel = canPayCostInst(state, inst, attackCost(state, inst, atkIdx));
       const bloqueado = Boolean(attackBlockReason(state, 0, inst, atkIdx));
       const usavel = pagavel && !primeiro && !impedido && !bloqueado;
       // Prévia de dano (v0.11.6): só Ativo dele, turno dele e ataque
@@ -8690,9 +9318,16 @@ function acoesAtivoHtml(id, inst, meuTurno) {
     });
     if (eu.banco.length) {
       const custo = retreatCost(state, inst);
+      // Unidades, não cartas: Energia que vale 2/3 paga recuo 2/3
+      // sozinha e Grama Básica dobrada pelo Wild Growth vale 2
+      // (c12; mesma conta do motor).
+      const unidadesRecuo = unidadesEnergiaAnexadas(state, inst);
       const podeRecuar = !eu.recuoUsado && Number.isFinite(custo) &&
-        inst.energias.length >= custo &&
+        unidadesRecuo >= custo &&
         !(inst.naoPodeRecuarAte >= state.contagemTurnos) &&
+        !(inst.condicoes.envenenado && (eu.efeitosJogador || [])
+          .some((e) => e.tipo === 'envenenadosNaoRecuam' &&
+            e.expiraContagem >= state.contagemTurnos)) &&
         !inst.condicoes.adormecido && !inst.condicoes.paralisado;
       partes.push(`<button class="botao acao-popup" data-popup-acao="modo-recuar"
         ${podeRecuar ? '' : 'disabled'}>${esc(tr('recuar'))} (${esc(tr('custoRecuo'))}: ${Number.isFinite(custo) ? custo : '—'})</button>`);
@@ -9237,7 +9872,7 @@ function telaConfiguracoes() {
         cfg.moedasPersonalizadas = resultado.personalizadas;
         cfg.moedasSelecionadas = resultado.selecionadas;
         await salvarMoedas();
-        telaConfiguracoes();
+        if (telaAtual === 'configuracoes') telaConfiguracoes();
       }));
     gradeMoeda.scrollTop = scrollGrade;
   };
@@ -9285,7 +9920,7 @@ function telaConfiguracoes() {
         cfg.moedasPersonalizadas = resultado.personalizadas;
         cfg.moedasSelecionadas = resultado.selecionadas;
         await salvarMoedas();
-        telaConfiguracoes();
+        if (telaAtual === 'configuracoes') telaConfiguracoes();
       } catch {
         mostrarFeedback(tr('moedaImagemInvalida'));
       }
@@ -9294,10 +9929,15 @@ function telaConfiguracoes() {
   // Sem botão Salvar: cada campo grava sozinho ao mudar.
   document.getElementById('lingua').addEventListener('change', async (e) => {
     cfg.lingua = e.target.value;
+    limparCacheTextoBusca();
     await carregarCatalogo(cfg.lingua);
-    await persistirPerfil();
+    // Gravar falhar não pode deixar a tela na língua velha com a
+    // configuração já trocada em memória (meio-termo preso).
+    await persistirPerfil().catch(() => {});
     renderChrome();
-    telaConfiguracoes();
+    // Catálogo demorou e ele já saiu das Configurações: não
+    // redesenha Configurações por cima da tela nova.
+    if (telaAtual === 'configuracoes') telaConfiguracoes();
   });
   // Nome do jogador = nome da carreira atual, campo único nela:
   // digitar já renomeia e grava a carreira (debounce curto p/
@@ -9363,8 +10003,10 @@ function telaConfiguracoes() {
     // (tamanho/maximizada/tela cheia), não só na próxima abertura.
     await storeWindowConfig(platform, cfg.janela, true)
       .catch(() => {});
-    mostrarFeedback(tr('janelaSalva'));
-    telaConfiguracoes();
+    if (telaAtual === 'configuracoes') {
+      mostrarFeedback(tr('janelaSalva'));
+      telaConfiguracoes();
+    }
   };
   document.getElementById('janela-tamanho')?.addEventListener('change',
     async (e) => {
@@ -9416,8 +10058,12 @@ function telaConfiguracoes() {
   };
   document.getElementById('importar').onchange = async (e) => {
     const file = e.target.files[0];
+    e.target.value = ''; // mesmo arquivo de novo tem que disparar
     if (!file) return;
     try {
+      if (arquivoImportacaoGrandeDemais(file)) {
+        throw new Error('arquivo grande demais');
+      }
       const raw = await importJsonFile(file);
       const dados = normalizarArquivoCarreira(raw);
       const errors = validateCareerFile(dados);
@@ -9425,10 +10071,22 @@ function telaConfiguracoes() {
         mostrarModalAviso(tr('saveInvalido')); return;
       }
       const arquivo = uniqueCareerFilename(dados.nome, carreiras.map((c) => c.arquivo));
+      const carreiraAnterior = carreiraAtual;
+      const ultimaAnterior = profile.ultimaCarreira;
       carreiraAtual = { arquivo, dados };
       carreiras.push(carreiraAtual);
       profile.ultimaCarreira = arquivo;
-      await persistirCarreira();
+      try {
+        await persistirCarreira();
+      } catch (e) {
+        // Não gravou: desfaz o estado em memória, senão a
+        // carreira "importada" existia só até fechar o jogo e
+        // tentar de novo duplicava a entrada na lista.
+        carreiras = carreiras.filter((c) => c.arquivo !== arquivo);
+        carreiraAtual = carreiraAnterior;
+        profile.ultimaCarreira = ultimaAnterior;
+        throw e;
+      }
       await persistirPerfil();
       await garantirCatalogos();
       await garantirDeckAtivoValido();
@@ -9743,13 +10401,36 @@ function ligarCelularEPwa() {
 }
 
 async function iniciar() {
-  platform = await detectPlatform();
-  colecoes = await fetch('data/colecoes.json').then((r) => r.json()).catch(() => []);
-  decksIniciais = await fetch('data/decks-iniciais.json').then((r) => r.json()).catch(() => null);
-  const embutidas = deduplicarListasCompetitivas(
-    await fetch('data/decks-competitivos.json')
+  // Arranque em paralelo: os dados de data/ e os catálogos base
+  // (pt-BR/en, sempre pedidos por garantirCatalogos) não dependem
+  // da plataforma nem do perfil, então disparam já — antes eram
+  // ~12 awaits em série, cada um pagando a ida inteira antes do
+  // primeiro desenho. garantirCatalogos() espera os mesmos
+  // catálogos pelo mapa em voo (sem baixar duas vezes) e só
+  // acrescenta a língua do perfil se for outra. Todas as
+  // promessas daqui já têm catch próprio: nenhuma rejeita solta.
+  const dadosPromise = Promise.all([
+    fetch('data/colecoes.json').then((r) => r.json()).catch(() => []),
+    fetch('data/decks-iniciais.json').then((r) => r.json()).catch(() => null),
+    fetch('data/decks-competitivos.json')
       .then((r) => r.json()).then((d) => d?.listas || d || [])
-      .catch(() => []));
+      .catch(() => []),
+    fetch('data/efeitos.json').then((r) => r.json()).catch(() => ({})),
+    fetch('data/marcadores.json').then((r) => r.json()).catch(() => ({})),
+    fetch('data/moeda-pokemon.json').then((r) => r.json()).catch(() => []),
+    carregarNomesIA(true), // jogo/nomes-ia.txt (editável)
+  ]);
+  Promise.all([carregarCatalogo('pt-BR'), carregarCatalogo('en')])
+    .catch(() => {});
+  platform = await detectPlatform();
+  const [colecoesDados, decksIniciaisDados, listasEmbutidas,
+    efeitosDados, marcadoresDados, moedaDados] = await dadosPromise;
+  colecoes = colecoesDados;
+  decksIniciais = decksIniciaisDados;
+  efeitos = efeitosDados;
+  marcadores = marcadoresDados;
+  moedaPokemon = moedaDados;
+  const embutidas = deduplicarListasCompetitivas(listasEmbutidas);
   decksCompetitivos = embutidas;
   // Listas baixadas pelo botão de atualizar (v0.12) moram no save/
   // (save/decks-competitivos.json ou armazenamento local) e entram
@@ -9757,13 +10438,31 @@ async function iniciar() {
   // deduplica por chave estável (id, jogador+colocação+data,
   // jogador+cartas...) e, se o arquivo guardado tinha repetidas
   // ou cópias das embutidas (os 16 decks repetidos ao resetar),
-  // regrava limpo — resetar não recria duplicado.
-  const baixadas = await loadCompetitiveLists(platform).catch(() => null);
+  // regrava limpo — resetar não recria duplicado. c16: baixada
+  // mais recente da mesma lista (mesmo jogador, mesmas 60
+  // cartas, outro torneio) vence a embutida e continua guardada;
+  // só cópia que não acrescenta nada sai do arquivo.
+  // As três leituras do save só dependem da plataforma, não uma
+  // da outra: em paralelo (no executável são 3 idas ao shell
+  // local; no navegador, leituras do armazenamento local).
+  const [baixadas, perfilSalvo, carreirasBrutas] = await Promise.all([
+    loadCompetitiveLists(platform).catch(() => null),
+    loadProfile(platform).catch(() => null),
+    listCareerFiles(platform).catch(() => []),
+  ]);
   if (baixadas?.listas?.length) {
-    const baixadasLimpas = mesclarListasCompetitivas(
-      embutidas, baixadas.listas).adicionadas;
-    decksCompetitivos = [...embutidas, ...baixadasLimpas];
-    if (baixadasLimpas.length !== baixadas.listas.length) {
+    const mesclaBaixadas = mesclarListasCompetitivas(
+      embutidas, baixadas.listas);
+    decksCompetitivos = mesclaBaixadas.listas;
+    const baixadasLimpas = deduplicarListasCompetitivas([
+      ...mesclaBaixadas.adicionadas, ...mesclaBaixadas.atualizadas]);
+    // Regrava também quando o tamanho não muda mas a sobrevivente
+    // mesclada difere do guardado (c16: selo/metadado preservado
+    // de uma ocorrência na outra), senão o arquivo fica com a
+    // ocorrência velha e a mescla se repete a cada abertura.
+    if (baixadasLimpas.length !== baixadas.listas.length ||
+        JSON.stringify(baixadasLimpas) !== JSON.stringify(
+          deduplicarListasCompetitivas(baixadas.listas))) {
       await storeCompetitiveLists(platform, {
         atualizadoEm: baixadas.atualizadoEm ||
           new Date().toISOString(),
@@ -9771,18 +10470,32 @@ async function iniciar() {
       }).catch(() => {});
     }
   }
-  efeitos = await fetch('data/efeitos.json').then((r) => r.json()).catch(() => ({}));
-  marcadores = await fetch('data/marcadores.json').then((r) => r.json()).catch(() => ({}));
-  moedaPokemon = await fetch('data/moeda-pokemon.json')
-    .then((r) => r.json()).catch(() => []);
-  await carregarNomesIA(true); // jogo/nomes-ia.txt (editável)
-
-  const perfilSalvo = await loadProfile(platform).catch(() => null);
-  const carreirasBrutas = await listCareerFiles(platform).catch(() => []);
-  carreiras = carreirasBrutas
-    .map((c) => ({ arquivo: c.arquivo,
-      dados: normalizarArquivoCarreira(c.dados) }))
-    .filter((c) => c.dados && validateCareerFile(c.dados).length === 0);
+  // Um arquivo quebrado não pode derrubar a abertura nem esconder
+  // as outras carreiras: try/catch por arquivo, o quebrado é só
+  // ignorado nesta abertura (nunca apagado) e o aviso sai no fim
+  // do boot. Save de schema antigo continua ignorado em silêncio,
+  // como antes — aviso é p/ arquivo do schema atual ilegível.
+  carreiras = [];
+  let carreirasIgnoradas = 0;
+  for (const c of Array.isArray(carreirasBrutas) ? carreirasBrutas : []) {
+    try {
+      const dados = normalizarArquivoCarreira(c?.dados);
+      const erros = dados ? validateCareerFile(dados) : ['save inválido'];
+      if (dados && !erros.length &&
+          typeof c.arquivo === 'string' && c.arquivo) {
+        carreiras.push({ arquivo: c.arquivo, dados });
+      } else if (c?.dados?.versao === SCHEMA_VERSION &&
+          c?.dados?.tipo === 'carreira') {
+        carreirasIgnoradas++;
+        console.error('Carreira ignorada na abertura (arquivo mantido):',
+          c.arquivo, erros);
+      }
+    } catch (e) {
+      carreirasIgnoradas++;
+      console.error('Carreira ignorada na abertura (arquivo mantido):',
+        c?.arquivo, e);
+    }
+  }
   profile = normalizarPerfil(perfilSalvo);
   if (profile.ultimaCarreira) {
     carreiraAtual = carreiras.find((c) => c.arquivo === profile.ultimaCarreira) || null;
@@ -9800,10 +10513,18 @@ async function iniciar() {
       .catch(() => {});
   }
   await garantirCatalogos();
-  await garantirDeckAtivoValido();
+  // Gravar o deck ativo corrigido falhar não pode travar a
+  // abertura em "Carregando…": a correção vale em memória e a
+  // próxima gravação tenta de novo.
+  await garantirDeckAtivoValido().catch((e) =>
+    console.error('Falha ao gravar o deck ativo na abertura', e));
   ligarCelularEPwa();
+  // Batalha em andamento da última carreira: pré-carrega p/ a
+  // faixa já estar pronta ao entrar em Batalhar (sem pop-up).
+  void carregarBatalhaSalva();
   renderChrome();
   irPara('carreira');
+  if (carreirasIgnoradas) mostrarFeedback(tr('saveInvalido'));
 }
 
 iniciar();

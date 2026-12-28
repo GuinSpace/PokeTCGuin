@@ -199,7 +199,7 @@ test('strings v0.6 nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.16.8', lingua);
+    assert.equal(strings.version, 'v0.17.0', lingua);
     assert.ok(strings.erroSalvarRecompensa, lingua);
   }
 });
@@ -214,11 +214,14 @@ test('pacotes: rates simulados batem com o real da era Mega Evolution', () => {
     t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
     return ((t ^ t >>> 14) >>> 0) / 4294967296;
   };
-  const esperado = { // % por pacote (TCGplayer, 5.000+ pacotes)
-    doubleRare: 20.91, ultraRare: 8.23, illustrationRare: 10.89,
-    specialIllustrationRare: 0.99, megaHyperRare: 0.08,
+  const esperadoPorColecao = { // % por pacote, cada coleção a sua
+    me05: { doubleRare: 21.02, ultraRare: 8.30, illustrationRare: 11.01,
+      specialIllustrationRare: 1.25, megaHyperRare: 0.09 },
+    me06: { doubleRare: 20, ultraRare: 8, illustrationRare: 10,
+      specialIllustrationRare: 1.18, megaHyperRare: 0.08 },
   };
   for (const setId of ['me05', 'me06']) {
+    const esperado = esperadoPorColecao[setId];
     const pool = packPool(cards, setId);
     for (const rk of Object.keys(esperado)) {
       assert.ok(pool[rk].length > 0, `${setId} tem ${rk} no pool`);

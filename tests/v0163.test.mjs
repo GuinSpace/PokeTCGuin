@@ -14,16 +14,16 @@ const mainJs = texto('../jogo/js/main.js');
 const css = texto('../jogo/css/app.css');
 const LINGUAS = ['pt-BR', 'en', 'es', 'fr', 'de', 'it'];
 
-test('versão v0.16.8 nas 6 línguas, schema 5, coroa intocada', () => {
+test('versão v0.17.0 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.16.8', l);
+    assert.equal(STRINGS[l].version, 'v0.17.0', l);
     assert.ok(STRINGS[l].escolhaPendente, l);
     assert.ok(STRINGS[l].voltarEscolha, l);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.0<'));
   assert.ok(texto('../jogo/sw.js').includes(
-    "const CACHE = 'poketcguin-v0.16.8';"));
+    "const CACHE = 'poketcguin-v0.17.0';"));
   const bytes = readFileSync(new URL('../jogo/img/moeda-coroa.png',
     import.meta.url));
   assert.equal(createHash('md5').update(bytes).digest('hex'),
@@ -440,6 +440,7 @@ import {
   deckEditavelAutoMontado, aplicarAutoDeckEditor,
 } from '../jogo/js/core/autodeck.js';
 import { validateDeck } from '../jogo/js/core/decks.js';
+import { cardFormats } from '../jogo/js/core/format.js';
 import { ordenarEntradasDeckPadrao } from '../jogo/js/core/deckbuilder.js';
 
 const dadosAuto = () => ({
@@ -493,19 +494,24 @@ test('auto-deck: molde competitivo quando ele tem a lista', () => {
   const { en, efeitos, listas } = dadosAuto();
   const colecao = colecaoCheia(en);
   // Com a biblioteca inteira na mão, elemento com lista forte usa
-  // o molde real em vez do genérico empilhando ex/Mega.
+  // o molde real em vez do genérico empilhando ex/Mega. Grama é a
+  // exceção do d2: o molde dela (Crustle stall) avalia ~57% do
+  // genérico, abaixo da força mínima de 70% — fidelidade alta não
+  // vence mais sozinha e o genérico fica.
   const grama = montarAutoDeck({
     colecao, tipos: ['Grass'], cardsById: en, efeitos,
     listasCompetitivas: listas,
   });
-  assert.equal(grama.origem, 'competitivo');
-  assert.ok(grama.arquetipo);
-  const dragao = montarAutoDeck({
-    colecao, tipos: ['Dragon'], cardsById: en, efeitos,
+  assert.equal(grama.origem, 'generico');
+  assert.ok(grama.validacao.valido);
+  // Fogo: molde forte (Mega Camerupt, ~88% do genérico) passa na
+  // força mínima do d2 e vence.
+  const fogo = montarAutoDeck({
+    colecao, tipos: ['Fire'], cardsById: en, efeitos,
     listasCompetitivas: listas,
   });
-  assert.equal(dragao.origem, 'competitivo');
-  assert.match(dragao.arquetipo, /Dragapult/);
+  assert.equal(fogo.origem, 'competitivo');
+  assert.match(fogo.arquetipo, /Camerupt/);
   // Sem biblioteca, o genérico do Rival monta igual de válido.
   const semMolde = montarAutoDeck({
     colecao, tipos: ['Grass'], cardsById: en, efeitos,
@@ -647,15 +653,17 @@ test('auto-deck: só elemento viável e formato Padrão/Expandido', () => {
     assert.ok(!disp.includes('Fairy'), formato);
   }
   // Só carta fora do Padrão na coleção (Genesect EX clássico):
-  // Padrão não oferece nada, Expandido oferece Grama e monta
-  // deck Expandido de verdade (selo expandido).
+  // Padrão não oferece nada; Expandido também não oferece Grama
+  // (d3: 1 Básico utilizável só, abaixo do mínimo de 6 p/
+  // oferecer o elemento), mas a montagem direta continua válida
+  // e Expandida de verdade (selo expandido).
   const soClassica = { '30th-c-004': { normal: 1 } };
   assert.deepEqual(tiposAutoDeckDisponiveis({
     colecao: soClassica, formato: 'padrao', cardsById: en, efeitos,
   }), []);
   assert.deepEqual(tiposAutoDeckDisponiveis({
     colecao: soClassica, formato: 'expandido', cardsById: en, efeitos,
-  }), ['Grass']);
+  }), []);
   const expandido = montarAutoDeck({
     colecao: soClassica, tipos: ['Grass'], formato: 'expandido',
     cardsById: en, efeitos,
@@ -678,8 +686,13 @@ test('auto-deck: só elemento viável e formato Padrão/Expandido', () => {
   // Expandido que só usa carta do Padrão age como Padrão: selo
   // padrao (sem "E") e formatoEfetivo padrao, mesmo com o formato
   // pedido gravado como expandido p/ o próximo Atualizar.
+  // Coleção só com carta do Padrão: mesmo pedindo Expandido, o
+  // resultado só usa Padrão e age como Padrão.
+  const colecaoSoPadrao = Object.fromEntries(Object.keys(en)
+    .filter((id) => cardFormats(en[id]).padrao)
+    .map((id) => [id, { normal: 4 }]));
   const expSoPadrao = montarAutoDeck({
-    colecao: colecaoCheia(en), tipos: ['Grass'], formato: 'expandido',
+    colecao: colecaoSoPadrao, tipos: ['Fire'], formato: 'expandido',
     cardsById: en, efeitos, listasCompetitivas: listas,
   });
   assert.ok(expSoPadrao.validacao.valido);
@@ -1098,7 +1111,7 @@ test('configurações por plataforma ligadas na tela e no shell', () => {
   // Shell: rota, janela de aplicativo com tamanho/tela cheia e
   // fallback p/ navegador padrão sem configuração.
   const shell = texto('../shell/Jogo.cpp');
-  assert.ok(shell.includes('\\"janela\\"]'));
+  assert.ok(shell.includes('\\"janela\\"'));
   assert.ok(shell.includes('path == "/api/janela"'));
   assert.ok(shell.includes('janela.json'));
   assert.ok(shell.includes('--app='));

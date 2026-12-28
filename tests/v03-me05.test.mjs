@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { packPool, RARITY_KEYS } from '../jogo/js/core/packs.js';
+import { packPool, PACK_RARITY_KEYS } from '../jogo/js/core/packs.js';
 import { createBattle, attackSupported, trainerSupported } from '../jogo/js/core/battle.js';
 import { STANDARD_MARKS } from '../jogo/js/core/format.js';
 
@@ -79,7 +79,7 @@ test('packPool da me05 por raridade (EN e PT): 120 cartas, sem mee-*', () => {
   };
   for (const lang of ['en', 'pt-BR']) {
     const pool = packPool(catalogos[lang], 'me05');
-    assert.deepEqual(Object.keys(pool), RARITY_KEYS, lang);
+    assert.deepEqual(Object.keys(pool), PACK_RARITY_KEYS, lang);
     for (const [chave, qtd] of Object.entries(esperado)) {
       assert.equal(pool[chave].length, qtd, `${lang} ${chave}`);
     }

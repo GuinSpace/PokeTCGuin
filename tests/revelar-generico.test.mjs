@@ -323,7 +323,8 @@ test('auditoria: cada caso da família emite revelarCartas', () => {
     'olharPremioOponente',
   ];
   for (const tipo of casos) {
-    const idx = battleSrc.indexOf(`case '${tipo}'`);
+    // lastIndexOf: o bloco sem-alvo (treinadorSemAlvo*) também tem cases.
+    const idx = battleSrc.lastIndexOf(`case '${tipo}'`);
     assert.ok(idx >= 0, tipo);
     assert.match(battleSrc.slice(idx, idx + 1600),
       /revelarCartas\(|revelarMaoInteira\(/, tipo);

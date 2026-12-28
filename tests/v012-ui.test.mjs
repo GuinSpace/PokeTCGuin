@@ -12,6 +12,7 @@ import {
   agruparPorArquetipo, importarDecklistTexto, exportarDecklistTexto,
   posseListaCompetitiva, cartasPrincipaisArquetipo,
   posseNucleoArquetipo, deckBaseDoNucleo,
+  faltantesListaCompetitiva, cartasListaComArtesPossuidas,
 } from '../jogo/js/core/competitivos.js';
 import { collectionCount } from '../jogo/js/core/packs.js';
 import {
@@ -140,10 +141,10 @@ test('lista aguardando aparece marcada e sem Enfrentar, com motivo', () => {
 
 test('faltantes marcadas na carta aberta; Energia Básica nunca falta', () => {
   const faltantesPorId = new Function(
-    'cartasFaltantesDeck', 'catalogs',
+    'faltantesListaCompetitiva', 'catalogs',
     `${extrairFuncao('faltantesPorIdCompetitivo')}\n` +
     'return faltantesPorIdCompetitivo;')(
-    cartasFaltantesDeck, { en: cartasEn });
+    faltantesListaCompetitiva, { en: cartasEn });
   const lista = biblioteca[0];
   // Coleção vazia: falta tudo menos Energia Básica.
   const semNada = faltantesPorId(lista.cartas, {});
@@ -168,7 +169,7 @@ test('faltantes marcadas na carta aberta; Energia Básica nunca falta', () => {
 test('Enfrentar e Copiar ligados na lista aberta', () => {
   const tela = trechoTela();
   assert.ok(tela.includes('iniciarBatalhaCompetitivo(aberta)'));
-  assert.ok(tela.includes('copiarDeckParaJogador(aberta.cartas,'));
+  assert.ok(tela.includes('cartasListaComArtesPossuidas(')); // c15
   assert.ok(tela.includes('`${aberta.arquetipo} — ${aberta.jogador}`'));
   // v0.16.3: copiar competitivo sem toast — o botão some.
   assert.ok(tela.includes('competitivoCopiadoId = aberta.id;'));
@@ -270,7 +271,7 @@ test('Livre/IA vs IA incluem listas competitivas jogáveis', () => {
 });
 
 test('v0.12 nas 6 línguas, textos novos e coroa intocada', () => {
-  assert.ok(indexHtml.includes('>v0.16.8<'));
+  assert.ok(indexHtml.includes('>v0.17.0<'));
   const chaves = ['decksCompetitivos', 'listasDoArquetipo',
     'melhorColocacao', 'faltamCopias', 'copiarParaMeusDecks',
     'precisaCarreiraCompetitivo', 'precisaDeckJogavelCompetitivo',
@@ -279,7 +280,7 @@ test('v0.12 nas 6 línguas, textos novos e coroa intocada', () => {
     'aguardandoSuporte', 'listaAguardando'];
   const total = Object.keys(STRINGS['pt-BR']).length;
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
     assert.equal(Object.keys(STRINGS[lingua]).length, total, lingua);
     for (const chave of chaves) {
       assert.ok(STRINGS[lingua][chave], `${lingua}:${chave}`);
@@ -305,7 +306,8 @@ test('renderização da biblioteca e da lista aberta (HTML gerado)', async () =>
       'iniciarBatalhaCompetitivo', 'copiarDeckParaJogador',
       'abrirModalExportarDecklist', 'abrirModalImportarDecklist',
       'aoAtualizarListasCompetitivas', 'cartasFaltantesDeck', 'catalogs',
-      'posseListaCompetitiva',
+      'posseListaCompetitiva', 'faltantesListaCompetitiva',
+      'cartasListaComArtesPossuidas',
       // v0.13: barra, principais/núcleo, coração ♥
       'barraPosseHtml', 'desejadasAtual', 'coracaoHtml', 'ligarCoracoes',
       'iconesCartaHtml', 'ligarCadeados', 'iconeHtml',
@@ -343,6 +345,7 @@ test('renderização da biblioteca e da lista aberta (HTML gerado)', async () =>
       (d) => d, () => '900 moedas',
       () => {}, async () => {}, () => {}, () => {}, async () => {},
       cartasFaltantesDeck, { en: cartasEn }, posseListaCompetitiva,
+      faltantesListaCompetitiva, cartasListaComArtesPossuidas,
       (pct) => `<span class="barra-posse">${pct}%</span>`,
       () => ({ manuais: new Set(), automaticas: new Map(),
         todas: new Set() }),

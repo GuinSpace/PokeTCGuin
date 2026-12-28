@@ -36,6 +36,13 @@ export function shellTemRotaJanela() {
   return Array.isArray(shellInfo?.rotas) &&
     shellInfo.rotas.includes('janela');
 }
+// Shell com a rota da batalha em andamento (retomar batalha):
+// shell antigo em execução não anuncia 'batalha' e o recurso
+// simplesmente não existe no desktop (sem fingir que salvou).
+export function shellTemRotaBatalha() {
+  return Array.isArray(shellInfo?.rotas) &&
+    shellInfo.rotas.includes('batalha');
+}
 
 export async function detectPlatform() {
   try {
@@ -264,4 +271,55 @@ export async function storeWindowConfig(platform, janela,
     method: 'PUT', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(janela),
   });
+}
+
+// Batalha em andamento (retomar batalha interrompida): envelope
+// separado do save da carreira, um por arquivo de carreira —
+// salvar a cada ação não reescreve a carreira nem rotaciona o
+// backup dela, e exportar carreira não carrega batalha junto.
+// Desktop: save/batalha/<arquivo-da-carreira>.json (rota nova do
+// shell, gravação atômica SEM backup: snapshot descartável).
+// Web/PWA: chave própria por carreira, fora da chave que guarda
+// todas as carreiras. Falha aqui nunca trava a partida: quem
+// chama trata e, no máximo, a retomada não é oferecida depois.
+const LS_BATALHA = 'pokemon-tcg-batalha-v1:';
+export async function loadSavedBattle(platform, arquivo) {
+  if (!arquivo) return null;
+  if (platform === 'desktop') {
+    if (shellInfo && !shellTemRotaBatalha()) return null;
+    return apiJson(
+      `/api/batalha?arquivo=${encodeURIComponent(arquivo)}&${q()}`)
+      .catch(() => null);
+  }
+  try {
+    const raw = localStorage.getItem(LS_BATALHA + arquivo);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+export async function storeSavedBattle(platform, arquivo, envelope,
+  { keepalive = false } = {}) {
+  if (!arquivo || !envelope) return false;
+  if (platform === 'desktop') {
+    if (shellInfo && !shellTemRotaBatalha()) return false;
+    await apiJson(
+      `/api/batalha?arquivo=${encodeURIComponent(arquivo)}&${q()}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(envelope), keepalive,
+      });
+    return true;
+  }
+  localStorage.setItem(LS_BATALHA + arquivo, JSON.stringify(envelope));
+  return true;
+}
+export async function deleteSavedBattle(platform, arquivo) {
+  if (!arquivo) return false;
+  if (platform === 'desktop') {
+    if (shellInfo && !shellTemRotaBatalha()) return false;
+    await apiJson(
+      `/api/batalha?arquivo=${encodeURIComponent(arquivo)}&${q()}`,
+      { method: 'DELETE' });
+    return true;
+  }
+  localStorage.removeItem(LS_BATALHA + arquivo);
+  return true;
 }

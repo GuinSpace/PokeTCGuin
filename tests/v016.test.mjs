@@ -230,7 +230,7 @@ test('main: regra de nome em cada modo, sem vazar o tipo', () => {
   // Arquivo editável lido sem cache na abertura e em Batalhar;
   // service worker não cacheia o arquivo editável.
   assert.ok(mainJs.includes("fetch('nomes-ia.txt', { cache: 'no-store' })"));
-  assert.ok(mainJs.includes('await carregarNomesIA(true);'));
+  assert.ok(mainJs.includes('carregarNomesIA(true),')); // boot paralelo: awaited via dadosPromise
   assert.ok(mainJs.includes('void carregarNomesIA();'));
   assert.ok(sw.includes("url.pathname.endsWith('/nomes-ia.txt')"));
   assert.ok(sw.includes("'js/core/nomes-ia.js'"));
@@ -359,10 +359,10 @@ test('geometria: nome não cobre Prêmios/Banco/mão/pilhas', () => {
 
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.16.8', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.16.8<'));
-  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.16.8';"));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.0<'));
+  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.17.0';"));
   const coroa = createHash('md5')
     .update(readFileSync(new URL('../jogo/img/moeda-coroa.png',
       import.meta.url))).digest('hex');
