@@ -1329,6 +1329,18 @@ select:focus, input:focus, textarea:focus {
   border-radius:7px; box-shadow:0 4px 12px rgba(11,42,107,.25); }
 .batalhar-acoes { display:flex; gap:12px; align-items:center;
   justify-content:flex-end; }
+/* Faixa da batalha em andamento (retomar batalha): mesmo card
+   branco dos grupos da tela Batalhar, no topo dela. */
+.batalha-salva { background:#fff; border:1px solid var(--borda);
+  border-radius:16px; padding:16px 18px; display:flex;
+  flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 16px; }
+.batalha-salva h3 { width:100%; margin:0 0 4px;
+  color:var(--azul-escuro); }
+.batalha-salva .meta { width:100%; }
+.batalha-salva .botao { background:var(--azul-claro);
+  border-color:transparent; padding:12px 20px; font-size:16.5px;
+  border-radius:12px; }
+.batalha-salva .botao.destaque { background:var(--azul); color:#fff; }
 #comecar-batalha-ia { background:var(--vermelho);
   border-color:var(--vermelho); color:#fff; font-size:21px;
   font-weight:900; padding:16px 34px; border-radius:16px; }
@@ -1563,6 +1575,9 @@ body.em-batalha main { max-width:none; padding:0; }
    Encerrar/Desistir ficam sempre à mão embaixo. */
 @media (max-width:900px), (max-height:520px) and (pointer:coarse) {
   .logo-img { height:34px; }
+  /* Menu mais perto do logo: compensa o respiro vazio à direita
+     do SVG (a versão fica dentro da caixa do logo). */
+  header.barra-jogo nav { margin-left:-14px; }
   header.barra-jogo { gap:8px; padding-top:calc(5px + env(safe-area-inset-top));
     padding-bottom:5px; }
   header.barra-jogo nav button { font-size:13.5px; padding:7px 10px; }
