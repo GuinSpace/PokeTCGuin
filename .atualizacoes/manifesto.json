@@ -1,0 +1,14 @@
+{
+  "mensagem": "PokéTCGuin v0.17.0",
+  "arquivos": [
+    {
+      "destino": "jogo/css/app.css",
+      "partes": [
+        "0001-0001.b64",
+        "0001-0002.b64",
+        "0001-0003.b64"
+      ],
+      "sha256": "8304fd18db18e21a56400ec9f3f533bbda3d36e635f7fe5b4b16ed74a6797dcd"
+    }
+  ]
+}
