@@ -1,0 +1,617 @@
+{
+  "mensagem": "PokéTCGuin v0.17.0",
+  "arquivos": [
+    {
+      "destino": "jogo/js/core/strings.js",
+      "partes": [
+        "0001-0001.b64",
+        "0001-0002.b64",
+        "0001-0003.b64",
+        "0001-0004.b64",
+        "0001-0005.b64"
+      ],
+      "sha256": "b2b406efa9aaeaeb63fc1af63292f763516c5f3f4688974daf224350c30e4b96"
+    },
+    {
+      "destino": "jogo/js/core/tipos-conhecidos.js",
+      "partes": [
+        "0002-0001.b64"
+      ],
+      "sha256": "a8fc006f4564036c85420c20a09bd67d44f0bbe2e45f6f3e28e80f7b14481ff6"
+    },
+    {
+      "destino": "jogo/js/main.js",
+      "partes": [
+        "0003-0001.b64",
+        "0003-0002.b64",
+        "0003-0003.b64",
+        "0003-0004.b64",
+        "0003-0005.b64",
+        "0003-0006.b64",
+        "0003-0007.b64"
+      ],
+      "sha256": "6171f43e61b2d3e7418c160a9cb4c59c97b269a16f561dc6fdd811e6c47d7988"
+    },
+    {
+      "destino": "jogo/js/platform.js",
+      "partes": [
+        "0004-0001.b64"
+      ],
+      "sha256": "149d8d651190a6345eeefb692e8b199127917fd5927da0e7e21fd8031eac32dc"
+    },
+    {
+      "destino": "jogo/sw.js",
+      "partes": [
+        "0005-0001.b64"
+      ],
+      "sha256": "d49949febacaf0d33fe2fc1ccd6df00ce6297d58ab3d30954b7fb74fefdcec4b"
+    },
+    {
+      "destino": "tests/apoiadores-itens-auditoria.test.mjs",
+      "partes": [
+        "0006-0001.b64"
+      ],
+      "sha256": "00cec1f1f0f1045a06299dd26ad39584eca77f0037fbdef5abb80d2706c4a239"
+    },
+    {
+      "destino": "tests/auditoria-escolhas-2.test.mjs",
+      "partes": [
+        "0007-0001.b64"
+      ],
+      "sha256": "6392f734ec72cf72fbad568b079e9a1d12eac92ef1d41006607d480f8a9b7094"
+    },
+    {
+      "destino": "tests/auditoria-escolhas-4.test.mjs",
+      "partes": [
+        "0008-0001.b64"
+      ],
+      "sha256": "d83b5eeca9bd027396e8236608d8b4b0190f35020c4f11b9853d6a6ef9b11850"
+    },
+    {
+      "destino": "tests/busca-grade-cache.test.mjs",
+      "partes": [
+        "0009-0001.b64"
+      ],
+      "sha256": "5baf9c85225d782e1747c05dac30e65ae1ebe2402b240ac285efa2b36ac3ed81"
+    },
+    {
+      "destino": "tests/competitivos-auditoria.test.mjs",
+      "partes": [
+        "0010-0001.b64"
+      ],
+      "sha256": "7d6f4f8076fa9e29108fe840243a2657b8d4a2c43d74fab995bae7e79db50c14"
+    },
+    {
+      "destino": "tests/condicoes-checkup-auditoria.test.mjs",
+      "partes": [
+        "0011-0001.b64"
+      ],
+      "sha256": "d73261e6a411da20e78a45e10c533c2de5db511a18fb9a902a28016dc40dce69"
+    },
+    {
+      "destino": "tests/cristal-boosters.test.mjs",
+      "partes": [
+        "0012-0001.b64"
+      ],
+      "sha256": "ade7951b6a3fbfcba377c5252fd542a4695b6becdc7bdd2c21c94888384a80e7"
+    },
+    {
+      "destino": "tests/deckbuilding-auditoria.test.mjs",
+      "partes": [
+        "0013-0001.b64"
+      ],
+      "sha256": "550c038e75800ecaf244ee728ade0557e0d8d2b0e46af3a426e3b9fdc1137420"
+    },
+    {
+      "destino": "tests/economia-save-auditoria.test.mjs",
+      "partes": [
+        "0014-0001.b64"
+      ],
+      "sha256": "22708c4778c22a12ad6b144184f62bade3ba2115dee1ba5471f1841c91bba8b3"
+    },
+    {
+      "destino": "tests/energias-especiais-auditoria.test.mjs",
+      "partes": [
+        "0015-0001.b64"
+      ],
+      "sha256": "6d4c9757113e143593945ab773236bcf04184e65f6f2cbd810fa17a5aa76290a"
+    },
+    {
+      "destino": "tests/escolha-opcoes.test.mjs",
+      "partes": [
+        "0016-0001.b64"
+      ],
+      "sha256": "3d9ad83e4d8b355695e3a8fd7d0c782a6e22053f2d8c332c73a5b585ad514d68"
+    },
+    {
+      "destino": "tests/especialista-fuzz-auditoria.test.mjs",
+      "partes": [
+        "0017-0001.b64"
+      ],
+      "sha256": "61bd5fac3c88c7b6e5a3a0632914cf2d96aec5f60fe0dcca9bc7aaf815baf4ff"
+    },
+    {
+      "destino": "tests/ferramentas-estadios-auditoria.test.mjs",
+      "partes": [
+        "0018-0001.b64"
+      ],
+      "sha256": "a263a17eb70137616914bdc10a49ae1c6e0f6937cd54e57e66d9f892e4bf0b23"
+    },
+    {
+      "destino": "tests/graves-sistema-motor.test.mjs",
+      "partes": [
+        "0019-0001.b64"
+      ],
+      "sha256": "5643a093c320ef87a16c38ab56013e34e8878e5c4f7e6dab48851b883c34ea44"
+    },
+    {
+      "destino": "tests/habilidades-auditoria.test.mjs",
+      "partes": [
+        "0020-0001.b64"
+      ],
+      "sha256": "6795b9cb30cd13dae6fb4c89cb72eead9780b9c3879ca74eafd79a1eb397c753"
+    },
+    {
+      "destino": "tests/ia-adversario.test.mjs",
+      "partes": [
+        "0021-0001.b64"
+      ],
+      "sha256": "3b3aec5fc306f5bbd36d64f04deb69e4220600c043cb1e2716e146c83543dc61"
+    },
+    {
+      "destino": "tests/ia-energias-unidades.test.mjs",
+      "partes": [
+        "0022-0001.b64"
+      ],
+      "sha256": "3fffc276a997d55f5b5d1de9945e66f8fb300e93ae95f04bf5ed1a5c0cd3cc3f"
+    },
+    {
+      "destino": "tests/janela-executavel.test.mjs",
+      "partes": [
+        "0023-0001.b64"
+      ],
+      "sha256": "fd87463b82bc94382c50ae1b5455b36e0fe9c6cca774e46839c07471534fd3df"
+    },
+    {
+      "destino": "tests/leves-l1-l2.test.mjs",
+      "partes": [
+        "0024-0001.b64"
+      ],
+      "sha256": "2427e8ed3b3cce8ec082ae646b95c0049797648786b3e7e1fa267e929a2f5539"
+    },
+    {
+      "destino": "tests/main-fluxos-auditoria.test.mjs",
+      "partes": [
+        "0025-0001.b64"
+      ],
+      "sha256": "6acbc57f56d08e4362e24302d35b0658368baba3538f2ed2b40245621e682924"
+    },
+    {
+      "destino": "tests/medios-cartas-dados.test.mjs",
+      "partes": [
+        "0026-0001.b64"
+      ],
+      "sha256": "49571565a03eb1eb0d984103eef0bd6ebe859863bd4872c9c49e6f46753649fc"
+    },
+    {
+      "destino": "tests/medios-motor.test.mjs",
+      "partes": [
+        "0027-0001.b64"
+      ],
+      "sha256": "7dbb2f7ccc42e92a0ba0152dea839144c958135db27b84e6685d281bfbce19af"
+    },
+    {
+      "destino": "tests/moeda-popup-reveladas.test.mjs",
+      "partes": [
+        "0028-0001.b64"
+      ],
+      "sha256": "49d9add0be66e2231aa415d7a89a9952cd0de60924fa9a45f67fe63806219105"
+    },
+    {
+      "destino": "tests/pacotes-por-colecao.test.mjs",
+      "partes": [
+        "0029-0001.b64"
+      ],
+      "sha256": "12107d9037e25f0583551e8eaace5c8d40c1e393d27de6d9fa6539fc0016e1cd"
+    },
+    {
+      "destino": "tests/passiva-slice-auditoria.test.mjs",
+      "partes": [
+        "0030-0001.b64"
+      ],
+      "sha256": "7203f8be6a7b30aceefd84b070657903cca59f7dbe673e64905ebd066b59fc48"
+    },
+    {
+      "destino": "tests/preparacao-arrasto-mao.test.mjs",
+      "partes": [
+        "0031-0001.b64"
+      ],
+      "sha256": "825bc8c0ee9c1a819333eb91cd5771dbdd8c57a8dd0d809f361c4168d9e1803e"
+    },
+    {
+      "destino": "tests/previne-efeitos-fontes-auditoria.test.mjs",
+      "partes": [
+        "0032-0001.b64"
+      ],
+      "sha256": "6f2b159e902db60ae4cd87bea01f287d2eed42f8529531da2bda5d4aaffca2a2"
+    },
+    {
+      "destino": "tests/retomar-batalha.test.mjs",
+      "partes": [
+        "0033-0001.b64"
+      ],
+      "sha256": "11fb6f12ea72422bb7fb8145cafa3b9a19bc6b978cea573f7d814a7cecf4b595"
+    },
+    {
+      "destino": "tests/revelar-generico.test.mjs",
+      "partes": [
+        "0034-0001.b64"
+      ],
+      "sha256": "282fea2819a0548fbc897fa3dbc7c5b1cfce90294b37ea850f7681a85ab3cb03"
+    },
+    {
+      "destino": "tests/revelar-parte2.test.mjs",
+      "partes": [
+        "0035-0001.b64"
+      ],
+      "sha256": "11805bec4f0a11ac783d5fcfc6358ed67f67da6fe829a1df1521408892048912"
+    },
+    {
+      "destino": "tests/rival-auditoria.test.mjs",
+      "partes": [
+        "0036-0001.b64"
+      ],
+      "sha256": "19eeaa521342342baa4eb2bbb962cdfb7325e3e19ef4964bd1f33851b7676d7c"
+    },
+    {
+      "destino": "tests/selecao2-competitivos.test.mjs",
+      "partes": [
+        "0037-0001.b64"
+      ],
+      "sha256": "ec966b13dc038629a19a359ed097d68614c61d909dcd312582db3791656737f9"
+    },
+    {
+      "destino": "tests/selecao2-deckbuilding.test.mjs",
+      "partes": [
+        "0038-0001.b64"
+      ],
+      "sha256": "f88b63ae7f581199ecc1c61b9aab9b175c689d23c939e31f32e4735a2e0d0e46"
+    },
+    {
+      "destino": "tests/selecao2-regras.test.mjs",
+      "partes": [
+        "0039-0001.b64"
+      ],
+      "sha256": "5fcbe4ed46a44058f2b58f1807f65cbe5e70b708e0cd3622d3884fec51e21296"
+    },
+    {
+      "destino": "tests/selecao2-retomar.test.mjs",
+      "partes": [
+        "0040-0001.b64"
+      ],
+      "sha256": "b06acd96cd3bce201cd13a83b5b52d488bc295fa43a93f3492ec3e8a8d8e1c72"
+    },
+    {
+      "destino": "tests/sw-arranque.test.mjs",
+      "partes": [
+        "0041-0001.b64"
+      ],
+      "sha256": "87142e5299fb11ec94246bb5ef58bc044caec3e48d44303f60b72beb42eaba0c"
+    },
+    {
+      "destino": "tests/treinador-sem-alvo-ui.test.mjs",
+      "partes": [
+        "0042-0001.b64"
+      ],
+      "sha256": "d206e77000a3b0f9ea27d5e12c1203196c9d8498620600b61cfb287fd0a9cbe9"
+    },
+    {
+      "destino": "tests/v0111.test.mjs",
+      "partes": [
+        "0043-0001.b64"
+      ],
+      "sha256": "54aae7583082c841e86a50bdf2df019e2651e474f14144205597bc7628e1dbb2"
+    },
+    {
+      "destino": "tests/v0112-core.test.mjs",
+      "partes": [
+        "0044-0001.b64"
+      ],
+      "sha256": "a6c4f0e5a0595f797bef90e243b3845002e813fca7078c993d24397e050a5423"
+    },
+    {
+      "destino": "tests/v0112-ui.test.mjs",
+      "partes": [
+        "0045-0001.b64"
+      ],
+      "sha256": "28fb9aa8500deb1f067291c4e421c4ff05e3551712815381a1d0f20b6d29188e"
+    },
+    {
+      "destino": "tests/v0113.test.mjs",
+      "partes": [
+        "0046-0001.b64"
+      ],
+      "sha256": "ba763e1c0a647c457134e610f52677e7f2ece054cc867a32cc065ff769650e49"
+    },
+    {
+      "destino": "tests/v0114.test.mjs",
+      "partes": [
+        "0047-0001.b64"
+      ],
+      "sha256": "d034b920e1278809280b283fe0d5cce1ede53cda1816d239d5314f74e64d683d"
+    },
+    {
+      "destino": "tests/v0115.test.mjs",
+      "partes": [
+        "0048-0001.b64"
+      ],
+      "sha256": "5601903d7a363fc31f69672fefa6e4ded1ddb5dd57dcd5dcdba015a5fc82016c"
+    },
+    {
+      "destino": "tests/v0116.test.mjs",
+      "partes": [
+        "0049-0001.b64"
+      ],
+      "sha256": "b3b9264f3beafbaa94f8f1ba4bdabce95dea3469d22e937fcdec0a8b281f8f93"
+    },
+    {
+      "destino": "tests/v0117.test.mjs",
+      "partes": [
+        "0050-0001.b64"
+      ],
+      "sha256": "05959334beb1555f1a9a62d711b88298894a0c365e60acd18b32b518cad75ade"
+    },
+    {
+      "destino": "tests/v012-core.test.mjs",
+      "partes": [
+        "0051-0001.b64"
+      ],
+      "sha256": "4ce7942fa94ff347b16f693519b52a0b423692ff2959ec038e30d675ddc993a5"
+    },
+    {
+      "destino": "tests/v012-ui.test.mjs",
+      "partes": [
+        "0052-0001.b64"
+      ],
+      "sha256": "e49ebdd19643f58c8a07c065e77d1d0463a1393d6d6dc5c3c0dcdc6ccb71c6cc"
+    },
+    {
+      "destino": "tests/v0121.test.mjs",
+      "partes": [
+        "0053-0001.b64"
+      ],
+      "sha256": "1c1618f9b12bd2c51fab4aa6bf59e2fb8b82bf5b8b9a8d84acd364c14092e12e"
+    },
+    {
+      "destino": "tests/v0122.test.mjs",
+      "partes": [
+        "0054-0001.b64"
+      ],
+      "sha256": "fceccce335e5b16e0998242b0c9010b8e9210797b6332d315410116ffcb7f740"
+    },
+    {
+      "destino": "tests/v0123.test.mjs",
+      "partes": [
+        "0055-0001.b64"
+      ],
+      "sha256": "9f554728ada73882294f86d83f5da5fd16da7911c198418bdfc3cae17113e2ad"
+    },
+    {
+      "destino": "tests/v0124.test.mjs",
+      "partes": [
+        "0056-0001.b64"
+      ],
+      "sha256": "ecc3f1839d3b42e8db19cae5860c42a9096b1b3f98dc2aa6ae44d86ce5d40079"
+    },
+    {
+      "destino": "tests/v013.test.mjs",
+      "partes": [
+        "0057-0001.b64"
+      ],
+      "sha256": "322e6e50f8ee5c4c090daff31abb1acb7eef06c235b3812e8ee5774c9e53c071"
+    },
+    {
+      "destino": "tests/v0131.test.mjs",
+      "partes": [
+        "0058-0001.b64"
+      ],
+      "sha256": "0a3fd08f943635f87e3e0b2389a6e6f06d29369dccfacfacc182ecf71e048122"
+    },
+    {
+      "destino": "tests/v0132.test.mjs",
+      "partes": [
+        "0059-0001.b64"
+      ],
+      "sha256": "129a8bb4f854ad60e39e9cfa2389df53b006240ab72a9d2e8629258a365960d4"
+    },
+    {
+      "destino": "tests/v0133.test.mjs",
+      "partes": [
+        "0060-0001.b64"
+      ],
+      "sha256": "20afcf71a58efcd9d15621231ddfc94a9ff5865cb4dba65a3b92a7fc65c467ad"
+    },
+    {
+      "destino": "tests/v014.test.mjs",
+      "partes": [
+        "0061-0001.b64"
+      ],
+      "sha256": "f6d444f4dbd9503ff791c80fda8890f070d7af9458b1ac87e3553f13f0372c7b"
+    },
+    {
+      "destino": "tests/v0141.test.mjs",
+      "partes": [
+        "0062-0001.b64"
+      ],
+      "sha256": "656ff70301e6acf23d5018a1fbdbf6fcf90d30d8f87e0babdcab1578eded5caa"
+    },
+    {
+      "destino": "tests/v0142.test.mjs",
+      "partes": [
+        "0063-0001.b64"
+      ],
+      "sha256": "446c0d3d285360576d7a5e21ac3f0efdb9392e0a2be2a366a8fc8eee0e0f47cc"
+    },
+    {
+      "destino": "tests/v0143.test.mjs",
+      "partes": [
+        "0064-0001.b64"
+      ],
+      "sha256": "4a60754549e3b3095a732922169ed0cd8863d066c3be46b8e77a90e552e490d5"
+    },
+    {
+      "destino": "tests/v015.test.mjs",
+      "partes": [
+        "0065-0001.b64"
+      ],
+      "sha256": "c542daf4e2f0d6dbf93a0d2eded7c48f4b663f1d22a2ca3d827262a1248ae822"
+    },
+    {
+      "destino": "tests/v0151.test.mjs",
+      "partes": [
+        "0066-0001.b64"
+      ],
+      "sha256": "d0c59a6a82e98d12a8a66a2f8615dae820a2eb6e98fbcef41623ab38dbb49d63"
+    },
+    {
+      "destino": "tests/v0152.test.mjs",
+      "partes": [
+        "0067-0001.b64"
+      ],
+      "sha256": "b0fb9320cacfc06d49d6c70be7eaa4111fa0407698be32a1d9c1f4f28f086d5b"
+    },
+    {
+      "destino": "tests/v0153.test.mjs",
+      "partes": [
+        "0068-0001.b64"
+      ],
+      "sha256": "102a38a41941b2418db51bd986dfcbf7d6bd278d76d771a5c257fa56eba9a4df"
+    },
+    {
+      "destino": "tests/v0154.test.mjs",
+      "partes": [
+        "0069-0001.b64"
+      ],
+      "sha256": "042688560e11cfe221a9950eff46aa6efb5697354567e0e238c506d59a46aa54"
+    },
+    {
+      "destino": "tests/v0155.test.mjs",
+      "partes": [
+        "0070-0001.b64"
+      ],
+      "sha256": "bff9b815909c3368040eb817e1c9d46573e5c949a8f504b0310a75eb0376534b"
+    },
+    {
+      "destino": "tests/v0156.test.mjs",
+      "partes": [
+        "0071-0001.b64"
+      ],
+      "sha256": "515e627ba935ea5b8be73b9a3dd77383f068d9787f47356fef39ff52917e24cd"
+    },
+    {
+      "destino": "tests/v0157.test.mjs",
+      "partes": [
+        "0072-0001.b64"
+      ],
+      "sha256": "0e8abaed1736be0c70d630316dde7959861e9a31fcacdeb991b74c6a1ae96193"
+    },
+    {
+      "destino": "tests/v0158.test.mjs",
+      "partes": [
+        "0073-0001.b64"
+      ],
+      "sha256": "5877ceac1b22dfcce8c9fffd445cbe1e9d89eec03e4293c947d2115eca740cf6"
+    },
+    {
+      "destino": "tests/v0159.test.mjs",
+      "partes": [
+        "0074-0001.b64"
+      ],
+      "sha256": "66dd9943d3b75a549eca290664e57368d6aa29858bc3eb9621cf394c2a4a7584"
+    },
+    {
+      "destino": "tests/v016.test.mjs",
+      "partes": [
+        "0075-0001.b64"
+      ],
+      "sha256": "755f5c050dd04b898e9cae94c7309f153b0523c81bbfe309d8832e3643ca4aa9"
+    },
+    {
+      "destino": "tests/v0161.test.mjs",
+      "partes": [
+        "0076-0001.b64"
+      ],
+      "sha256": "bd916f74bc014bd6e24ad4e52e06bbc09549d6d1634d5abc7348d4c9c942a033"
+    },
+    {
+      "destino": "tests/v0162.test.mjs",
+      "partes": [
+        "0077-0001.b64"
+      ],
+      "sha256": "782fe9584c3634778b43b220eca4756deb27240e2006359e02cbc5bca6ee949d"
+    },
+    {
+      "destino": "tests/v0163.test.mjs",
+      "partes": [
+        "0078-0001.b64"
+      ],
+      "sha256": "f9511665550e4c34d40f1ba3d04d44d01de2222798183d5626cf5f041c1bb9c1"
+    },
+    {
+      "destino": "tests/v022.test.mjs",
+      "partes": [
+        "0079-0001.b64"
+      ],
+      "sha256": "cdbb82110601673d2b2d4fb836ddda40015b9926a76d18bf0ca065a5ce63736c"
+    },
+    {
+      "destino": "tests/v03-me05.test.mjs",
+      "partes": [
+        "0080-0001.b64"
+      ],
+      "sha256": "20007911f22d222af41cc8d748a40fd1e8235a129aadf9221e8cbf83a58e4227"
+    },
+    {
+      "destino": "tests/v03-packs.test.mjs",
+      "partes": [
+        "0081-0001.b64"
+      ],
+      "sha256": "908af4473a297347a56872202ebfa7f72af236749deeecacaca8b2793cb96bad"
+    },
+    {
+      "destino": "tests/v04.test.mjs",
+      "partes": [
+        "0082-0001.b64"
+      ],
+      "sha256": "6aa0c6891eae43deb777842efd8a4275c8900c3a072b0aaf577192de07e669cb"
+    },
+    {
+      "destino": "tests/v041.test.mjs",
+      "partes": [
+        "0083-0001.b64"
+      ],
+      "sha256": "8eec2cc02d22b1696cc833e6f1485863e41b03532ad88adbd7b8741996e10c99"
+    },
+    {
+      "destino": "tests/v042.test.mjs",
+      "partes": [
+        "0084-0001.b64"
+      ],
+      "sha256": "e9835aea8906065b34be631be4aca446b4d93d1f036510c3c9c493913bcf2f2d"
+    },
+    {
+      "destino": "tests/v043.test.mjs",
+      "partes": [
+        "0085-0001.b64"
+      ],
+      "sha256": "9cba470b606d6ec27d75e913163ea840f523a595eedb6c896a797c0534c2eb02"
+    },
+    {
+      "destino": "tests/v05.test.mjs",
+      "partes": [
+        "0086-0001.b64"
+      ],
+      "sha256": "c42f6ffd7787aff9f851eca0d8254455ca95e7d65e1e928fcfe7fd437b78865d"
+    }
+  ]
+}
