@@ -1,5 +1,27 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.17.0 traz
+
+- **Retomar batalha interrompida**: faixa na tela Batalhar,
+  um slot por carreira, salvando a cada ação, sem creditar
+  recompensa duas vezes. `Jogo.exe` recompilado.
+- **Pacotes por coleção**: cada coleção segue a quantidade e
+  as probabilidades do booster dela. Pacote da Coleção de
+  30 Anos custa 1.000 moedas.
+- **Cristal Cintilante e Boosters** equipam em qualquer
+  Pokémon; o efeito só vale no marcador certo.
+- **Auditorias da equipe corrigidas**: sistema, cartas,
+  IA do adversário, construção de decks, economia/save,
+  Ferramentas/Estádios, Energias Especiais, Apoiadores/Itens,
+  Habilidades, Condições Especiais/checkup e competitivos.
+- **Decks e Rival**: linha evolutiva valorizada, mínimo de
+  Básicos no auto-deck, molde e Competitivo com força/
+  fidelidade mínimas e posse de competitivos por nome.
+- **Regras**: ordem do checkup só pergunta em conflito,
+  KO simultâneo vira morte súbita, Telepathic respeita o
+  Banco, compra/busca com deck vazio bloqueada e Treinador
+  sem efeito apagado na mão.
+
 ## O que a v0.16.8 traz
 
 - **Lista de mudanças do Rival removida**: a página do Rival

@@ -12,7 +12,7 @@ Funciona direto no navegador, inclusive no celular deitado. Onde o navegador per
 
 ### No Windows (executável portátil)
 
-**[⬇ Baixar o jogo em zip (v0.16.8)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.16.8-jogo.zip)**
+**[⬇ Baixar o jogo em zip (v0.17.0)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.17.0-jogo.zip)**
 
 O zip vem com o necessário para jogar: `Jogo.exe`, a pasta `jogo/` e a pasta `save/` vazia. Não precisa instalar nada:
 
@@ -28,7 +28,7 @@ O executável usa o WebView2 que já vem no Windows (motor do Edge), sem embutir
 
 ### Modo Carreira
 
-O coração do jogo. Você escolhe um deck inicial (Grama, Fogo ou Água, só com Pokémon Básicos), ganha moedas enfrentando a IA e usa o dinheiro para comprar pacotes e cartas avulsas na loja. Cartas repetidas podem ser vendidas, e quanto maior a raridade, mais elas valem. Energias são grátis e ilimitadas no construtor de decks, e os pacotes não vêm com Energia — são 10 cartas, como no booster americano, com probabilidades próximas às reais.
+O coração do jogo. Você escolhe um deck inicial (Grama, Fogo ou Água, só com Pokémon Básicos), ganha moedas enfrentando a IA e usa o dinheiro para comprar pacotes e cartas avulsas na loja. Cartas repetidas podem ser vendidas, e quanto maior a raridade, mais elas valem. Energias são grátis e ilimitadas no construtor de decks, e os pacotes não vêm com Energia e seguem a quantidade e as probabilidades do booster de cada coleção, próximas às reais.
 
 Perder não pune: você ganha menos moedas, mas nunca perde dinheiro, cartas ou progresso. Desistir de uma partida não paga recompensa.
 
