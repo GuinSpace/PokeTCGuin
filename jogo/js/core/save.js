@@ -18,7 +18,9 @@ import { normalizeCollection, addToCollection } from './packs.js';
 import {
   normalizarDesejadasManuais, normalizarVitrine,
 } from './loja.js';
-import { normalizarConfigJanela } from './plataforma-ui.js';
+import {
+  normalizarConfigJanela, normalizarModoAtualizacao,
+} from './plataforma-ui.js';
 import {
   normalizarSelecaoMoedas, normalizarMoedasPersonalizadas,
 } from './coin.js';
@@ -44,6 +46,10 @@ export function defaultProfile() {
       // abre. Só o shell lê/aplica (save/janela.json espelha);
       // na web/PWA o bloco nem aparece nas Configurações.
       janela: normalizarConfigJanela(null),
+      // Atualização do jogo no executável: 'nunca' |
+      // 'perguntar' | 'automatica' (ver plataforma-ui.js).
+      // Na web/PWA o bloco nem aparece nas Configurações.
+      atualizacao: normalizarModoAtualizacao(null),
     },
     decksLivres: [],
     cartasPersonalizadas: [],
@@ -71,6 +77,7 @@ export function normalizarPerfil(raw) {
       moedasPersonalizadas:
         normalizarMoedasPersonalizadas(cfg.moedasPersonalizadas),
       janela: normalizarConfigJanela(cfg.janela),
+      atualizacao: normalizarModoAtualizacao(cfg.atualizacao),
     },
     // Só objetos: null/texto solto numa lista do perfil parcial
     // derrubaria quem lê deck/carta personalizada no boot.

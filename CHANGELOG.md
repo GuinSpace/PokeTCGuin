@@ -2,6 +2,13 @@
 
 ## O que a v0.17.0 traz
 
+- **Atualização pelo jogo (executável)**: nas Configurações,
+  escolher nunca verificar ao abrir, perguntar antes de
+  atualizar ou atualizar automaticamente; botão "Verificar
+  agora" em qualquer modo — em automática, ele também aplica
+  sem perguntar. Quem troca os arquivos é o `update.exe` ao
+  lado do `Jogo.exe`, baixando só o que mudou; o `save/` não
+  é tocado.
 - **Retomar batalha interrompida**: faixa na tela Batalhar,
   um slot por carreira, salvando a cada ação, sem creditar
   recompensa duas vezes. `Jogo.exe` recompilado.

@@ -4,6 +4,8 @@
 //   carreira por arquivo), com gravação segura e backups discretos no shell.
 // - Navegador hospedado: armazenamento local do navegador daquela pessoa,
 //   com a mesma separação perfil/carreira.
+import { estadoAtualizacaoFinal } from './core/plataforma-ui.js';
+
 const LS_PROFILE = 'pokemon-tcg-perfil-v3';
 const LS_CAREERS = 'pokemon-tcg-carreiras-v3';
 
@@ -42,6 +44,14 @@ export function shellTemRotaJanela() {
 export function shellTemRotaBatalha() {
   return Array.isArray(shellInfo?.rotas) &&
     shellInfo.rotas.includes('batalha');
+}
+// Shell com a rota de atualização do jogo: só ele verifica,
+// baixa e aplica versão nova do executável/arquivos. Shell
+// antigo em execução não anuncia 'atualizacao' e o bloco nem
+// aparece nas Configurações (sem fingir que atualiza).
+export function shellTemRotaAtualizacao() {
+  return Array.isArray(shellInfo?.rotas) &&
+    shellInfo.rotas.includes('atualizacao');
 }
 
 export async function detectPlatform() {
@@ -322,4 +332,96 @@ export async function deleteSavedBattle(platform, arquivo) {
   }
   localStorage.removeItem(LS_BATALHA + arquivo);
   return true;
+}
+
+// Atualização do jogo (só executável, rota 'atualizacao' do
+// shell): quem fala com a fonte, baixa e aplica é o shell — a
+// página só acompanha o estado e manda verificar/aplicar.
+// Contrato da rota (shell/Jogo.cpp):
+//   GET  /api/atualizacao?t=...  -> estado, sem ir à rede:
+//     { suportado, modo: 'manual'|'avisar'|'automatico',
+//       estado: 'desconhecido'|'verificando'|'atualizado'|
+//               'disponivel'|'erro'|'atualizando',
+//       versaoAtual, versaoDisponivel, arquivosAlterados,
+//       bytesDownload, erro, verificadoEm }
+//     (modo é o nome do shell p/ o valor do perfil:
+//      nunca->manual, perguntar->avisar,
+//      automatica->automatico)
+//   POST /api/atualizacao/check?t=...  -> dispara a
+//     verificação em segundo plano e responde o estado já
+//     como 'verificando'; a página consulta o GET até o
+//     estado sair de 'verificando'/'desconhecido'.
+//   POST /api/atualizacao/start?t=...  -> { ok: true,
+//     estado: 'atualizando' } e o shell chama o update.exe e
+//     fecha o jogo p/ ele trocar os arquivos e reabrir; erro
+//     HTTP = não começou (a versão atual continua valendo).
+// Ao abrir quem verifica é o shell, uma vez, pelo modo do
+// perfil — a página só acompanha pelo GET (aguardar abaixo),
+// sem disparar um segundo check. Check novo só pelo botão
+// manual das Configurações, em qualquer modo.
+// Fora do desktop ou sem a rota: estado/verificar devolvem
+// null e aplicar lança — nada de fingir sucesso.
+function atualizacaoDisponivelNaPlataforma(platform) {
+  return platform === 'desktop' && shellTemRotaAtualizacao();
+}
+export async function estadoAtualizacao(platform) {
+  if (!atualizacaoDisponivelNaPlataforma(platform)) return null;
+  return apiJson(`/api/atualizacao?${q()}`);
+}
+const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
+// Consulta o GET até estado final (atualizado/disponivel/
+// erro/atualizando). 'desconhecido' no boot é a verificação
+// do shell ainda não ter começado (ele espera um respiro ao
+// abrir) — continua esperando até o prazo, sem check novo.
+async function aguardarEstadoFinal(platform, inicial, prazoMs,
+  desconhecidoMs = null) {
+  let estado = inicial;
+  const limite = Date.now() + prazoMs;
+  const limiteDesconhecido = desconhecidoMs === null
+    ? null : Date.now() + desconhecidoMs;
+  while (!estadoAtualizacaoFinal(estado?.estado)) {
+    // Boot: 'desconhecido' por muito tempo = o shell não vai
+    // verificar nesta abertura (ex.: abriu em 'nunca' e o modo
+    // mudou depois); devolve como está, sem prender a tela.
+    if (estado?.estado === 'desconhecido' &&
+        limiteDesconhecido !== null &&
+        Date.now() >= limiteDesconhecido) return estado;
+    if (Date.now() >= limite) {
+      throw new Error('verificação de atualização demorou demais');
+    }
+    await esperar(500);
+    estado = await estadoAtualizacao(platform);
+    if (!estado) throw new Error('atualização indisponível');
+  }
+  return estado;
+}
+// Acompanha a verificação que o shell já disparou ao abrir
+// (boot, uma vez): só GET, nunca POST check.
+export async function aguardarAtualizacaoAoAbrir(platform) {
+  if (!atualizacaoDisponivelNaPlataforma(platform)) return null;
+  const inicial = await estadoAtualizacao(platform);
+  if (!inicial) return null;
+  return aguardarEstadoFinal(platform, inicial, 120000, 15000);
+}
+// Botão manual: POST check (funciona em qualquer modo,
+// inclusive 'nunca'/manual) e espera o resultado pelo GET.
+export async function verificarAtualizacao(platform) {
+  if (!atualizacaoDisponivelNaPlataforma(platform)) return null;
+  const inicial = await apiJson(`/api/atualizacao/check?${q()}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: '{}',
+  });
+  if (!inicial) throw new Error('atualização indisponível');
+  return aguardarEstadoFinal(platform, inicial, 120000);
+}
+export async function aplicarAtualizacao(platform) {
+  if (!atualizacaoDisponivelNaPlataforma(platform)) {
+    throw new Error('atualização indisponível nesta plataforma');
+  }
+  // Responde na hora e o shell fecha em seguida p/ o
+  // update.exe trocar os arquivos; timeout curto basta.
+  return apiJson(`/api/atualizacao/start?${q()}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: '{}', timeoutMs: 30000,
+  });
 }

@@ -117,3 +117,85 @@ export function ehF11(e) {
   return Boolean(e) && e.key === 'F11' && !e.altKey &&
     !e.ctrlKey && !e.metaKey;
 }
+
+// Atualização do jogo no executável: o shell anuncia a rota
+// 'atualizacao' no ping e é ele quem verifica/baixa/aplica (a
+// página só pergunta e manda aplicar, via platform.js). Na
+// web/PWA não existe bloco: o site já abre na versão nova.
+// Modos gravados no perfil (configuracoes.atualizacao, ver
+// save.js — formato preservado): 'nunca' não verifica ao abrir,
+// 'perguntar' verifica e pede confirmação no modal,
+// 'automatica' verifica e aplica direto ao abrir. O shell lê o
+// mesmo campo com os nomes dele (manual/avisar/automatico) e
+// traduz os valores do perfil: nunca->manual,
+// perguntar->avisar, automatica->automatico (shell/Jogo.cpp,
+// lerModoAtualizacao). O botão manual verifica na hora em
+// qualquer modo — inclusive 'nunca'. Achando versão nova, o
+// modo manda: 'automatica' aplica direto, sem perguntar
+// (também no botão manual); 'nunca'/'perguntar' mostram o
+// modal antes de aplicar.
+export const MODOS_ATUALIZACAO = ['nunca', 'perguntar', 'automatica'];
+
+// Tradução perfil -> nome do modo no shell (e de volta, p/ o
+// campo "modo" do GET /api/atualizacao).
+export const MODO_ATUALIZACAO_SHELL = {
+  nunca: 'manual',
+  perguntar: 'avisar',
+  automatica: 'automatico',
+};
+export function modoAtualizacaoShell(modo) {
+  return MODO_ATUALIZACAO_SHELL[normalizarModoAtualizacao(modo)];
+}
+export function modoAtualizacaoDoShell(modoShell) {
+  const modo = Object.keys(MODO_ATUALIZACAO_SHELL).find(
+    (m) => MODO_ATUALIZACAO_SHELL[m] === modoShell);
+  return modo || 'perguntar';
+}
+
+export function normalizarModoAtualizacao(raw) {
+  return MODOS_ATUALIZACAO.includes(raw) ? raw : 'perguntar';
+}
+
+// Estados do GET /api/atualizacao (shell): 'desconhecido' e
+// 'verificando' são transitórios (a página continua
+// consultando); os demais encerram a espera. 'atualizando'
+// também encerra: o shell já chamou o update.exe e vai fechar.
+export const ESTADOS_ATUALIZACAO_FINAIS = [
+  'atualizado', 'disponivel', 'erro', 'atualizando',
+];
+export function estadoAtualizacaoFinal(estado) {
+  return ESTADOS_ATUALIZACAO_FINAIS.includes(estado);
+}
+
+// O manifesto guarda a versão sem o "v" ('0.18.0'); o modal
+// mostra 'v0.18.0', igual ao selo do jogo.
+export function formatarVersaoAtualizacao(versao) {
+  const v = String(versao || '').trim();
+  if (!v) return '';
+  return /^v/i.test(v) ? v : `v${v}`;
+}
+
+export function mostrarConfigAtualizacao(platform,
+  shellComRotaAtualizacao) {
+  return platform === 'desktop' &&
+    shellComRotaAtualizacao === true;
+}
+
+// O que fazer com o resultado de uma verificação:
+// 'nada' | 'perguntar' (modal) | 'aplicar' (direto). Aceita o
+// estado do shell ('disponivel' = há versão nova) ou o
+// booleano já traduzido. 'atualizando'/'atualizado'/'erro'
+// nunca viram modal nem novo start.
+export function decisaoAtualizacao(
+  { modo, manual, disponivel, estado } = {}) {
+  const temNova = disponivel === true || estado === 'disponivel';
+  if (!temNova) return 'nada';
+  const m = normalizarModoAtualizacao(modo);
+  // Manual em 'automatica' aplica sem perguntar, igual ao
+  // abrir; nos outros modos o clique só verifica e o modal
+  // confirma antes de reiniciar no meio da sessão.
+  if (manual === true && m !== 'automatica') return 'perguntar';
+  if (m === 'automatica') return 'aplicar';
+  if (m === 'perguntar') return 'perguntar';
+  return 'nada';
+}

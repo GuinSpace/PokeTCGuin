@@ -1,0 +1,2756 @@
+{
+  "versao": "0.17.0",
+  "geradoEm": "2026-12-29T04:45:34.647Z",
+  "arquivos": [
+    {
+      "caminho": "Jogo.exe",
+      "sha256": "7315612be8e22b4ef0e9403bb25d2bc90b0ea5ba38bd0a6c28ebea0eb2e57000",
+      "tamanho": 871936
+    },
+    {
+      "caminho": "jogo/css/app.css",
+      "sha256": "243a57ceaeb410745df75f1d6f57021e5c53fca9f3ae0fbcdea47cf5cb79461f",
+      "tamanho": 150420
+    },
+    {
+      "caminho": "jogo/data/cartas.de.json",
+      "sha256": "688233ef734b3d7530d5123e0163c0659443e68830455c9b0d79e5c7a79d3033",
+      "tamanho": 2367477
+    },
+    {
+      "caminho": "jogo/data/cartas.en.json",
+      "sha256": "c9b124b1c3d7710fc7f2783f0698b5f551325ffa7d089d1f6291497709003b42",
+      "tamanho": 2249216
+    },
+    {
+      "caminho": "jogo/data/cartas.es.json",
+      "sha256": "21379bdaa4b773668dd87f414e4c88fc5d02c3e344cbd27befd718f0d571a9d9",
+      "tamanho": 2215454
+    },
+    {
+      "caminho": "jogo/data/cartas.fr.json",
+      "sha256": "87670c3ba223751cbd87f7e18573546b960adbe11144b8bdf92d08ad7eaf5f61",
+      "tamanho": 2323947
+    },
+    {
+      "caminho": "jogo/data/cartas.it.json",
+      "sha256": "47417b7ee6d9291ea26aebb632f018b8191d4429c22cd35ffa03943f02c858d5",
+      "tamanho": 2221069
+    },
+    {
+      "caminho": "jogo/data/cartas.pt-BR.json",
+      "sha256": "16d746395f721c641dd48ecb7db7c4141d5ef6b07679ed4e2771424e6760511d",
+      "tamanho": 2229189
+    },
+    {
+      "caminho": "jogo/data/colecoes.json",
+      "sha256": "ef55b9c3c5d3715c1d53a966fafd12d603ec5a3359efc49bc7df82ff57d8ad93",
+      "tamanho": 8298
+    },
+    {
+      "caminho": "jogo/data/decks-competitivos.json",
+      "sha256": "0c8a47b2518e7494fb18a13a92f86ebeb0af4d9f7b4121797ce90aa7dee330f6",
+      "tamanho": 88868
+    },
+    {
+      "caminho": "jogo/data/decks-iniciais.json",
+      "sha256": "459ead9f35b0bc27c6abc39edd1c549ac82552f1008ad7dee99ed1249ce8129e",
+      "tamanho": 3719
+    },
+    {
+      "caminho": "jogo/data/efeitos.json",
+      "sha256": "cbecd43856fab43875c1769ec586d81bcb95f7934e213b47399ba37cd90156a6",
+      "tamanho": 642107
+    },
+    {
+      "caminho": "jogo/data/marcadores.json",
+      "sha256": "038d29e3a15bdb4bb196dda7ec0ffdd5f77b02ad4a1ece8985e25cc761e3a1e1",
+      "tamanho": 9410
+    },
+    {
+      "caminho": "jogo/data/moeda-pokemon.json",
+      "sha256": "06218e2f94efd76ebe2d70e1202a8fe4a99505214a2683ee49e944ef463e2ecb",
+      "tamanho": 16757
+    },
+    {
+      "caminho": "jogo/fonts/fa-regular-400-subset.woff2",
+      "sha256": "db878e718a08839d1b77c83eee582c0d84f4c6fabe4d9243cd0f45045d52f347",
+      "tamanho": 1028
+    },
+    {
+      "caminho": "jogo/fonts/fa-solid-900-subset.woff2",
+      "sha256": "e0950038b522654f57f6ffab3b109b3bcc176b2d57d5d38a7095179782335524",
+      "tamanho": 4256
+    },
+    {
+      "caminho": "jogo/fonts/LICENSE-fontawesome.txt",
+      "sha256": "9b914eae88817d63b576eab5aafde7068c7a1abae125d7cdfb034f1da43a9afc",
+      "tamanho": 7427
+    },
+    {
+      "caminho": "jogo/fonts/ptcg-font-19.ttf",
+      "sha256": "b5a115b29a4f0c294d8d82f4e700d7a155d4e135d19205d6e4e7724922a49068",
+      "tamanho": 40284
+    },
+    {
+      "caminho": "jogo/img/apple-touch-icon.png",
+      "sha256": "a5feb538c0980419179683d17eb4d3c8d16a0f05ad4d3046a5bea8d29eddace9",
+      "tamanho": 15341
+    },
+    {
+      "caminho": "jogo/img/icon-192.png",
+      "sha256": "aa24904c1309ebc3f1b803e70471064fac236d45ca04efb5938667b5eb17aab4",
+      "tamanho": 16542
+    },
+    {
+      "caminho": "jogo/img/icon-512.png",
+      "sha256": "71e1861b8372eb944ef04fc7beee3f39d04befa3e91e22e537d277882dc956d1",
+      "tamanho": 42739
+    },
+    {
+      "caminho": "jogo/img/icon-maskable-512.png",
+      "sha256": "37ce540c1d7c3e95f8b2f47e4e596511b5e78269ce0ae2e38bed15531a53b491",
+      "tamanho": 38062
+    },
+    {
+      "caminho": "jogo/img/logo-poketcguin.svg",
+      "sha256": "0634cff7b0c165035ee2b8bdeeebd323f891f8477f36f98e333e16fd65e3f234",
+      "tamanho": 749
+    },
+    {
+      "caminho": "jogo/img/moeda-coroa.png",
+      "sha256": "f46179d2f4753fe5fe43435767baf864db683a6e6e384a7a05b2d85df2726952",
+      "tamanho": 8011
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/1000.png",
+      "sha256": "1783caea3a20bcc28460e87cf839635eefe94ac054f9c8155b787b0ca24317d4",
+      "tamanho": 3610
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10008.png",
+      "sha256": "e52b8aa4f62a8ce830d51c462c0e4135441e73694bb972ad59ecbc5aea36461c",
+      "tamanho": 2847
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10009.png",
+      "sha256": "4b73e7e8486c8e2a9de8a6db4235c7017636ad720196f7aed302c82d7ff20e7a",
+      "tamanho": 2728
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10010.png",
+      "sha256": "a69e2346ead6fdd54590221161aae7ec26266ad464832c8f9ee2d95f965fe929",
+      "tamanho": 2805
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10011.png",
+      "sha256": "c71979e33ceac5232f2cf0d5213836588d15bab0221af47934d7cbf039e92e96",
+      "tamanho": 2905
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10012.png",
+      "sha256": "90e862bcc2e0d56dd7a9eee5b4e8758a9db77c64b5d3737ce6a9f768993008a4",
+      "tamanho": 2992
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10013.png",
+      "sha256": "8b0c5effa7ba77910e20e6039350a59bd59002257eca649d256d4a9f26a439d5",
+      "tamanho": 3117
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10014.png",
+      "sha256": "5553860401a3eae4116e51408b12ad0e1ddd3b6b63e84f1967c6556bdf73d82d",
+      "tamanho": 2582
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10015.png",
+      "sha256": "7886be686fb93c787e795f2450f65b914a6f814d2ac9ff1e29d17b5a5da2388e",
+      "tamanho": 3117
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10025.png",
+      "sha256": "d9f39cc7faa64f1a5fc8a9699bfae50a9992b5934726bef1ec955ad65490b91f",
+      "tamanho": 3278
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10026.png",
+      "sha256": "4741c71dd861fece4f3b3a2aba063086a5b8cf5b4a678410ccee7661b34ab462",
+      "tamanho": 3767
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10030.png",
+      "sha256": "008186da9cd5393accf2f09d0665be3172f454494a813ef3f45f757a94c5fa61",
+      "tamanho": 3084
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10031.png",
+      "sha256": "f77fe3142591ab106eeffa23d2624996fb7bcb52e2a65cf2a652323a18fe3b75",
+      "tamanho": 3658
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10032.png",
+      "sha256": "704a469a79dfb64312cddd80a2e3fb0f8a2a1fffb6f1a5857172552a33c5feb5",
+      "tamanho": 3831
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10033.png",
+      "sha256": "4e6ad7190697f1135bfda69f94789564cc39d41eda22bc166234965538488e20",
+      "tamanho": 4870
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10034.png",
+      "sha256": "2563ec6ee28df0b9146e2a0168984f487c4ddccc8effa85d69ada8c133c9132a",
+      "tamanho": 3903
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10035.png",
+      "sha256": "6323b68629cd31e36253ae210c93ffce556f3c9dee218d72bb74fdfadd86bc0e",
+      "tamanho": 4586
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10036.png",
+      "sha256": "7cb55218a854a5b6d28e6c3ea98526c444d1f804e8c5f7d439a59972c7e6f44a",
+      "tamanho": 4598
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10037.png",
+      "sha256": "3a5c8c49a647ea90e4148d9a280e90eb214f9feda0b9e6a949d1e6aeca100a1e",
+      "tamanho": 4570
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10038.png",
+      "sha256": "389250176816f9a96255a5b76372f4b5154203292e31abd7bfa2834fc4257bc3",
+      "tamanho": 3867
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10039.png",
+      "sha256": "b8d6c71ca466fa90da3f9ff66c5db9a8a9019e27950d9c71eb6a3568c6a31de8",
+      "tamanho": 4886
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10040.png",
+      "sha256": "933ce87617f994fb3b54bf20ad13a37bbd466f3d7763e0793693c9efd9b5b1e6",
+      "tamanho": 4467
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10041.png",
+      "sha256": "81e46b8b73b7c189961570404559bd9fadbd7641563c4c955f26a064f87d2868",
+      "tamanho": 4178
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10042.png",
+      "sha256": "c7959ac9d2f1ae9f05d81659455c60ec62ea32f690de0de830e71c96fba55f39",
+      "tamanho": 3105
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10045.png",
+      "sha256": "efa3f43989f240e7a8cbe334679a5f6c0661cefa4ffa684736fe73bf98aba367",
+      "tamanho": 3682
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10046.png",
+      "sha256": "a1c9a5da90237146e42e75cce726f12b772c0eea019f8b97e7eb71893f959f45",
+      "tamanho": 3966
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10047.png",
+      "sha256": "a64f42b5627d364cef50353e8262fdb92b4831b2997ea7ba3bfb9d9eeadc3869",
+      "tamanho": 3680
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10048.png",
+      "sha256": "6e172dd001ea589bfc50b23f2da9dc184858bb92742c1168392be58ace2657bc",
+      "tamanho": 3487
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10049.png",
+      "sha256": "ffdd2c2b8bd405f0ead57186e4811c4d1de0eef5459a6a32406caffc26446dd0",
+      "tamanho": 4513
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10050.png",
+      "sha256": "2d66109c7170f85f6964fdc19ef34cbf0cf9e2f4c9f027b7f8f7260833761384",
+      "tamanho": 4285
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10051.png",
+      "sha256": "6641fd9d94bb35b45e2a86d6b4ad8c9f9454f76676ba66a2255da864526cf203",
+      "tamanho": 3653
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10052.png",
+      "sha256": "a22dd679206f0a5b2f3fdbeea05af095785f0432c0d0f78381f1317d731f2d93",
+      "tamanho": 3771
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10053.png",
+      "sha256": "6ffb5eb0a460bd8c413ec442a1d64386a9552971daabe548b87cd00be5768197",
+      "tamanho": 4784
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10054.png",
+      "sha256": "bbac1a43e90250f32c663a3ec0a622d8e825cda5cda42f7e85f935520f60ff09",
+      "tamanho": 3822
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10055.png",
+      "sha256": "0c66f1b3fbed5b1c15470c662cf96a700a700c99970b1544f38e5763e2769ce2",
+      "tamanho": 4590
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10056.png",
+      "sha256": "a255fe58ad236ec18544f3de3edb1afdc0e74bdff76abcdddabd9b0bdbabcf43",
+      "tamanho": 3916
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10057.png",
+      "sha256": "274a5a447ad7535905e6cdeedcb9182fe7992bf60be6d9b3fbdea25d8ca7b4ad",
+      "tamanho": 4378
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10058.png",
+      "sha256": "ec070b19e6f7e25614bf8ab9870850a4c58309c1e979d5759d2beaebdfabd543",
+      "tamanho": 4943
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10059.png",
+      "sha256": "0d194cca572a83d0628cee4e59bcaa8efd62acd70f0783bbc0518becadbc46d3",
+      "tamanho": 3606
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10060.png",
+      "sha256": "47e1d28d1d7d17ea1ee6b60d37e9c991e30648f99b18d540880dc817172f5d35",
+      "tamanho": 5249
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10061.png",
+      "sha256": "3dfc222c4825c028c52b4e9d05f41e59bd27b272da03923ada29c519049514f2",
+      "tamanho": 2549
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10062.png",
+      "sha256": "11fee2dadaf0d9712ccde0437b1a7c91c5ac640970f596e7178368d4cb59f06c",
+      "tamanho": 2563
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10063.png",
+      "sha256": "fac32781866adde7b6c27a3660d4dc3a34c4c490b8ba7b1fe763f66f8ffaf3f6",
+      "tamanho": 2562
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10064.png",
+      "sha256": "cde8fa222cbff0d06d7098cacedb5492b3b4b8365241cef5e02e63b406360714",
+      "tamanho": 4050
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10065.png",
+      "sha256": "e6abd8ee79061b5d28805e7ee0b181975cf8ee2b599cbb5b6d3d481920652b89",
+      "tamanho": 3572
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10066.png",
+      "sha256": "24fbe7c19679adfde0de88c5e2d62b65d615060773cc44bd5ce3580177feb817",
+      "tamanho": 4516
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10067.png",
+      "sha256": "a1405be6c0cf4c0eff2dc79ea91625712b5139fdf0404ac6eab74e54fb960755",
+      "tamanho": 3741
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10068.png",
+      "sha256": "ecaa25dd5ef5558373359fc6b8c207ba14d8e20869f208928ddf54f7e3cd7cb8",
+      "tamanho": 3958
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10069.png",
+      "sha256": "31aa5db76055056c718c2a328a850cbd24714156b516c9c5786864791b723fab",
+      "tamanho": 4081
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10070.png",
+      "sha256": "f518a755cbadd6083ec5d4cdeb388ab21df6e3621ed534245294f60e36945f4d",
+      "tamanho": 3737
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10071.png",
+      "sha256": "39b9707910e9dc286849feec08466ce38c3df80a59e254f9ee363f45a9c43462",
+      "tamanho": 4045
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10072.png",
+      "sha256": "0d8b7c9114ecf77d278b52b18d9a3a8c277612de04b9aff6cffb96ba41e06a09",
+      "tamanho": 4972
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10073.png",
+      "sha256": "ccfeef626f342deec3c87666e2f8e626bfe254074744f251afa2ed9e59b75b69",
+      "tamanho": 3113
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10074.png",
+      "sha256": "7523a7265b0d4c0b79e5d73756d76b1b0a02df534057d8189c607f09b81e9fad",
+      "tamanho": 4982
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10076.png",
+      "sha256": "953a432787cd69112844cf8e122991f8f2c0a478244a488cef1bab90016e3014",
+      "tamanho": 4872
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10087.png",
+      "sha256": "c1dc10142db399ab66a3b70cd7b3765db134470a0651555c51bc0b8e12fa9c49",
+      "tamanho": 4544
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10088.png",
+      "sha256": "84c007be0cbc94e33ef1ab23ade9e1df4569f22c6431440226f8929a4e110324",
+      "tamanho": 4276
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10089.png",
+      "sha256": "10ba30eda0b17d9ba25167e6f01ecd5ab01b006993f6606147e40ebbf311c194",
+      "tamanho": 3793
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10090.png",
+      "sha256": "f7976ffb631f756d432fa9bbd082f51aa746e71b9a63ed47800d016be22bfd0c",
+      "tamanho": 4827
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10100.png",
+      "sha256": "fc825941c7017723794908557005eec03aac099f9b81497fccfcb922441393c3",
+      "tamanho": 4494
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10104.png",
+      "sha256": "6b8b83b20c9c42691b68a128aed10b3e0629af4b9bb34441bc05a50b75b7a531",
+      "tamanho": 4043
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10108.png",
+      "sha256": "087dcebe5c9dadc5509224652275f18af05d276af154adbb790bb33dfccb4660",
+      "tamanho": 4412
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10126.png",
+      "sha256": "d04a71d627a24082c911a289b17843ce0fe484a1a3f0a0b4b81e06f1c9a67f4d",
+      "tamanho": 3491
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/1013.png",
+      "sha256": "0c4fbe1bfadc2a12d3559bb74c16d44fc893b31bb7358d203de0e1e9f6792d7d",
+      "tamanho": 2875
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10152.png",
+      "sha256": "c22b01a1795aab3a7de9e147f2242478da75e76f3fd21f31806707443b2f16af",
+      "tamanho": 3578
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10165.png",
+      "sha256": "344aef4ca208354ba78b9dc2cf32bef04eab80ef1f60148ecff40cc07bf39357",
+      "tamanho": 4436
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10172.png",
+      "sha256": "f77e76479b98dcea4d1dc19b5975d732a6be6c907782532d1d605ff6ef1e1827",
+      "tamanho": 3601
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/1018.png",
+      "sha256": "f364d2a539f8ad4b3054aeb824146a63d75c8151791b53742dc589cee68a550e",
+      "tamanho": 4883
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10180.png",
+      "sha256": "9be9a68af13bf8c377e68b59d2e16fddf4558a0a91de778eb6946cccbdfb5fc0",
+      "tamanho": 2693
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10184.png",
+      "sha256": "723220e1ec8ddeba3f8e7ca8d2173ee55f52afdf97d03b4d53388add949bdd99",
+      "tamanho": 3231
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10186.png",
+      "sha256": "4524e9b0561b575c68589c58711d1387a5d1d28eed8dfa0d3506173e68a63be9",
+      "tamanho": 3087
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10187.png",
+      "sha256": "3a4e957f66d7c37f800bb71d57b73e53f5c3901dec5654d77704752f352a3cfe",
+      "tamanho": 2597
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/1019.png",
+      "sha256": "f4dddae91f8c84a6bc9a5c661723496961a12667e6541e1035eef1547649d596",
+      "tamanho": 3013
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10230.png",
+      "sha256": "bdb2bad6d9391434ba637e5a5f2a3626a4092fe6dbed53b156b44982a5747628",
+      "tamanho": 4462
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10233.png",
+      "sha256": "14982ac51b22a5cc900de42a9491091f21abe7ee1b62b4336ebdea91261c71da",
+      "tamanho": 3762
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10236.png",
+      "sha256": "c3c3a0fca3ed45f495904956a1d14abfe316f44ecdf305732fc86510c805688b",
+      "tamanho": 4210
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10239.png",
+      "sha256": "6f0131a0f8afffd7638c79efddf1d2a4432e19cc229c2aa3b7e2f5f428e0588a",
+      "tamanho": 4684
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10242.png",
+      "sha256": "07847fbdcec7a798848d1168dec205a802355dd00b44b9def7547385b71679d2",
+      "tamanho": 3393
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10243.png",
+      "sha256": "2eac528b2b04f6e40b73b21d16178a7dc032af2c4422e7749c4a8e97a99fe2fa",
+      "tamanho": 3925
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10244.png",
+      "sha256": "b943dcb35d3570801565f094027b3c6bd59ad9a1b96551aaac49b583fa459e0a",
+      "tamanho": 3947
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10248.png",
+      "sha256": "6cebc6d70c87453386fdf30677dc37b52ddc544e5ab8bddf6e32a85510b4f449",
+      "tamanho": 4544
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10250.png",
+      "sha256": "c0a93dd27b9b5893a7ec45e72754e581c8743f49249bcb0be6d2b94c83bb8691",
+      "tamanho": 3079
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10251.png",
+      "sha256": "dd726fcdf27fbc5767e4e2d7cee917a239597e0f857730bdf6ac21a8f306d8d1",
+      "tamanho": 3070
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10252.png",
+      "sha256": "3d07cce867b1db7a3f0fa86dfc4e03c2aa0646cb7efeb51516d8d1669a768ee7",
+      "tamanho": 3108
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10256.png",
+      "sha256": "04641173ec1e641f9aff7b02fe9d49a51441c1db6ea9d8e58b33f12ebed5e825",
+      "tamanho": 3949
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10257.png",
+      "sha256": "7e9bbd50a0dbc664996cce8c5139e9f1245f686b7703532b138715f1b950e145",
+      "tamanho": 2393
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10258.png",
+      "sha256": "d5df0edc194e5a5b513e5ccce0cf6ab737179423135e112c93da53401cdb21f6",
+      "tamanho": 2831
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10259.png",
+      "sha256": "c556519d22d47fa2c2597a61b232ea183c84cf505b33161e07a7a8df9ac00e6d",
+      "tamanho": 2756
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10260.png",
+      "sha256": "31b0f7a6b398fd62981de63289a43b420a692ad1ce24fa2f8c9b75c1f7a80c1c",
+      "tamanho": 3078
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10261.png",
+      "sha256": "3d5dbaa6efc3189c748f59e1d6fb0c165ea7d6f033188fb3aa681836ff367535",
+      "tamanho": 3067
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10262.png",
+      "sha256": "f9846fbf68a63a374987c43631561d201190b96dddb0cfbaf70f467ac34b2d93",
+      "tamanho": 2977
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10278.png",
+      "sha256": "120fcc2655127c9e1f69686fe86f30a7348dca21fafbbbed7cd3acbf7259bdf9",
+      "tamanho": 2887
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10279.png",
+      "sha256": "8d7181ef40c260102db41e0ace653a0da24debe36ff431dfbadc31be48aca3e0",
+      "tamanho": 3854
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10280.png",
+      "sha256": "4ed899995516c0c323faf329b526e642c3ed5e55d9972b3c385120b64d98e0d6",
+      "tamanho": 4045
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10281.png",
+      "sha256": "c96afed38320aeaa9a7e0a1fe6bdaf8e504c62ad0d6483c0a8519b97062818ce",
+      "tamanho": 4391
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10282.png",
+      "sha256": "5e8ca9a75aa57ac11c7da75b99cc146e10a552bd3708ff2ab3f7d72c4e4d26c4",
+      "tamanho": 5187
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10283.png",
+      "sha256": "7d9e13ab114861ca4349a1f5412f988d935207dbac194aec5eea14d08da03015",
+      "tamanho": 3934
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10284.png",
+      "sha256": "b16cc3ae0dc9f17ae5b4eb1e13f8d5f4d759fe1c93ca558d566698ac10cafee0",
+      "tamanho": 4251
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10285.png",
+      "sha256": "680738a78f5c1b894ada8a690518e5dd8c0db5c339239b3b89308511937c89a0",
+      "tamanho": 4006
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10286.png",
+      "sha256": "a7a723b83e57427814f68f31942a34a105328c7a1d8fce9d3b9f600122a33586",
+      "tamanho": 4624
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10287.png",
+      "sha256": "413e8ae30e034dfbc994f1c89178df7468fb703dddd4dbdaf934a818bfc37ac4",
+      "tamanho": 3699
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10288.png",
+      "sha256": "924e2442b7a209fcb9ee83df8b1046d608ccf2f8af30845bca53d4d30cf6a914",
+      "tamanho": 4201
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10289.png",
+      "sha256": "44ea10c23bb75db93b03460c5148b7591ef4cc760834599f108b6c74d4e98088",
+      "tamanho": 3778
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10290.png",
+      "sha256": "93ad5711be21be201bcbfd81226b9e543fa305bca7463ce9326aa85a359be96f",
+      "tamanho": 3828
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10291.png",
+      "sha256": "0022de5dd2b781b7760c592108401c4548cc22eb3794ae10181d5b20bffb7177",
+      "tamanho": 4159
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10292.png",
+      "sha256": "e771ce55897421079c7a0f0f7b700980e6cd1d421e9fab0ac75039977a9c1c87",
+      "tamanho": 5259
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10293.png",
+      "sha256": "c3ee3f1d0b380fca540292b3e24addcdc2471f81c863ec5d6a0c4a1ea353036a",
+      "tamanho": 4548
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10294.png",
+      "sha256": "8db36fff42a75a5b340bd568f8c3bc355ff64e62f1c4f05ad17422a61f28c215",
+      "tamanho": 3715
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10295.png",
+      "sha256": "23109fbce6d50db2fec41bcc5077371fc58853978fe2ff44f2101cdaff323041",
+      "tamanho": 4480
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10296.png",
+      "sha256": "b3d79117e8d97e59a443ae11c9e203263fd26ba8e1c3ca244ed573039b9e1a54",
+      "tamanho": 2770
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10297.png",
+      "sha256": "88ed709a4bb363bd13aad12a504a14e1e570373f30aa6b22778e95e059ac8ddc",
+      "tamanho": 3851
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10298.png",
+      "sha256": "c8657476187838749233028bd13fb2ee15380fad266ff6f1a6c5216c4a98b876",
+      "tamanho": 4353
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10299.png",
+      "sha256": "5df93e91d81b351223e5c3dc0b36682ee6d325c8d4f9c8ae891f843bee40625b",
+      "tamanho": 4297
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10300.png",
+      "sha256": "44ea1f122724269f296d24cc2cd4445809b53f1552409d86a9059f6b6b857758",
+      "tamanho": 4360
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10302.png",
+      "sha256": "d594f01f86b85f610d0985e105566a57fe33f611633e9eb0852df613736e93d1",
+      "tamanho": 3864
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10303.png",
+      "sha256": "11ff15ddb01edd1ff64861bf0dcbb096dbcc0eefbad183a189c90c5f9bf8d9ca",
+      "tamanho": 3958
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10304.png",
+      "sha256": "fee4ad7d9c1ea49788f22acbba3fced7ffda989a471211561b356bef6a6be82f",
+      "tamanho": 3727
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10305.png",
+      "sha256": "9a34621ad9e72f1f47a8f172f2c812935b228580e8c80a3645a076d89552410d",
+      "tamanho": 3847
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10306.png",
+      "sha256": "4fd48d32f57f1fe8eefb0a151d49aaea2bf97f0393ae1c5299f776aca5233c20",
+      "tamanho": 6191
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10307.png",
+      "sha256": "1dbe0702fdc2965a4db853c9b361fef6b3f4b691d3006e6b33cbd8b870f14fef",
+      "tamanho": 4090
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10308.png",
+      "sha256": "e28072a0e64cda43a1eb281d61ba1d2d1befc7e685fefbc0b9a7e96c30caa1c7",
+      "tamanho": 4858
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10309.png",
+      "sha256": "79dca23a2ecfcd407e327cd5cfa2fd106f358306719f8016d42d7e8beffb55cf",
+      "tamanho": 3695
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10310.png",
+      "sha256": "7a0f7269db008287833945a756c0da0b0edc84e3f803537a47f99283b997f7f6",
+      "tamanho": 4636
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10311.png",
+      "sha256": "fa5b1f7d210472a4eeec7275e4d9484dd61c336741b847db4ba31eafab5ceb80",
+      "tamanho": 4798
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10313.png",
+      "sha256": "b9028e69d1287d486315605944d2d78a977a55e9f0d1a0f24b69dc418d3f8d31",
+      "tamanho": 6241
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10314.png",
+      "sha256": "6f1a112928060bcb336b27b3188945a7147b1dc7e2ac7bc57499ce2de035e572",
+      "tamanho": 3393
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10315.png",
+      "sha256": "d94f07d96d0268216d005099748cae062121e47602108cffac857abe2354b758",
+      "tamanho": 5859
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10316.png",
+      "sha256": "07346890c486c84646e5cd145969bb86492d721b71f1971afbb0afccbcf6aee2",
+      "tamanho": 5449
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10320.png",
+      "sha256": "f25ab08f01785e5b259d7cd57c4b3deb8d7639471e3e22378c34c83fe9b19883",
+      "tamanho": 4827
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10321.png",
+      "sha256": "1ea2d4935a0b86b64afdac3a0cf85dc426ac37d5aa08f147a756adb00cc929cf",
+      "tamanho": 4393
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10322.png",
+      "sha256": "fc9211833b5914f5d9691d273f501e0286df7d5374a499985a947286075c003a",
+      "tamanho": 5414
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/10325.png",
+      "sha256": "be7db0ba36be26df32c050d9bd3f5d34a9df57dc297406ff084c9e0c174678b2",
+      "tamanho": 3386
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/115.png",
+      "sha256": "840ee05e13f80ddc5d3d32a29f268cddad696da2c29241b1313ff5b7af33c2ac",
+      "tamanho": 4825
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/121.png",
+      "sha256": "62013f91b0214ae9a554cc71928d0619b5ba912700e53f22b1796d5fab7a239d",
+      "tamanho": 4300
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/122.png",
+      "sha256": "1ac12b20cba4e606625d84051fde9058e0aff845df098b99b0e9a0f907406c4d",
+      "tamanho": 4584
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/127.png",
+      "sha256": "084e4b66741c75fca81e4e506cd759b48d0376637022fbd428f9dd07c97278e2",
+      "tamanho": 3476
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/128.png",
+      "sha256": "7a732d0ca91b4f1ab07d5c887fe96c5113ca0074f3cac07bfa0a59c2f39035e0",
+      "tamanho": 4027
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/130.png",
+      "sha256": "2a467b4cfc7a0267c108836d1da20e54ed2889db8c7d451c1c026d98966c8ea9",
+      "tamanho": 5417
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/132.png",
+      "sha256": "dc9e81ea6a529b3884aff7e6cbac5f68c41cab4c4f1f41da65f28fecbccd08d5",
+      "tamanho": 2255
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/134.png",
+      "sha256": "d2886783ba58ddd13351456df7e57b3fdc99dfe48e690e89b44a549253a117ba",
+      "tamanho": 3374
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/135.png",
+      "sha256": "7df889ff859569c61f7c3a4082060ee70359853c3cfbb1a94117163cc4dc5953",
+      "tamanho": 4198
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/136.png",
+      "sha256": "beff4d4313d601889ae75d74f82af0db123041f9862063131676955e0772e18b",
+      "tamanho": 3812
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/142.png",
+      "sha256": "773b4c505613bd455e27f74f41783945e6c02538e6b608358c7532563cd32591",
+      "tamanho": 3747
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/143.png",
+      "sha256": "a675941136dfea7a483d853db3eef07f5ae43afd743e49b17464dba145c5edde",
+      "tamanho": 3953
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/149.png",
+      "sha256": "472fd22a423df35b1ae3494f597a4d112e31d4f117ca2e304e70d202d1c79e65",
+      "tamanho": 4706
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/15.png",
+      "sha256": "474bf567c78f4aefbbed48109389839af832ff9ccd175d61f2c44fa2c444cb75",
+      "tamanho": 4462
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/154.png",
+      "sha256": "9229a66b9ecd103d401ebb3cebd45ed5383572daa1e9ba4503e0a1bcc4d4a1dd",
+      "tamanho": 3717
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/157.png",
+      "sha256": "8245d21a4f092d8a857030f4b5d7dc176d73a3baaf2236601b4fc840a0176e99",
+      "tamanho": 4235
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/160.png",
+      "sha256": "5f705b53ebdfff6935a0ab9717a1a0ea8b4efbb3bbb3f02185cd87c019cd8e55",
+      "tamanho": 5013
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/168.png",
+      "sha256": "2ec8d295f8290cdece514efd3ae9ded4b44369f50b93b7626fb6ec79b25b7ca7",
+      "tamanho": 3212
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/18.png",
+      "sha256": "30ec4b74ddeb16146e54de476c793eaa6c1e922c14fa5bcd4d2d6a366ac63aa3",
+      "tamanho": 4798
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/181.png",
+      "sha256": "3370e60842a0e4a4ba96270fe31f4208af277a355c6a3cd6922fa96d90947b6e",
+      "tamanho": 3510
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/184.png",
+      "sha256": "fe556f5370554d88126d926bea116ecfbcb0b3bff252ddeb04adc5d584026984",
+      "tamanho": 3590
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/186.png",
+      "sha256": "cf1644eae5279e08cae1450f0b6db2a80d562df3a44b5f76347b5e2257c15884",
+      "tamanho": 3958
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/196.png",
+      "sha256": "749e404b5e661df769f99a5fc8d280d278380bfea48ffff1dcb60bd6f5793450",
+      "tamanho": 3187
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/197.png",
+      "sha256": "5935d86adac1904c84ca9fc7a8ae4464e019b5f6105b2ad4f44519c0da41d96e",
+      "tamanho": 3030
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/199.png",
+      "sha256": "01e7b442cef677d217f4d58f88919652d49be304d98ea8e3dcd805bd399ac092",
+      "tamanho": 4200
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/205.png",
+      "sha256": "79d4186b1c103aa2cd61beb10d49a0c54e053a008a675c35de99b1ae4b7cdbf7",
+      "tamanho": 4057
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/208.png",
+      "sha256": "01c8c9159c2ce8f482873da92a2aa5fba582227ae863887625aaebcb476e7e67",
+      "tamanho": 3986
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/211.png",
+      "sha256": "d4f0050ba34fd1fcbcc79ec42702a6094c879fcb894b7474724a0e500781ac00",
+      "tamanho": 3200
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/212.png",
+      "sha256": "c4af3ecfebbd9f1d1a0e350a9bbc27449259f44fd746d6f0986d34660c2cced3",
+      "tamanho": 4389
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/214.png",
+      "sha256": "db6ad1afaa4298aefdf7a0ec69a4f70e2ca695697f7ba5fc4590f799b3053b10",
+      "tamanho": 3700
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/227.png",
+      "sha256": "5d21577ff014cb2bea41511b93c47600a2978004282af5d442e224f0063831d8",
+      "tamanho": 4124
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/229.png",
+      "sha256": "bedf0643dba49f6c89cb369b6891fe4d213b2e17b8d42c830c138f6513a34f6e",
+      "tamanho": 3407
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/24.png",
+      "sha256": "4bed1cf7f3386f445984f13648cad49c6608eb1e4c6036f5b161850f4dbafa93",
+      "tamanho": 3928
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/248.png",
+      "sha256": "f6e5d468b7c58a0949cdc48c0c91648db81b337408caab82fd9d88bd6cac1b84",
+      "tamanho": 4734
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/25.png",
+      "sha256": "472a4cbfbce2aab10808d9b4a0ed450a93fb198df1cc201bf937075002c717b5",
+      "tamanho": 2822
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/254.png",
+      "sha256": "8e32082039ba6eb959a489d48af0fdb48c8cf31eae28fc628fba482c22bb578f",
+      "tamanho": 4247
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/257.png",
+      "sha256": "a39acfebddde8533df92ea7c7ab320e745516138367a886e69b4263e934f5664",
+      "tamanho": 4257
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/26.png",
+      "sha256": "1497fb0d842f14cf98d6cd016c2bf41796561a7faf3c8e481a170147200f7e16",
+      "tamanho": 3598
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/260.png",
+      "sha256": "9c0fd7b80d77b6e2e36392cfe2b18693e54849c1adafbb87693f9112eb0ea639",
+      "tamanho": 4312
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/279.png",
+      "sha256": "13b45319340710da396326f6958c81d43f9a61509aead491d40efae17b302c5f",
+      "tamanho": 3387
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/282.png",
+      "sha256": "6eff301c9c8b1e76c459c2c75561504c014fdbe6d3d8c0a445e765e84d74f272",
+      "tamanho": 3345
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/3.png",
+      "sha256": "7004dd9be2e3a52753e0964e34de738eb5edaa36f60660106df670079f16b336",
+      "tamanho": 5303
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/302.png",
+      "sha256": "6d1efef571c88e53e89150c2bf7d34172e56bf717ec0f53280d9aead9dfc0331",
+      "tamanho": 2981
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/303.png",
+      "sha256": "4e78b8b5a84fdfcd9d67f7e95aaa75d388d9f416f5d7e6c17b166e30db30e5db",
+      "tamanho": 2924
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/306.png",
+      "sha256": "6dcf43cb50801cc3bb23ca4b89d09bce35a7acbba0c334f63c3f57fba5d00597",
+      "tamanho": 4677
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/308.png",
+      "sha256": "5902359ac879d7a5cd0feacae4c92bc91f3ee28cc67f2a26dfa75482dfc5519c",
+      "tamanho": 3263
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/310.png",
+      "sha256": "4b8d98716f4295b4763ab8c6d89d42c761ba7b504b6b172da19d62b2716cba95",
+      "tamanho": 3672
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/317.png",
+      "sha256": "fa9c50413fa853ab4f174722ad1d2ae38a87e2d22945a77d37760729cdff4a47",
+      "tamanho": 3280
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/319.png",
+      "sha256": "ccdd4cf99946bbc502e9f25fab1397ca166193ad05a1f1d94eba3d47f4a9bae4",
+      "tamanho": 2925
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/323.png",
+      "sha256": "6bcbb9e8e7c650c0c6ab70cf37e919204c36d5fad8de63c52ad397cfc00be20c",
+      "tamanho": 5171
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/324.png",
+      "sha256": "9f3932bcf907a9bc72b7082bd9b3faa06cbb3239390062cf1523e09cd9a12a34",
+      "tamanho": 3512
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/326.png",
+      "sha256": "230a0efdf259e78aea0a39cece1127e3dc26752fe115e2334c5bf01cb5a6606d",
+      "tamanho": 3825
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/330.png",
+      "sha256": "25880b9b53f68047a4152a192cca2c17a706af5a10d6c38f0bcbd174a2439c08",
+      "tamanho": 4411
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/334.png",
+      "sha256": "14d6cd0e8a44dc1116ef8a405f3abb3118ff50937764c8dc8f197e061035d3fa",
+      "tamanho": 3045
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/335.png",
+      "sha256": "523698dfd75cdbc54181ef15a3ee7269d9e6f1577a8b062aaf8c7ebf0766225d",
+      "tamanho": 3872
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/336.png",
+      "sha256": "d8c927d61cfa14d54f0d9469cf7d9c55ec9fcf6b06770931e60612a5d139d481",
+      "tamanho": 3715
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/350.png",
+      "sha256": "deaffda2d2d7a761c0c0361525a0352d98bc4da272963ded680af28c62403a42",
+      "tamanho": 5299
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/351.png",
+      "sha256": "1eee4706d3dbac4177ad24d366f90364b3261b31bfdd2447511189c47517aab8",
+      "tamanho": 2297
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/352.png",
+      "sha256": "f2957a2d12b619caabd5dc66f509dbb54f89a207310c9f978104791684bb88a5",
+      "tamanho": 3652
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/354.png",
+      "sha256": "ebf5a4dd298a11454fe311897b82df351ebc65540a3d0657b59eb88112c9485b",
+      "tamanho": 3351
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/358.png",
+      "sha256": "fcfb8d45c64af5ec039a6c788ad8c5fe5e8891f42abc40dd54ff11018d928f97",
+      "tamanho": 2270
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/359.png",
+      "sha256": "8f00d3b6c04cf083eaa29f2c722c608d7a1ea14ec8fc84b5bd11f325984d86ec",
+      "tamanho": 3482
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/36.png",
+      "sha256": "70448081347bf66c5de795dc5ab6c296b4a8c75ef6658341eae7ac9c2f886e51",
+      "tamanho": 3436
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/362.png",
+      "sha256": "b7d41f9c642bedb51318be431f47ffd28c2e53b17cc5b70870fbb641319b1df4",
+      "tamanho": 4356
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/373.png",
+      "sha256": "49a3cd41c358511a6b83fda651c6f7455dcdd017e90077cd03df1cb634b4a7cd",
+      "tamanho": 3542
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/376.png",
+      "sha256": "529258eb88c263ba0192fa85736aa330f66fac40683f9608667deb253435b697",
+      "tamanho": 3878
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/377.png",
+      "sha256": "0d5f3036612bae1708441b898dcd9bbbe0c6e4505438d3b0778d93b76c560df8",
+      "tamanho": 4938
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/378.png",
+      "sha256": "9bcaee6b9e6d01912588c98c2fc0fba3750d7a03bcca260c51ea8d829976032c",
+      "tamanho": 3842
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/379.png",
+      "sha256": "26103dfbffac57b6c66b2ef8938b114ddedfdb84c2558ea40a9adbda9a170b9d",
+      "tamanho": 4179
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/38.png",
+      "sha256": "4af347f4419dcea7072c689631cf9fc71dba52b3954886d281f1546e2c985bc1",
+      "tamanho": 4786
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/380.png",
+      "sha256": "967b594c3cbbc18f78d494267481e3b7c20b11ee5602fc4fb41ddfd101a1bc0d",
+      "tamanho": 3027
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/381.png",
+      "sha256": "2f8e0fcbedabbd3e47010f01f3a0dc923fda613e02c96f8f20854188cf1dc353",
+      "tamanho": 3726
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/389.png",
+      "sha256": "13f3d14ca28a04a5a0ca209c6e04700d7235394056017d30ff4f6ca8433286b8",
+      "tamanho": 4904
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/392.png",
+      "sha256": "0e1a3fb55b2d8664e329911fd29e341ce9a349dd1f2cfdbcc22683d7679f6379",
+      "tamanho": 5211
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/395.png",
+      "sha256": "268906a1e912e58d0640fcbd83ac7a9fa7b42c979edf54bae7bf1db9b49ae910",
+      "tamanho": 3836
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/398.png",
+      "sha256": "212d152d8216489514e57b740e6dcd0b19091484366dee2e701220bf4dc39de8",
+      "tamanho": 3883
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/40.png",
+      "sha256": "aa7844d8551e3ba4e8c046a219ed092cc0a8a652de8116fef1ed84683f672dd8",
+      "tamanho": 3849
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/405.png",
+      "sha256": "cb1d00770ab9da7b83598da373a330bae860ec434b7ddbc66002bb2e3b0a4e4a",
+      "tamanho": 3333
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/407.png",
+      "sha256": "7095677d70374a2a5fc007e4c293880df87256c6189b2f831eac823273d89348",
+      "tamanho": 4092
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/409.png",
+      "sha256": "e8321b84886672a7846be106d21ce53c2cbc7520ac4cf1322d27305ba1d16d06",
+      "tamanho": 3783
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/411.png",
+      "sha256": "f6eab396f306b6d70a5730cc9bd32b8c6935114544259a9f9cdf62273d319f93",
+      "tamanho": 4391
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/428.png",
+      "sha256": "8b9123d9ab6d107b802bc90d6a88a1165c0827bc6461efd408db190b2ff0337f",
+      "tamanho": 3922
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/442.png",
+      "sha256": "ad814a1d5f29a804a278c773d7de316aac54ed7fbde36a857b266ef6eb4470da",
+      "tamanho": 4020
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/445.png",
+      "sha256": "098ab39739941251c7fb1e8e251ded7eab63c579209c2d3959e1eff32bddff71",
+      "tamanho": 4866
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/448.png",
+      "sha256": "d555d3b734e3685d968acd6e1adcc85a70075400e02a77cfcd95ec126bccd730",
+      "tamanho": 3132
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/45.png",
+      "sha256": "e1e15d803accbf7b74fe53a68e5945dcddba326f9bd48921efca23a130643aa8",
+      "tamanho": 3231
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/450.png",
+      "sha256": "82d28624456dacb16f0c59b53045518288aab20021301c1cec09602256539b34",
+      "tamanho": 3832
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/454.png",
+      "sha256": "be47e4194a1053532230e55ad23efd4248213cb7a2102efbc651a17bbdc438a7",
+      "tamanho": 3966
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/460.png",
+      "sha256": "950e74fcf9f17552c2cb7c9e53129f88399c273ce41a82059c9f4c75abdb4ad3",
+      "tamanho": 4185
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/461.png",
+      "sha256": "4ee85ba6d6d3c8830d71d03db67049b31056cea3b950f39cb39ba80ca97e7426",
+      "tamanho": 4002
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/464.png",
+      "sha256": "19538a56cfcdc8f2daf662e5922690edd93625d46140edc5795746178772f04c",
+      "tamanho": 5345
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/470.png",
+      "sha256": "07b9d00de386606c3b49d3e76609099818d7136319ed7079e120674a1b4dd97a",
+      "tamanho": 4095
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/471.png",
+      "sha256": "4333c1a7fad72b77ccab994720e22c2590a43f50a7f9ae82c949228409f49067",
+      "tamanho": 3332
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/472.png",
+      "sha256": "84ca7f74ba87b169b63f02cd410e4e10e4ad3cfd9439c2a7198fd6ef01cb1861",
+      "tamanho": 4023
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/473.png",
+      "sha256": "fc48f121f436c1003cab0ae6ee251dd42d2aadc60a6c025c4bd59d4695d2165c",
+      "tamanho": 4405
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/474.png",
+      "sha256": "77a2ae5abd6e210bb725a72694d222b9f6735fb6399b72ad5d8518f1ae77cbe7",
+      "tamanho": 3144
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/475.png",
+      "sha256": "b180c424f2895b2efd7d46bb9842cde7482fea4adf4d35b211ccb5310d12be63",
+      "tamanho": 2820
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/478.png",
+      "sha256": "0e5b5fe681c97db7e2a94d6a685e03c523f39374e8336ff2f42210e809bc505a",
+      "tamanho": 3956
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/479.png",
+      "sha256": "155def5645edc188886dc2e07e291e4050d99843b63241c219796f00ef7ece05",
+      "tamanho": 2375
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/485.png",
+      "sha256": "4cad8d48d756bc661ad600b5d35b67199fbbb88cc748ad47884426c3a4c264da",
+      "tamanho": 4086
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/486.png",
+      "sha256": "598be78d1e5a696069d53f85e5b84042524c3aa7397fc47ae8bf8e55399a9239",
+      "tamanho": 4913
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/497.png",
+      "sha256": "b26e9a59158c89459a11b9665d3b234abd5c2235ce041af946adc6d369597c10",
+      "tamanho": 4117
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/500.png",
+      "sha256": "bf456c0ca254bff197e316a98c35d5a08df4a441086e380fd8d2335d714a473f",
+      "tamanho": 5197
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/503.png",
+      "sha256": "661869b524249fcea74be1329b8d7723e89cee39733272c5bc04033b2a0b257e",
+      "tamanho": 4104
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/505.png",
+      "sha256": "26bbb001e0de93437f65454e692e2b809ed9503c6be5588a4fb970cffad68bd0",
+      "tamanho": 3022
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/510.png",
+      "sha256": "e09d5e5fe6e478ee80cd006f5fee6da68ccc8744e3c47f2524c26de1573f9da7",
+      "tamanho": 3047
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/512.png",
+      "sha256": "51ce8af6b270a019f5ff74087868c40d283a43eefc2729445e491c86d758d049",
+      "tamanho": 3872
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/514.png",
+      "sha256": "fff4d7324abdae814e073ac9fb083d33507bc752118f0a0cb8f1e9eff1b6e539",
+      "tamanho": 4591
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/516.png",
+      "sha256": "7b71f6f587fd8f1386ed31aa65d2fa86373aa5176f99171c54af95789804922d",
+      "tamanho": 4442
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/518.png",
+      "sha256": "ceb2b937486588fae8c1e88c1bf3484def3564102b414a4c53a3fa3137baf06b",
+      "tamanho": 3695
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/53.png",
+      "sha256": "f1453f00feea98fef04f510429fe76862db60b0bf07a4b79adeaeb8035b1d5d2",
+      "tamanho": 4171
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/530.png",
+      "sha256": "5c7d9684377621258e15de6d2890d8969f44d9e6e190b9bdfde6a07fbf218275",
+      "tamanho": 3097
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/531.png",
+      "sha256": "41c97380c85f25f044c9d356bbe12b3cc77993e5583ea6d3840a8e1d0882a9d9",
+      "tamanho": 3476
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/534.png",
+      "sha256": "2df8aa3969a868448ebaddb39f2cd81096638d982de8ec7cd5a76778d9d48256",
+      "tamanho": 4203
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/545.png",
+      "sha256": "982081fc457ebb76085bdcbb69efd241ee7f9254d8a63a3b0c43bf15833576a5",
+      "tamanho": 3269
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/547.png",
+      "sha256": "ad4f5ff28113d81f29f2bd7bd6099f7d067237efea180649b5fd84f30db9f2e6",
+      "tamanho": 3854
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/553.png",
+      "sha256": "674e9ffac70ba93245d53f42f7a7761ae743e7f06609e85535a4795df059e876",
+      "tamanho": 4636
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/560.png",
+      "sha256": "8985be68688cf8ca34eece9465232e908f6d26a94421cc26cda388b492c94029",
+      "tamanho": 3336
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/563.png",
+      "sha256": "8bedd276b95492c9d39ed6023e18f527382bf9594c0e303f55418a5f0d7de3dc",
+      "tamanho": 3530
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/569.png",
+      "sha256": "a85ecf6637a329de9e6d459ab2391c9c4e3d3d8d6d00fee88c4e684798815040",
+      "tamanho": 4643
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/571.png",
+      "sha256": "402ee9ca9af97d4501e37168fccd58f898d8fdb68fc0e31c3de3010d043e30e7",
+      "tamanho": 3822
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/579.png",
+      "sha256": "6211cb8d5e93f6624c5c9c1b1e4aede1013e02812eab4bd8575fc8e9b2504183",
+      "tamanho": 3344
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/584.png",
+      "sha256": "66b6a142c18ebda1f80120ac0b183ed6528c4a0c76cd55b5a0326e3a147afe6e",
+      "tamanho": 4197
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/587.png",
+      "sha256": "d4e1dc3b55900cd1dfa4cbcb2c86b2fff133093b4b033a5a784219f5c2e8f3be",
+      "tamanho": 3011
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/59.png",
+      "sha256": "6f19ff264dcf652d9881199f81d4379ec10ae91399b06d9e37a8a6b881cd650e",
+      "tamanho": 4973
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/6.png",
+      "sha256": "84c031c1bdda561dab3671866fcabdf574fdc1171bff0754b8ccc98788b4b6f2",
+      "tamanho": 4096
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/604.png",
+      "sha256": "c0791a9fab1b6eaa92851f477568e41c7268ca5c4a7084b470c10e9c52afd786",
+      "tamanho": 4596
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/609.png",
+      "sha256": "37d5b6e271449a13901dfe6209661ad7267a132b05d27a5e877b7bb59b3063c9",
+      "tamanho": 3900
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/614.png",
+      "sha256": "67cb69cd5043d1ef9f723611d6154338ada12a7c76db2fbb58e734475f5d6634",
+      "tamanho": 4155
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/615.png",
+      "sha256": "9a06a6d0267966d2d5ca240f01a6e74a1e2436890bf53c262fee0f37cc701023",
+      "tamanho": 4458
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/618.png",
+      "sha256": "466915874149b64578dd4a86ea60357534a9ca016459978c73d1e69b973da0d0",
+      "tamanho": 2980
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/623.png",
+      "sha256": "f51f6394d316ed46e22addd65464f4e3294680725aabeb485ec227ccbe4792fd",
+      "tamanho": 5985
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/635.png",
+      "sha256": "866d7bc68f63787d8d1206674680c1d74986b5645601fd084d206cd3b76e358a",
+      "tamanho": 4327
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/637.png",
+      "sha256": "be9c89cd52c6f2589e2966fd1479d8c51b15ed0715d086c47de015943529f254",
+      "tamanho": 4265
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/638.png",
+      "sha256": "adcbd3892c0abdfce6afb294247fac871d2ba38d20a4f40f8ba605651c6dbb6d",
+      "tamanho": 3555
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/639.png",
+      "sha256": "cabe453d3ceb3489daaa07654df5f51b26accc89ea7b3f68522041282400445a",
+      "tamanho": 4400
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/640.png",
+      "sha256": "b3e940ef64916477df7d32d6d11c990c91d49ba5cb84847eff06f85a3231fc2e",
+      "tamanho": 3794
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/65.png",
+      "sha256": "8b9d580ea3626f1c5f683f9af0b5a416a63c743f0c02102a08ddfbd8b951b743",
+      "tamanho": 5237
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/652.png",
+      "sha256": "8d69eac0c28457780eae30d99d75881651452258ab7dbebb6d467c5677148a5a",
+      "tamanho": 4773
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/655.png",
+      "sha256": "9d457ead639811fa81e4d75697bde920abd46429b0167e3c7b017e327d45a5c7",
+      "tamanho": 3554
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/658.png",
+      "sha256": "41f0cac0bc7ded7652a43454d63ae81bda4e12ad2e08ec10e073f228a0b0ca78",
+      "tamanho": 3610
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/660.png",
+      "sha256": "8fc1f2ea906218ce0a335c7ce1b15620ab07cececd3b7a2a2d27627922cd7fea",
+      "tamanho": 3617
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/663.png",
+      "sha256": "c8a27700e63a35bfd746ad0ec2c43fccbf49e7c1bb9987decf7305442907832b",
+      "tamanho": 3589
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/666.png",
+      "sha256": "dbcd2db7cac18a9cf2b6f9b206dbf479d4c098441095d6ea35f6d3ba8e006064",
+      "tamanho": 4607
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/668.png",
+      "sha256": "652b77fc4808c15994dbb612de3cb5481bfd501ac7ea257fae04c55b5eff1959",
+      "tamanho": 4345
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/671.png",
+      "sha256": "42ca53790c527271292be9f93cb8b5abc8e1e9b9aae9632c7dd36a9b08f6f4d6",
+      "tamanho": 4212
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/673.png",
+      "sha256": "3b3f2bf092719bdf63bf103f3d2a449d16ceee6b443f16b19c955592e839ba3e",
+      "tamanho": 3810
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/675.png",
+      "sha256": "74fa0d42b67d550862f0d55cd10e411f1c4de09f0ba68487e290de00127720f1",
+      "tamanho": 4171
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/676.png",
+      "sha256": "e8e4a1c76e9b127294eff0410c60436b626d379a47345cd3373148899b12eb8d",
+      "tamanho": 3180
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/678.png",
+      "sha256": "a5f42a28c0675d3d883b7d5a109b088fc62be0a7e57c6c58304b99fd16560c3a",
+      "tamanho": 3571
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/68.png",
+      "sha256": "c9b0036cae34b1a2d4a6b2e4105c10328d1609ab2c09266eb3684f63c7632698",
+      "tamanho": 4617
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/681.png",
+      "sha256": "34f525ca27ba2049d93cc78ed62b6853327588025a080ecb55a9aeb1c7dee451",
+      "tamanho": 3733
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/683.png",
+      "sha256": "87e0ee74bc69989a79e34d55b84e354536521cbe28c84a35c71a51b9e23070ac",
+      "tamanho": 3726
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/685.png",
+      "sha256": "9e5c3af1e486d06539c4b313a1be6c1accbf71311779fa23ac66108d02696ec4",
+      "tamanho": 3412
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/687.png",
+      "sha256": "eb65b921ec51bdb9b613f51d8d5cd1891d1825aafebd1909167d0b4a06d515f5",
+      "tamanho": 4366
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/689.png",
+      "sha256": "246f7ce8cbfb41c294b9ef3b6a162f113d254b6801fb824c33dc26c092ac5a05",
+      "tamanho": 5334
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/691.png",
+      "sha256": "59ebf431f1dd92b3d8bf0e8954ca50849737a93105220c588699f97ee62351d4",
+      "tamanho": 3173
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/693.png",
+      "sha256": "73a1b2f75d828ea788c8a986a6ed74359461d93159be6e6cdfddf6a42a9f2ce3",
+      "tamanho": 3785
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/695.png",
+      "sha256": "b19d376e1e86b5b239adaae193cd4ed39bec0e765718f065ae7fe5e048a531e8",
+      "tamanho": 3107
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/697.png",
+      "sha256": "fe757e58b45b04e1d21237db59fa55a1b46cc85ab31322f30de192d5d464efed",
+      "tamanho": 4777
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/699.png",
+      "sha256": "be089a1db35fa6abdcb12c6f05669c96d8c1e80dba95aa11c3cb767ceacc0822",
+      "tamanho": 3492
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/700.png",
+      "sha256": "2992b1d83f032160534f5ea4fd653757cc5320b83f96a1de7e5a04b023e154eb",
+      "tamanho": 3254
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/701.png",
+      "sha256": "9252ec679c4094e71590446105ee22bb6d81542d7571f1beb6257f0481405e7e",
+      "tamanho": 3353
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/702.png",
+      "sha256": "cbaf81a8e25a11503b0487a68fa8746808a977c71d8ce7c8956c1a5fa998fcdd",
+      "tamanho": 2861
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/706.png",
+      "sha256": "06690298a6f811c739ee33783a7cd5a2392b7a472576f31e4d53478283e3f20d",
+      "tamanho": 3343
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/707.png",
+      "sha256": "68399b5ea484719ab96a33d2f936a81c649f4023b24db16ca02776c92671a1ab",
+      "tamanho": 2773
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/709.png",
+      "sha256": "6ffea12fd11a3915b37e571b08220c919836f75eb90e3f2bac5d6b219f83a8d4",
+      "tamanho": 4373
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/71.png",
+      "sha256": "85726c01d0e4a73813199ca9794b9df4898150ed5a5b5ab27c34fc19a02fc5a4",
+      "tamanho": 3453
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/711.png",
+      "sha256": "37861a1cdd43b65c311e1d031e9d0d1f52ea278a26a59b0bca712322e8def213",
+      "tamanho": 3421
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/713.png",
+      "sha256": "8a72d2451633405384452343cb25f005b1fbdd4df14586d80ab9a95789846a37",
+      "tamanho": 4527
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/715.png",
+      "sha256": "c3b71c99fb63530156929d29df3855f00fe3a1fcf8c9303bcd9fbe7127b1ddc2",
+      "tamanho": 3449
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/724.png",
+      "sha256": "58c3d2b901798dc31d9e2f57a357b308f75e9e8e23e638bdcdc886f9fd127e1d",
+      "tamanho": 4030
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/727.png",
+      "sha256": "43096753969e5ba9fe44c81eb5f6e3b578902715fb88278ee24073badfd63c30",
+      "tamanho": 3628
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/730.png",
+      "sha256": "480e1b827a89f847e6ad35adf09c66f0a34d9107deaa30719a9ccacf22460dfd",
+      "tamanho": 4098
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/733.png",
+      "sha256": "d21f1dbc1863fc2e8b651ef2166d0e72933c8f7f4a63fcb82e66b19b7b550066",
+      "tamanho": 3369
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/740.png",
+      "sha256": "c1dc809ba90a841b5a6b2369bca735b048ca7cc725df7a32e12fb33cb5839f79",
+      "tamanho": 3794
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/745.png",
+      "sha256": "de0c75980dcc0833403fd30d02b5c055f0340f987165afde52b96e9f3da0a54e",
+      "tamanho": 3574
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/748.png",
+      "sha256": "5fd915b316d0e246577775a28ed1bd1153a5ad8aa643e2a528f4b218e8fa9506",
+      "tamanho": 3840
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/750.png",
+      "sha256": "e85a8b9a75dc75ff88e4e98c5a1a0ddc4befad82e7411576f34d8cb27afa99f7",
+      "tamanho": 4075
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/752.png",
+      "sha256": "fb283389dcedc09006ebf841ce84856769f881a0de49f5057b764abecddd5d71",
+      "tamanho": 4369
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/758.png",
+      "sha256": "4fb1ef2b5617671219218f46e78972fcd68c1d2d0b1c382dd3377b830fff216c",
+      "tamanho": 3191
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/763.png",
+      "sha256": "751174bd162ac9c78c09a059e671fb52cb475af53839bed72477f75777d784f4",
+      "tamanho": 3819
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/765.png",
+      "sha256": "5c12d8dc81905e2208ef4bfe5cc47e66e2619f9715f6930b38ce8834993bd59b",
+      "tamanho": 4458
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/766.png",
+      "sha256": "f1203e9acb5ee89aea1125e72e05d0ea1eacb31479e632a0fa072a2a1b4ba2cf",
+      "tamanho": 4227
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/768.png",
+      "sha256": "7607ce0166c080ab4c6394f253d69c0e9eacd4972637c7e3697bb9076324ba25",
+      "tamanho": 6040
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/778.png",
+      "sha256": "c46a9c2c0ec952c165c3060486cd793fcb7dadbbe0b94210a8958548a23f9333",
+      "tamanho": 2595
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/780.png",
+      "sha256": "8ad6c53a6b55d1d2dfcf2ac49ec058b4a0878648acfa16f2d4ddba7516a6dc4a",
+      "tamanho": 4096
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/784.png",
+      "sha256": "2abd82e5838c8f87a21ff502042616b60fb84d35499353047d10b445a697a027",
+      "tamanho": 5073
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/80.png",
+      "sha256": "bd79df22c0063d6ef2cbdbf20a402b259f4221394b128c3eb70de9ebd8deab52",
+      "tamanho": 4499
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/812.png",
+      "sha256": "9df967ac2b531d7b1b42cc4dc19be5a53cd1e4e5142c9d8ff8c9b582f8fc6fa4",
+      "tamanho": 4428
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/815.png",
+      "sha256": "8ca8e2e34428ca86e312d0fce88a85dcc4522d113c0df8c02fba2396117241a2",
+      "tamanho": 3404
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/818.png",
+      "sha256": "591ab28a4f84b9ef89afb8c55c0fff2d51b00da7cc7ec9c03e38c70067ad20f1",
+      "tamanho": 2848
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/823.png",
+      "sha256": "511ea7e4259add773755719585457a081229cf1740c772c84ff573a7df0fb66e",
+      "tamanho": 3205
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/828.png",
+      "sha256": "1ad5f44b7b409080c72fd210de7f00471b6ff60785fc9a1834e38ef18a4d5c18",
+      "tamanho": 3054
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/83.png",
+      "sha256": "612f438b7bf073db203220dd699c074999b829cf6c470746fe1dd96616676c06",
+      "tamanho": 3483
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/841.png",
+      "sha256": "bfed8ce994bcb9a9235a019488af19f1eb3a3e0b5f9384b36183241744f5bf90",
+      "tamanho": 3033
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/842.png",
+      "sha256": "82dfd522223436a68de02eb8e4c24a6af8ee33415a242c778203ae4fcf11d295",
+      "tamanho": 3104
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/844.png",
+      "sha256": "3e35dd96035bd12a151a10cdea3840f641193eb293946c61491af954b59d7424",
+      "tamanho": 4065
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/849.png",
+      "sha256": "1c99509ede1c1702c0d123a5ef5c1c350fa92a65e6a3b11d0a40b373815c241c",
+      "tamanho": 3336
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/853.png",
+      "sha256": "5eaa22d78117a3b18b72a1a6cd63517bbb5734c9975a42417b4c2c2cd05dbb86",
+      "tamanho": 3867
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/855.png",
+      "sha256": "5721f2f8602df9638f943641214648c723ec53cb9f1d44dd8afc642c044d708a",
+      "tamanho": 3661
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/858.png",
+      "sha256": "921cec5020ea6f0d9d6eb6cb5743e705dd8782138b16bd2fa09e5e381e1bb043",
+      "tamanho": 3180
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/861.png",
+      "sha256": "2a2aa4637bc101e0699ea689130fc90654b7410b108e2eaf261b0263215c5938",
+      "tamanho": 4039
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/863.png",
+      "sha256": "106702d4498d38998ada0a5b6b04d67e99d793768ddca52c8acefad7f541a738",
+      "tamanho": 3544
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/865.png",
+      "sha256": "4f306d29f5ca62b8b0e6e35f2dda30f9240548caabcff64884de4c6f89696bd1",
+      "tamanho": 3205
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/866.png",
+      "sha256": "ac95ec46485d9755e074ee36725366fcc770dfc07412b2caa4ea97a2fa2a534d",
+      "tamanho": 4315
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/867.png",
+      "sha256": "7c7ad5205aa42348324c72cb1179a66dc45f06f283f747c3a27cead7bc554ec7",
+      "tamanho": 4014
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/869.png",
+      "sha256": "21c43404cffe979e239cd6f3237274783e59b0df0fa6abd03ea4abee5c4acf68",
+      "tamanho": 3115
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/870.png",
+      "sha256": "11b276fb74fc232a256dd2d34559a08acc84a4693bc67640c5f674cc557624ff",
+      "tamanho": 3882
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/871.png",
+      "sha256": "906efdf832d0203058997c7fa96b66fa2be4ba9e14fbd6e132158f931f2432de",
+      "tamanho": 2318
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/876.png",
+      "sha256": "bf5ff5f82464b442fbea04eee7f54700a3ff8e555de93e8dddc38508cea5b320",
+      "tamanho": 2886
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/877.png",
+      "sha256": "b1f2c00f33ee3dab741b6e7125830aeda7614c3d09a533f2d82edc36026fdd83",
+      "tamanho": 2695
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/887.png",
+      "sha256": "592270ada7784f7d3101bc9be722e297dc464656b545ce73db3a671ff6e745d1",
+      "tamanho": 4019
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/894.png",
+      "sha256": "9ff839b9404d953ea431e13b1b90e31b6161df736040934c5a6234c09650d8c9",
+      "tamanho": 3440
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/895.png",
+      "sha256": "6062f96a1a08ca3ae888a1fa57c2fb277a9ff68cd51af00208af90bdf36a9ef3",
+      "tamanho": 3336
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/899.png",
+      "sha256": "660cdaeec65451b1c2796ba38e9745c1ac1f98e1170cc760cf3705a8a41c2504",
+      "tamanho": 3377
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/9.png",
+      "sha256": "5af601da63b1ac0ea30b4dba6a4c0334970bbeef6a8e7400bcb6639833191d88",
+      "tamanho": 4803
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/900.png",
+      "sha256": "3d434da816f080d6ff1eb301d123272c4ffc6e26a3b6ac31bc018bf196cf822d",
+      "tamanho": 3331
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/902.png",
+      "sha256": "97f5278e4b3b6f3292d0e4d0f46a50b7530f37a3ee02ccef7af854f309303fc2",
+      "tamanho": 4751
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/903.png",
+      "sha256": "3187ebe8b53e7eda925ffa680f8e8b36309691997589e21e2beeecdb9ba6f592",
+      "tamanho": 3522
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/904.png",
+      "sha256": "6aecb8f914fe6047d15378a60bf4a744fe992bc3a449ffbd7d504b7c046edeb8",
+      "tamanho": 3379
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/908.png",
+      "sha256": "363086278304949902ca4a2937af4c47b259abbc66787402e3ebc2d2ac7394b8",
+      "tamanho": 3614
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/911.png",
+      "sha256": "fb418ed32ee3e6daac81389359469d5836c7f37ec23ac04a16f5ea8d50741551",
+      "tamanho": 4455
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/914.png",
+      "sha256": "138a2726a00a542281b0c1fc33b7a2dcfad829b87d2cd7c57da44dfff4e79631",
+      "tamanho": 4451
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/923.png",
+      "sha256": "28718929e7de4c1f6755e1d22bd6796485f92acaf136c6b5bf8bee75ed9f1076",
+      "tamanho": 3521
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/925.png",
+      "sha256": "4174eadee9bca19712b4b34ec24639c84e4a4da7c090b07a19c3f1e6c4487878",
+      "tamanho": 2405
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/930.png",
+      "sha256": "1c971cd313263750417fa8276bdfb492bd7df86c36eba9f09c3e94ef161b952b",
+      "tamanho": 3994
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/931.png",
+      "sha256": "f1f394d7287f39f9b67a66993ee9d2e6e183ea1738215ad923467ae0078f03a8",
+      "tamanho": 3055
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/934.png",
+      "sha256": "b6d47e2ff43ed81fae3b06beeb14d4ccabf58af823e000bf825a8bcb365515ca",
+      "tamanho": 4470
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/936.png",
+      "sha256": "3b1f1756c854006fa3ee83f67f389a8568966b94a44752580a8fc612af2be1f0",
+      "tamanho": 3525
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/937.png",
+      "sha256": "b3bb692e3776b3ed0f66c44a7486c2d567d61ab89863c6e5200dd9a47d367d8e",
+      "tamanho": 3388
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/939.png",
+      "sha256": "9c0cb281b3ca7235c319ca84b0dc59f8e7da1b4dda9d5f6e5b4b1a5ba149b39d",
+      "tamanho": 3780
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/94.png",
+      "sha256": "a7644fc15e4b6d0684ca572cb3de883845d7519848e64cdbdeb41457f26602ad",
+      "tamanho": 3441
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/943.png",
+      "sha256": "ff74f43db9e304fa6f682d21970e7dcb650f39acd15f5ca606ddc41c3b23a9f0",
+      "tamanho": 3743
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/945.png",
+      "sha256": "c51a0d3b8da78714467f7ed91f8db171edc5c158553806a2c31bb38cc529bef3",
+      "tamanho": 3679
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/952.png",
+      "sha256": "df75306fdf3b361e66db3ebc7c319c698c914feb3fa99778c104e2a54dd3b72f",
+      "tamanho": 4063
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/956.png",
+      "sha256": "fc0d7452e8ecfd7d172121490bed4811087ca56a47266802bed5a0486e024568",
+      "tamanho": 4324
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/959.png",
+      "sha256": "340d49eb8b0047f2df2fdf2342b9c387625853d44b38a74c48fc5bc18cf6c11e",
+      "tamanho": 4911
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/964.png",
+      "sha256": "51dc5cd249d898bdd87a1d0db4135adbded1045d63e271623de3a79576cdbce5",
+      "tamanho": 3608
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/968.png",
+      "sha256": "cb33fb86e1fbe61157ae85f9b502503c22bd45beb3f122925bea2279f4bca425",
+      "tamanho": 4028
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/970.png",
+      "sha256": "5ea0c45e8d4a4cb97bc475840a72b6ecad88d003520888d7397c810852fe2c5f",
+      "tamanho": 3035
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/972.png",
+      "sha256": "452d8bba0e5eb181e9b94c4d7304d64d9d229ebd9aae0a82c4c48236b87cacbf",
+      "tamanho": 4658
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/973.png",
+      "sha256": "7de2b329bbd0fce0fa5035fbdf67984146dd79697cb60f39843c2841ee65b873",
+      "tamanho": 2363
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/977.png",
+      "sha256": "ca1d56d7eab5de150051c427e85247e70504232dcfe9ba61a97b903f18f1bd5b",
+      "tamanho": 3827
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/978.png",
+      "sha256": "0af2138ff9d8fc0d1090de8a7e4dfdd5a658bc5188bdbea74068542c1a5a6911",
+      "tamanho": 2973
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/979.png",
+      "sha256": "1d2ec6c0860e894191c56f9b6b5406dedc82372e0865ed2be2f25fba02065c4f",
+      "tamanho": 4443
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/981.png",
+      "sha256": "bd4ae21400a7ade890b222e0a93975e63c7f76c4b5d6b0ea4f9c3659191e0b9d",
+      "tamanho": 3252
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/983.png",
+      "sha256": "7c2ff79f02090796675fa55da20a89d4365906bbebbf2ff1dcb11fe696976eb3",
+      "tamanho": 3937
+    },
+    {
+      "caminho": "jogo/img/moeda-icones/998.png",
+      "sha256": "902b4a9a6fbd0aecb997222627829e3c843fa88e574c51592ab3bf488cebacb4",
+      "tamanho": 3850
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th-c.jpg",
+      "sha256": "fffd5aede69489fb704ba676412a0eecf3f1c4f42fb45eceb71465f1360bcbf7",
+      "tamanho": 95518
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th.de.jpg",
+      "sha256": "11d95031572cc1d4258ef312b76c0fb4e4647c96a8a9941b27e631c744f448d4",
+      "tamanho": 69343
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th.es.jpg",
+      "sha256": "1c4604aa5b3a89b1fa4887bdf5d4e46f8e081ae4868e08a71b314494b7d41b20",
+      "tamanho": 48219
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th.fr.jpg",
+      "sha256": "076258c94222d4f2b7742c7c5bbd264b4912ffdd64b19f2e5d4ee3c81d3e093d",
+      "tamanho": 74373
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th.it.jpg",
+      "sha256": "81dc28f2f7633c29bba899d757c6ad130d5504e3f77d96f4971d7acc5b941bd0",
+      "tamanho": 79243
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th.jpg",
+      "sha256": "5f55b4fbbdf4f22ee1557f78bfc332b57c7c09d69ba77379cf495abfcd9f58fa",
+      "tamanho": 70132
+    },
+    {
+      "caminho": "jogo/img/pacotes/30th.pt-BR.jpg",
+      "sha256": "a8fc1158442501176a799491af327a513e0866a7f98a61170d0db967d939e03c",
+      "tamanho": 76925
+    },
+    {
+      "caminho": "jogo/img/pacotes/FONTES.md",
+      "sha256": "a4c4214570fadeaab0b940a427594ae0af9a794f6ca5118a260f6067ff16a34d",
+      "tamanho": 33214
+    },
+    {
+      "caminho": "jogo/img/pacotes/me01.de.jpg",
+      "sha256": "22cf5ff9667a8814a10210d4152217b9f887f78a637d7f193ba7d6b269f8ce8d",
+      "tamanho": 106128
+    },
+    {
+      "caminho": "jogo/img/pacotes/me01.es.jpg",
+      "sha256": "7cb0b169f4ed5614915c3d92d988145bb1a96f40a7cf90e8b47e874f55ed0587",
+      "tamanho": 63278
+    },
+    {
+      "caminho": "jogo/img/pacotes/me01.fr.jpg",
+      "sha256": "dc85bfcd287e5cf363ce959cde8da3032f512e735463893de25886154d47b4b3",
+      "tamanho": 41999
+    },
+    {
+      "caminho": "jogo/img/pacotes/me01.it.jpg",
+      "sha256": "c62d688a1bef2e48a06bc829f5a9a7a58044dd8ea4b82c25d8a24e2837520975",
+      "tamanho": 105787
+    },
+    {
+      "caminho": "jogo/img/pacotes/me01.jpg",
+      "sha256": "e12b1117a6ffe619d4d09f13875388da4429c9ca2a82310767e88436a19a9e63",
+      "tamanho": 102886
+    },
+    {
+      "caminho": "jogo/img/pacotes/me01.pt-BR.jpg",
+      "sha256": "95aa81d04bd43a429891c3c0c2f4fa97eedda5b65f68582ff2bbab056bc487c6",
+      "tamanho": 107391
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.5.de.jpg",
+      "sha256": "768bf767c64a8302f44121d23532158f31cc85ceddc14c63dbd204d46f00244a",
+      "tamanho": 112086
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.5.es.jpg",
+      "sha256": "ac26a1b5f013d46da534fa8a1cc5b4adedd7d931eafb64e980c15d6eb5883b4d",
+      "tamanho": 35866
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.5.fr.jpg",
+      "sha256": "06c5200b53cb27dfee44f063fd4992ba981da80fa722a43520379f5606c07314",
+      "tamanho": 30971
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.5.it.jpg",
+      "sha256": "67381e01bccda0f52d1d0f1672764283ac398a3e012669afee9db0bf7bc34b10",
+      "tamanho": 113187
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.5.jpg",
+      "sha256": "7c3dcf7b69ee972625b5853803b02cd2e91c1a118c3a1dbbfdaff9c808a5a6ef",
+      "tamanho": 114450
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.5.pt-BR.jpg",
+      "sha256": "92c2c8e1d53c45f31fe006eb84b752253abc933627dd3b1b52556bbb3ca58b4d",
+      "tamanho": 112268
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.de.jpg",
+      "sha256": "da3a96f522ffd60dd3fe176f49cd8dacdb5a0d284ea32bc8f965a5b220287adc",
+      "tamanho": 91358
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.es.jpg",
+      "sha256": "b2bb601d50ec9fd6450d3585d8289258a365361619e629a915289c42e0164863",
+      "tamanho": 40403
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.fr.jpg",
+      "sha256": "0d5aca3204ab851546652c5fcebccd49b6c0faae130772536e3bad8a20c17e24",
+      "tamanho": 92720
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.it.jpg",
+      "sha256": "5982ec248924de007fe29a37e821d8e203d9e7aafdbac078e09830ab722f3724",
+      "tamanho": 92925
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.jpg",
+      "sha256": "39566718ac144b94b720ee7ba82d3e820d2bf6e3fb63badc97eec0cbe24a6401",
+      "tamanho": 98277
+    },
+    {
+      "caminho": "jogo/img/pacotes/me02.pt-BR.jpg",
+      "sha256": "72e8b51ad76ee940558e26cbad22923ea6a18103c6f80c13afb8e587f48fa09b",
+      "tamanho": 100993
+    },
+    {
+      "caminho": "jogo/img/pacotes/me03.de.jpg",
+      "sha256": "dd82ece9c65724440450ccb40c53159069ca5440975202b8fd6289930c844eb0",
+      "tamanho": 97666
+    },
+    {
+      "caminho": "jogo/img/pacotes/me03.es.jpg",
+      "sha256": "fb99db2c4945cf38bc02cd7042bc5f4a09b35d0742ebf924e7aef50824d0dc23",
+      "tamanho": 17793
+    },
+    {
+      "caminho": "jogo/img/pacotes/me03.fr.jpg",
+      "sha256": "3674526be5546fa278dbf6b32eea22954e6d7533a02fb55297f62dd16a4089f4",
+      "tamanho": 31911
+    },
+    {
+      "caminho": "jogo/img/pacotes/me03.it.jpg",
+      "sha256": "733126771d230c641c8baee5ae30119a8eeb523a27cb3d74c7fb7bb1451fda12",
+      "tamanho": 97498
+    },
+    {
+      "caminho": "jogo/img/pacotes/me03.jpg",
+      "sha256": "cd80323934b1e4d7b5cd0406a8cca332544a0a492cd3c9c52c75754ccc1e48f2",
+      "tamanho": 91799
+    },
+    {
+      "caminho": "jogo/img/pacotes/me03.pt-BR.jpg",
+      "sha256": "9f01f924ddf6170327e10216e07ff2343a40b51d611b3131c445cc91a90b6c2d",
+      "tamanho": 97062
+    },
+    {
+      "caminho": "jogo/img/pacotes/me04.de.jpg",
+      "sha256": "869992675f395f47e073655f4871e7d217026fe18c27b83ff1655e284250dfe7",
+      "tamanho": 109662
+    },
+    {
+      "caminho": "jogo/img/pacotes/me04.es.jpg",
+      "sha256": "a1111e18503b83d129be6fa9b39a268402a24dbe4503e081f7d8393ce99f3382",
+      "tamanho": 108351
+    },
+    {
+      "caminho": "jogo/img/pacotes/me04.fr.jpg",
+      "sha256": "ae4db7e83df9a98d47cf9f8016111c290ad6e942e8fa4e726de1350ee0eae776",
+      "tamanho": 69572
+    },
+    {
+      "caminho": "jogo/img/pacotes/me04.it.jpg",
+      "sha256": "0adc175ed4b9a3911339c29e5ea0de5a504c03ff96bb4645e6f3448fefaacf60",
+      "tamanho": 111226
+    },
+    {
+      "caminho": "jogo/img/pacotes/me04.jpg",
+      "sha256": "0e7c6fadf96c9a5535853496d8ddac2a2e6eeb2cf52f4e0fd7d3cc4fb452e183",
+      "tamanho": 113101
+    },
+    {
+      "caminho": "jogo/img/pacotes/me04.pt-BR.jpg",
+      "sha256": "59ece948bdeac4a5bde25f57a48c0cf477aa2e28b17b80c98dc0101a7081055c",
+      "tamanho": 109686
+    },
+    {
+      "caminho": "jogo/img/pacotes/me05.de.jpg",
+      "sha256": "277e6f72ff89474b65a60a4cb773bfa6a85d298564d70755ec2fd797e7bef9c1",
+      "tamanho": 109996
+    },
+    {
+      "caminho": "jogo/img/pacotes/me05.es.jpg",
+      "sha256": "48f709ed8aa0f2b021b4029717099791c91eb8458fd7c5c9aaf79d9600ff6643",
+      "tamanho": 38861
+    },
+    {
+      "caminho": "jogo/img/pacotes/me05.fr.jpg",
+      "sha256": "70758029c5aa5352733494bb1e63718dd2d2fa8c3597674864acae19126cb3c2",
+      "tamanho": 85568
+    },
+    {
+      "caminho": "jogo/img/pacotes/me05.it.jpg",
+      "sha256": "e3c2628410ee0845badc3565ace8652c88c7605aff4a03e953495bb07a50083c",
+      "tamanho": 109743
+    },
+    {
+      "caminho": "jogo/img/pacotes/me05.jpg",
+      "sha256": "11e689c1c40da9c81c2736c6a860d71b9a0fe2ad99b07244cca6f4289c3f855a",
+      "tamanho": 104995
+    },
+    {
+      "caminho": "jogo/img/pacotes/me05.pt-BR.jpg",
+      "sha256": "bbfd77e7c4dbdb4fc30e9c7fd9ad060a71cd74ce779eef87f3905cdf11a3510e",
+      "tamanho": 102790
+    },
+    {
+      "caminho": "jogo/img/pacotes/me06.de.jpg",
+      "sha256": "731415c08e515b1be05e2757c20fa4bc257f21c941ea92686d11c63ba77ebec9",
+      "tamanho": 102179
+    },
+    {
+      "caminho": "jogo/img/pacotes/me06.es.jpg",
+      "sha256": "d0b69c0ed9627448db75d9329becaac7b6aad639a2881344bbba418aef50fcf7",
+      "tamanho": 73332
+    },
+    {
+      "caminho": "jogo/img/pacotes/me06.fr.jpg",
+      "sha256": "eb886716509023694a4b28951447dc893ed129c984ad8b598bfbefd19a05bb64",
+      "tamanho": 90900
+    },
+    {
+      "caminho": "jogo/img/pacotes/me06.it.jpg",
+      "sha256": "7ed882aaa150de8392c87b9dd365390b5870741ee182d8d527889c369064a0ce",
+      "tamanho": 94628
+    },
+    {
+      "caminho": "jogo/img/pacotes/me06.jpg",
+      "sha256": "a8dc5fb74c2fb373c8fbb1e932419915eee571b97223b99a22728af413b705eb",
+      "tamanho": 98028
+    },
+    {
+      "caminho": "jogo/img/pacotes/me06.pt-BR.jpg",
+      "sha256": "c8bf313ace0db70c35ffe0bb451cfa54cd4b6f2c1d4e12f1b3e1a666e7e6db32",
+      "tamanho": 96419
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv05.de.jpg",
+      "sha256": "52507f9583f7ebda2b6fbc5a5cb8fe44cbd58b90d0818bfa73c3f79ccc0ae9cd",
+      "tamanho": 91611
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv05.es.jpg",
+      "sha256": "d251a51c5740aa97ca2c4cf4b88c4593a74af7b7e6d31e9f36606207f07faf0d",
+      "tamanho": 85709
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv05.fr.jpg",
+      "sha256": "d6cece8f606d260b62e7f9169b51fdc160ef147b273cbe02d5697e4d35a32abf",
+      "tamanho": 97029
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv05.it.jpg",
+      "sha256": "059429b77c0e9e0c426dff774d2d280b23fe1891b52d0e3a232f023e878366d9",
+      "tamanho": 87209
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv05.jpg",
+      "sha256": "bb7b84c2dc6f30c303b5787d09cc37d154531d6601e8cad5269538250dc92d15",
+      "tamanho": 87348
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv05.pt-BR.jpg",
+      "sha256": "83ec18660d9b8d870aeeaeb0c33884163faa8e7cb85313ea2a356820ecbdbf5b",
+      "tamanho": 104247
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.5.de.jpg",
+      "sha256": "13cbd09e72d6a5d81743f079bd497b649eb69c3517ea5191a0b280967ede8642",
+      "tamanho": 95769
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.5.es.jpg",
+      "sha256": "250312508a11b88d908e8704e5204dee54d6982fd8ce5ab1a1b97e84fcb857e7",
+      "tamanho": 103727
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.5.fr.jpg",
+      "sha256": "eeb5cafae25c147421f128a626e6d7a028b47c1824f0ccbdf67bf359434dbfb8",
+      "tamanho": 97286
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.5.it.jpg",
+      "sha256": "ee4085bc6e7775459c19f6d099b764c744e2637de1b44b1dd87a15c2b9e3165d",
+      "tamanho": 98639
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.5.jpg",
+      "sha256": "be34e2e587e368d94a1f2a21070b29137b72d092380a9bb5e80783965c4501c7",
+      "tamanho": 101110
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.5.pt-BR.jpg",
+      "sha256": "4fdf0e592ec5f4bb409a6a84c6a89c1448ea02e6a1b796ae6d1eb0911ab68c78",
+      "tamanho": 89770
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.de.jpg",
+      "sha256": "deb4db13caa5383c765175544ab616650e9e7ae0385df0fc987023b4a518a5c0",
+      "tamanho": 109238
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.es.jpg",
+      "sha256": "310cfd918117859c5ae926a0d470497934cf76199121edf0bed9311db9b86ed2",
+      "tamanho": 38586
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.fr.jpg",
+      "sha256": "2e77b39a42f407a9df2853edc3519a331829449e072067c15723bad44dc78174",
+      "tamanho": 38699
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.it.jpg",
+      "sha256": "46a09a1f4cc835230e3f12cde89bb96450a23b78ad146c58f3cf04afbc7bd46d",
+      "tamanho": 125872
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.jpg",
+      "sha256": "7193702b464e3097f6b0cdf05533e72a8434abb8689e33a3c95cdcac66dfbe67",
+      "tamanho": 125005
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv06.pt-BR.jpg",
+      "sha256": "a98a473ca087f0757f2af70041d6c948b21442893e4961639fc89b790c58f1bf",
+      "tamanho": 116414
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv07.de.jpg",
+      "sha256": "34173d53bc54a9fb5dacbb0ba757ee142152ffc323c47763bd082be4847f08d2",
+      "tamanho": 120283
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv07.es.jpg",
+      "sha256": "ead873eb91929411f3d747cb53ece141dec5952fc9ed4134e3634a4fc639a9f2",
+      "tamanho": 118812
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv07.fr.jpg",
+      "sha256": "504e8d385d79fad64c8b39f48bc246738a1deb69143597d5593684c88f17e4c6",
+      "tamanho": 44962
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv07.it.jpg",
+      "sha256": "fbe7dc297cb5dcc99fab2e56acd2d72c0005f90be5d9b367c2549e606516a16e",
+      "tamanho": 112782
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv07.jpg",
+      "sha256": "1c9c6d1fd23fdd653c0e71f43804c1d07007d76c8b5b5dad7a777948fba78932",
+      "tamanho": 120505
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv07.pt-BR.jpg",
+      "sha256": "662028747d997c7de15f6fc807d51608aa73878c741ddf8b6df6c84f6d74e68e",
+      "tamanho": 127784
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.5.de.jpg",
+      "sha256": "0dcd39b6e7a3db6e573ef67747df10a1cc3d22ae6b7350e2177c181ad504f7ea",
+      "tamanho": 122569
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.5.es.jpg",
+      "sha256": "bf5eb2b83d407feff5736c6405ea652c90d98e3215e559c6aecb4030628b6832",
+      "tamanho": 104277
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.5.fr.jpg",
+      "sha256": "97a14387fa2b2cf13d691baff1f571d11d5a786170948ba54c2d01a9a8672751",
+      "tamanho": 106575
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.5.it.jpg",
+      "sha256": "f3a4aa206fd7fd29d9cd1a46d0016d8edf5fee6f3e78d8f3e56f9ae9f7af28cf",
+      "tamanho": 140595
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.5.jpg",
+      "sha256": "17c4f7483c4d5ef68745de1bc8874590a652c590813266c481372f5e50b06a67",
+      "tamanho": 108154
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.5.pt-BR.jpg",
+      "sha256": "fa1b9dc9c1acd555a3b266ef9b72dc03d3c7087e14741bc6e1887799800e1a6b",
+      "tamanho": 123232
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.de.jpg",
+      "sha256": "733b7b228552c1b6e152b9078a3ac072ccd940a12b30f39694f303ffc8ba08c8",
+      "tamanho": 97777
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.es.jpg",
+      "sha256": "bf2ce42c8f40593d586a9d6bf6893bff52afdafc8060c038507ee133b855d857",
+      "tamanho": 61795
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.fr.jpg",
+      "sha256": "601ab3689dd6c8dd3dfc64aa079b2cd7f7b7002b6f513cfa0431dd18bda5c01a",
+      "tamanho": 33389
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.it.jpg",
+      "sha256": "e5f2a78df22079d223e7e58f7c1f255a1c041043f5fece8f7be76091fa2b974f",
+      "tamanho": 116824
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.jpg",
+      "sha256": "ceec21a710d6058a1d222ea6356d914845936fad4bc5bd72ac17fa9292b520e5",
+      "tamanho": 114319
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv08.pt-BR.jpg",
+      "sha256": "15bb4aefa439a00cbf4ec9eb9857af87612201174cbe57b6aa6b40840e937174",
+      "tamanho": 116391
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv09.de.jpg",
+      "sha256": "861111e0b3afb876126e9a51f415c7fe6d0716029519b1a5fd879b7e3cd30c37",
+      "tamanho": 116402
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv09.es.jpg",
+      "sha256": "01f65fb29b30b8da7c0488215837b8754dd4d08c57655521f3e85b6442bda79a",
+      "tamanho": 38368
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv09.fr.jpg",
+      "sha256": "a002f3188d2e3816618ea635149e0301e4ca82b90d443ec72a2f32fd907dec5c",
+      "tamanho": 107063
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv09.it.jpg",
+      "sha256": "01a789695fff9e224cea488ddfc9e3296ce900cb72d3299be425238e242c5d15",
+      "tamanho": 119046
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv09.jpg",
+      "sha256": "416020864df5df869cdc56eb2a03a3e98d07b51458dae81d75b971db5c75cdc6",
+      "tamanho": 118110
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv09.pt-BR.jpg",
+      "sha256": "f822cbed7d5bda07e2719928f51aa82488e7a3963e577355efb10fc315b2a6f3",
+      "tamanho": 113323
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5b.de.jpg",
+      "sha256": "fb6f8a6bfa7187dae4580902e8042fa7b03a4065015381ddbe8f129480d6ce3e",
+      "tamanho": 103724
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5b.es.jpg",
+      "sha256": "70fd7e846e10e45aadae15026a4d44c059e756d5e0f3234ac4229cf9a03c682b",
+      "tamanho": 101660
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5b.fr.jpg",
+      "sha256": "fc47250623b01547828fc9f35a6ddfaf6fbbd597464aacb0a246a60e1615ad99",
+      "tamanho": 97546
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5b.it.jpg",
+      "sha256": "333968bbd040a94362e396d3fe0e21731240c494103a4b805295243ed3da3059",
+      "tamanho": 103683
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5b.jpg",
+      "sha256": "4ff4c3dc58e5ce4ed86336c3e7352e9651d8b5f9789cd2fba0bf7cadddbde2b6",
+      "tamanho": 101058
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5b.pt-BR.jpg",
+      "sha256": "5b1678855c0bc44e7bc9c22f34e0aea55f92d950d75489bcc5716ecb5257911f",
+      "tamanho": 101926
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5w.de.jpg",
+      "sha256": "5a82ae4aa85261a5979c6175135ad2abdefcc36123fc3d94719ba59113461ebf",
+      "tamanho": 96110
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5w.es.jpg",
+      "sha256": "455492d30c965b1c793a32ca6ed4eb60b018b73f9ee557a73f49ca86738e58a9",
+      "tamanho": 95164
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5w.fr.jpg",
+      "sha256": "180bf92178a97c535107258c353c90fe926a5f52aec1da6564ed8a4ecb62a09a",
+      "tamanho": 50461
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5w.it.jpg",
+      "sha256": "f11d01a3811c98e2bcb9eee6362af570817ddbc33cf48f6ef226bd435598dd73",
+      "tamanho": 94472
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5w.jpg",
+      "sha256": "84b805f27e3aafb6f48f2e84c6fbb3596edf0c154ce4b276d3209a14a4dfe5ec",
+      "tamanho": 86703
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.5w.pt-BR.jpg",
+      "sha256": "1682d04c7e095b822c5dc54ecd111aea75b79db2333e9741d15a2e9895735349",
+      "tamanho": 95552
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.de.jpg",
+      "sha256": "8ad1f80b129698d5bad3af8adc2f78ea8154fd30b0fc55337e24426b8bfbfb02",
+      "tamanho": 89830
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.es.jpg",
+      "sha256": "9a00cf3ace3736ec9aa431e75faa39975689cb34acd3a9c1237bc3dfd6e9fd04",
+      "tamanho": 86084
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.fr.jpg",
+      "sha256": "dd01dfbbcce12e2aebf18ca9cdcc184dc8b47cf45675b87db5723790096932aa",
+      "tamanho": 63286
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.it.jpg",
+      "sha256": "75d38e7f3483945ffd8d2c93267acbb3db2881241648a88c0bd0e2be661e5c74",
+      "tamanho": 100107
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.jpg",
+      "sha256": "1eb1ed983983402d9136ca3e0c78f52da71b497559eccfd0b557308c7ba60318",
+      "tamanho": 99819
+    },
+    {
+      "caminho": "jogo/img/pacotes/sv10.pt-BR.jpg",
+      "sha256": "f46329ce1a6c16d5bdee76de7b0297321c87312c4cca005d9ac4c49810cd5924",
+      "tamanho": 91401
+    },
+    {
+      "caminho": "jogo/img/verso-carta.jpg",
+      "sha256": "6488ddc6cf20a303a02b50d7391eb653f12f94a3b5b185a7eb1362288de974b7",
+      "tamanho": 23538
+    },
+    {
+      "caminho": "jogo/index.html",
+      "sha256": "dc6c2c9f335d081f26f7cd9309db25ff0ae1e743401d029e6ca06f9384155019",
+      "tamanho": 1948
+    },
+    {
+      "caminho": "jogo/js/core/ai.js",
+      "sha256": "06c6861286625133650ce235f16c7bf5c7f99b4f4f7a4d43ec318fd8e6f0cb97",
+      "tamanho": 129727
+    },
+    {
+      "caminho": "jogo/js/core/animacao-pilhas.js",
+      "sha256": "c7fdc11a31c50fd40e3c4ac1b28c1b3a243a7731405b6fe50a60de92a190b3ee",
+      "tamanho": 1035
+    },
+    {
+      "caminho": "jogo/js/core/apresentacao-moedas.js",
+      "sha256": "1805987d3b51d300c9e521df19e1628474d2b809d062023685fbc80805502afb",
+      "tamanho": 3706
+    },
+    {
+      "caminho": "jogo/js/core/autodeck.js",
+      "sha256": "b11b4b3c654a97e9895173b50a09816c86c6989a0cd0c03db69b23900886b8e1",
+      "tamanho": 30789
+    },
+    {
+      "caminho": "jogo/js/core/battle.js",
+      "sha256": "1a00794eea1065c3cf42f65aa934d452e75bb196704c5333120a82765ae591cb",
+      "tamanho": 721715
+    },
+    {
+      "caminho": "jogo/js/core/coin.js",
+      "sha256": "36edf2727b0768eefca25cb4f1c4eb324c0798a27053a4fda0e483ab3bd1fb5a",
+      "tamanho": 6497
+    },
+    {
+      "caminho": "jogo/js/core/competitivos.js",
+      "sha256": "60b8ab40cee47d5d69c45b5c70aac5b4e2a2da2a3929447a50c4bb2921ce0e32",
+      "tamanho": 63241
+    },
+    {
+      "caminho": "jogo/js/core/deckbuilder.js",
+      "sha256": "1f5bea991856681330ad2d9b92634a9efe65e4dcf1dfd74431bf298194747cf3",
+      "tamanho": 30284
+    },
+    {
+      "caminho": "jogo/js/core/decks.js",
+      "sha256": "fe49cac150a4307f0f0042d040129703436d2388e93accfc11484f24545c03c3",
+      "tamanho": 9286
+    },
+    {
+      "caminho": "jogo/js/core/effects.js",
+      "sha256": "ae8f90c69124ad338d2bd97036d9ec12b9f5d9c33a645e3ed62443c89da9bf63",
+      "tamanho": 7090
+    },
+    {
+      "caminho": "jogo/js/core/energy.js",
+      "sha256": "8855f31c94662661d3eb602cee3a5417d34ab2445365595f01eab140019cd646",
+      "tamanho": 7847
+    },
+    {
+      "caminho": "jogo/js/core/especialista.js",
+      "sha256": "fdcafdd192e906c997b27bca837002b56449aa0a3bdf5b21e7150339091f277b",
+      "tamanho": 65118
+    },
+    {
+      "caminho": "jogo/js/core/format.js",
+      "sha256": "7da5e29afe31b3590b44d97359c9d84c9bf87576a2ca9e8a5baafc5cf2b40b33",
+      "tamanho": 4356
+    },
+    {
+      "caminho": "jogo/js/core/glitter.js",
+      "sha256": "5d1dd965e300236460219b7ecf0c54a3b236fc52d31d612efc12df0aafd0f59f",
+      "tamanho": 1049
+    },
+    {
+      "caminho": "jogo/js/core/i18n.js",
+      "sha256": "04e3858b3f07c12e9b05372e129f8d95cbf2d067459d4c5f0320343d2e09727d",
+      "tamanho": 1104
+    },
+    {
+      "caminho": "jogo/js/core/ia-proibidas.js",
+      "sha256": "d981a27ccb47c6fdd637bfe028f0527a8d645bf17e57e2fa71b6caf7c88abfc7",
+      "tamanho": 1056
+    },
+    {
+      "caminho": "jogo/js/core/loja.js",
+      "sha256": "3cb4c538afa3233d2a617d6ab4f474c3839fcfbdccbf3961bdc75b46fbf51255",
+      "tamanho": 11496
+    },
+    {
+      "caminho": "jogo/js/core/nomes-ia.js",
+      "sha256": "eef45068e0d2c4fcc279a54c6cfeba8c29d1a2ab440c2b25c4de0a1de6b07cb6",
+      "tamanho": 7010
+    },
+    {
+      "caminho": "jogo/js/core/packs.js",
+      "sha256": "b52478fc468dd5de8a5ed4dda1360e9e16b20ff850ea97cbc47668d4cb6b5888",
+      "tamanho": 35251
+    },
+    {
+      "caminho": "jogo/js/core/partida-salva.js",
+      "sha256": "d597b7ca9c26824f46adfc072642461998e889725014ccb2920a338b37129c16",
+      "tamanho": 16250
+    },
+    {
+      "caminho": "jogo/js/core/plataforma-ui.js",
+      "sha256": "0b50889dcc6ff20ddb42566943680f33e235aa9a000dbf67d9921df58e9144ae",
+      "tamanho": 8209
+    },
+    {
+      "caminho": "jogo/js/core/rival.js",
+      "sha256": "7f20ded5785d8c1c2363d845abeeb54b592ca3e909070e0bfefcbfda5c364fa9",
+      "tamanho": 149770
+    },
+    {
+      "caminho": "jogo/js/core/save.js",
+      "sha256": "336e40cf62c7cbdacfdd5550b156bc04cc5ecacc2154e20cc4526cf3cfd8c630",
+      "tamanho": 29897
+    },
+    {
+      "caminho": "jogo/js/core/scroll.js",
+      "sha256": "6b321b91a8c971892e3bc49bff751167a4998dee0963d91cd2647ab36b33acd7",
+      "tamanho": 5518
+    },
+    {
+      "caminho": "jogo/js/core/strings.js",
+      "sha256": "2f6caf5a00801b3e7956b5efc99a7b62a8879eb3ab53b0edea8c821517c9eee2",
+      "tamanho": 313098
+    },
+    {
+      "caminho": "jogo/js/core/text.js",
+      "sha256": "2a50d3caffa32b1c5cdbeb79f3f428012a0c3b14272503d39d41d7b82a27beac",
+      "tamanho": 7662
+    },
+    {
+      "caminho": "jogo/js/core/tipos-conhecidos.js",
+      "sha256": "a8fc006f4564036c85420c20a09bd67d44f0bbe2e45f6f3e28e80f7b14481ff6",
+      "tamanho": 21843
+    },
+    {
+      "caminho": "jogo/js/main.js",
+      "sha256": "a1beb1b4b49b11c6686b51b8660923fe803af741c505774bc859871b35c17851",
+      "tamanho": 519232
+    },
+    {
+      "caminho": "jogo/js/platform.js",
+      "sha256": "4a1b2da59c92d6a7c1d9895f5d648328a7404c2c44dab22e13760ec00fe1209b",
+      "tamanho": 17260
+    },
+    {
+      "caminho": "jogo/manifest.webmanifest",
+      "sha256": "cd0e28d6bfe346254c8df5895538da21ef7c20c9a9ae31dfd48aa6f1061c52e7",
+      "tamanho": 544
+    },
+    {
+      "caminho": "jogo/nomes-ia.txt",
+      "sha256": "5f7dfae4ca764cbf76b898f68e4113afa9919192aaf27dbe9cb1196edf569140",
+      "tamanho": 1510
+    },
+    {
+      "caminho": "jogo/sw.js",
+      "sha256": "7d3a90398c601e17d56a2e3f97247285d633c65082040cf662e30216ed97c56e",
+      "tamanho": 6768
+    },
+    {
+      "caminho": "update.exe",
+      "sha256": "04380b9b32537050b0c56b3d2fdd7caf860ad4ffb65e2106eca1f23c5e8c5aa6",
+      "tamanho": 510464
+    }
+  ]
+}

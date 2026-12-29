@@ -335,7 +335,7 @@ test('fiação: platform/shell/sw/strings', () => {
   assert.match(platform, /pokemon-tcg-batalha-v1:/);
   assert.match(platform, /\/api\/batalha\?arquivo=/);
   const shell = texto('../shell/Jogo.cpp');
-  assert.match(shell, /batalha\\"\]\}/); // ping anuncia a rota
+  assert.match(shell, /\\"batalha\\",\\"atualizacao\\"\]\}/); // ping anuncia a rota
   const rota = shell.slice(shell.indexOf('path == "/api/batalha"'),
     shell.indexOf('path == "/api/limitless"'));
   assert.match(rota, /safeCareerFilename\(arquivo\)/);

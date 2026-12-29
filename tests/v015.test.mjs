@@ -226,7 +226,8 @@ test('PWA: manifest, ícones, service worker e botão Instalar', () => {
   assert.ok(sw.includes('/api/'));
   assert.ok(sw.includes('data/cartas.pt-BR.json'));
   assert.ok(main.includes('beforeinstallprompt'));
-  assert.ok(main.includes("navigator.serviceWorker.register('sw.js')"));
+  assert.ok(main.includes(
+    "container.register('sw.js', { updateViaCache: 'none' })"));
   const config = fatia('function telaConfiguracoes()',
     '// Salva o deck em edição');
   assert.ok(config.includes("tr('jogarComoAplicativo')"));

@@ -5139,3 +5139,98 @@ Object.assign(STRINGS.it, {
   morteSubitaTitulo: 'Morte improvvisa — 1 Premio a testa',
   logMorteSubita: 'Entrambi hanno vinto allo stesso tempo: morte improvvisa, nuova partita con 1 Premio a testa.',
 });
+
+// Atualização do jogo no executável (rota 'atualizacao' do
+// shell): bloco nas Configurações só no desktop com a rota —
+// modo ao abrir (nunca/perguntar/automática), botão manual e
+// modal de confirmação. Textos curtos, nas 6 línguas.
+Object.assign(STRINGS['pt-BR'], {
+  atualizacaoJogoTitulo: 'Atualização do jogo',
+  atualizacaoNunca: 'Nunca verificar',
+  atualizacaoPerguntar: 'Perguntar antes de atualizar',
+  atualizacaoAutomatica: 'Atualizar automaticamente',
+  atualizacaoVerificarAgora: 'Verificar agora',
+  atualizacaoVerificando: 'Verificando…',
+  atualizacaoNota: 'O modo vale ao abrir o jogo. O botão verifica na hora, em qualquer modo.',
+  atualizacaoDisponivelTitulo: 'Nova versão disponível',
+  atualizacaoDisponivelTexto: 'A versão {versao} já saiu. Atualizar agora? O jogo reinicia para aplicar.',
+  atualizacaoAtualizarAgora: 'Atualizar agora',
+  atualizacaoJaAtualizado: 'O jogo já está na versão mais recente.',
+  atualizacaoAplicando: 'Atualizando… o jogo vai reiniciar.',
+  atualizacaoFalhou: 'Não consegui verificar agora (sem internet ou fonte indisponível). A versão atual continua funcionando.',
+});
+Object.assign(STRINGS.en, {
+  atualizacaoJogoTitulo: 'Game update',
+  atualizacaoNunca: 'Never check',
+  atualizacaoPerguntar: 'Ask before updating',
+  atualizacaoAutomatica: 'Update automatically',
+  atualizacaoVerificarAgora: 'Check now',
+  atualizacaoVerificando: 'Checking…',
+  atualizacaoNota: 'The mode applies when the game opens. The button checks right away, in any mode.',
+  atualizacaoDisponivelTitulo: 'New version available',
+  atualizacaoDisponivelTexto: 'Version {versao} is out. Update now? The game restarts to apply it.',
+  atualizacaoAtualizarAgora: 'Update now',
+  atualizacaoJaAtualizado: 'The game is already on the latest version.',
+  atualizacaoAplicando: 'Updating… the game will restart.',
+  atualizacaoFalhou: 'Could not check right now (offline or source unavailable). The current version keeps working.',
+});
+Object.assign(STRINGS.es, {
+  atualizacaoJogoTitulo: 'Actualización del juego',
+  atualizacaoNunca: 'Nunca comprobar',
+  atualizacaoPerguntar: 'Preguntar antes de actualizar',
+  atualizacaoAutomatica: 'Actualizar automáticamente',
+  atualizacaoVerificarAgora: 'Comprobar ahora',
+  atualizacaoVerificando: 'Comprobando…',
+  atualizacaoNota: 'El modo vale al abrir el juego. El botón comprueba al instante, en cualquier modo.',
+  atualizacaoDisponivelTitulo: 'Nueva versión disponible',
+  atualizacaoDisponivelTexto: 'La versión {versao} ya salió. ¿Actualizar ahora? El juego se reinicia para aplicarla.',
+  atualizacaoAtualizarAgora: 'Actualizar ahora',
+  atualizacaoJaAtualizado: 'El juego ya está en la versión más reciente.',
+  atualizacaoAplicando: 'Actualizando… el juego se reiniciará.',
+  atualizacaoFalhou: 'No pude comprobar ahora (sin internet o fuente no disponible). La versión actual sigue funcionando.',
+});
+Object.assign(STRINGS.fr, {
+  atualizacaoJogoTitulo: 'Mise à jour du jeu',
+  atualizacaoNunca: 'Ne jamais vérifier',
+  atualizacaoPerguntar: 'Demander avant de mettre à jour',
+  atualizacaoAutomatica: 'Mettre à jour automatiquement',
+  atualizacaoVerificarAgora: 'Vérifier maintenant',
+  atualizacaoVerificando: 'Vérification…',
+  atualizacaoNota: "Le mode vaut à l'ouverture du jeu. Le bouton vérifie tout de suite, dans tous les modes.",
+  atualizacaoDisponivelTitulo: 'Nouvelle version disponible',
+  atualizacaoDisponivelTexto: 'La version {versao} est sortie. Mettre à jour maintenant ? Le jeu redémarre pour l’appliquer.',
+  atualizacaoAtualizarAgora: 'Mettre à jour',
+  atualizacaoJaAtualizado: 'Le jeu est déjà à la dernière version.',
+  atualizacaoAplicando: 'Mise à jour… le jeu va redémarrer.',
+  atualizacaoFalhou: "Impossible de vérifier pour le moment (hors ligne ou source indisponible). La version actuelle continue de fonctionner.",
+});
+Object.assign(STRINGS.de, {
+  atualizacaoJogoTitulo: 'Spiel-Update',
+  atualizacaoNunca: 'Nie prüfen',
+  atualizacaoPerguntar: 'Vor dem Update fragen',
+  atualizacaoAutomatica: 'Automatisch aktualisieren',
+  atualizacaoVerificarAgora: 'Jetzt prüfen',
+  atualizacaoVerificando: 'Prüfe…',
+  atualizacaoNota: 'Der Modus gilt beim Öffnen des Spiels. Die Schaltfläche prüft sofort, in jedem Modus.',
+  atualizacaoDisponivelTitulo: 'Neue Version verfügbar',
+  atualizacaoDisponivelTexto: 'Version {versao} ist da. Jetzt aktualisieren? Das Spiel startet neu, um sie anzuwenden.',
+  atualizacaoAtualizarAgora: 'Jetzt aktualisieren',
+  atualizacaoJaAtualizado: 'Das Spiel ist schon auf der neuesten Version.',
+  atualizacaoAplicando: 'Aktualisiere… das Spiel startet neu.',
+  atualizacaoFalhou: 'Prüfung gerade nicht möglich (offline oder Quelle nicht verfügbar). Die aktuelle Version läuft weiter.',
+});
+Object.assign(STRINGS.it, {
+  atualizacaoJogoTitulo: 'Aggiornamento del gioco',
+  atualizacaoNunca: 'Non controllare mai',
+  atualizacaoPerguntar: "Chiedi prima di aggiornare",
+  atualizacaoAutomatica: 'Aggiorna automaticamente',
+  atualizacaoVerificarAgora: 'Controlla ora',
+  atualizacaoVerificando: 'Controllo…',
+  atualizacaoNota: "La modalità vale all'apertura del gioco. Il pulsante controlla subito, in qualsiasi modalità.",
+  atualizacaoDisponivelTitulo: 'Nuova versione disponibile',
+  atualizacaoDisponivelTexto: 'La versione {versao} è uscita. Aggiornare ora? Il gioco si riavvia per applicarla.',
+  atualizacaoAtualizarAgora: 'Aggiorna ora',
+  atualizacaoJaAtualizado: "Il gioco è già all'ultima versione.",
+  atualizacaoAplicando: 'Aggiornamento… il gioco si riavvierà.',
+  atualizacaoFalhou: 'Impossibile controllare ora (offline o fonte non disponibile). La versione attuale continua a funzionare.',
+});

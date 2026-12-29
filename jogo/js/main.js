@@ -4,6 +4,8 @@ import {
   loadCompetitiveLists, storeCompetitiveLists, fetchLimitless,
   shellAntigo, shellTemRotaJanela, loadWindowConfig, storeWindowConfig,
   loadSavedBattle, storeSavedBattle, deleteSavedBattle,
+  shellTemRotaAtualizacao, verificarAtualizacao, aplicarAtualizacao,
+  aguardarAtualizacaoAoAbrir,
 } from './platform.js';
 import {
   serializarPartida, restaurarPartida, resumoPartida, gerarBatalhaId,
@@ -12,6 +14,9 @@ import {
 } from './core/partida-salva.js';
 import {
   TAMANHOS_JANELA, normalizarConfigJanela, mostrarConfigJanela,
+  MODOS_ATUALIZACAO, normalizarModoAtualizacao,
+  mostrarConfigAtualizacao, decisaoAtualizacao,
+  formatarVersaoAtualizacao,
   ehJanelaWebView2,
   estadoBoxPwa, ehIosSafari, estaStandalone, estaEmTelaCheia,
   ehAltEnter, ehF11,
@@ -141,6 +146,9 @@ let competitivoCopiadoId = null; // v0.16.3: lista já copiada nesta
 let scrollBibliotecaCompetitivos = null; // v0.16.1: volta da lista
 let avisoCompetitivo = '';
 let atualizandoCompetitivos = false; // botão Atualizar listas (v0.12)
+let verificandoAtualizacao = false; // verificação de versão nova
+let atualizacaoBootAcompanhada = false; // boot acompanha 1 vez só
+let avisoAtualizacao = ''; // resultado da verificação manual
 let ordenarCompetitivosPorPosse = false; // v0.12.4: % que já tem
 let competitivoPrincipaisAberto = null; // v0.13: arquétipo c/ principais abertas
 let filtrosColecao = null; // v0.13: coleção no layout do catálogo
@@ -9727,6 +9735,114 @@ async function telaCatalogo() {
   ligarCadeados(() => telaCatalogo());
 }
 
+// ---------- Atualização do jogo (executável) ----------
+// Só no desktop com a rota 'atualizacao' do shell: ele verifica,
+// baixa e aplica; a página decide pelo modo gravado no perfil
+// (nunca/perguntar/automática = manual/avisar/automático no
+// shell). Ao abrir quem verifica é o shell, uma vez — a página
+// só acompanha o estado pelo GET /api/atualizacao (sem segundo
+// check): 'nunca' nem acompanha, 'perguntar' mostra o modal se
+// houver versão nova, 'automatica' manda aplicar direto, sem
+// perguntar (o shell também aplica sozinho logo na abertura;
+// estado 'atualizando' é ele já fazendo isso). Falha ao abrir é
+// silenciosa (sem internet não vira aviso a cada abertura). O
+// botão manual das Configurações dispara o POST
+// /api/atualizacao/check em qualquer modo — inclusive 'nunca'.
+// Achando versão nova, 'automatica' aplica direto, sem
+// perguntar (também no manual); 'nunca'/'perguntar' mostram
+// o modal e o POST /api/atualizacao/start só vai depois dele.
+function configAtualizacaoVisivel() {
+  return mostrarConfigAtualizacao(platform,
+    shellTemRotaAtualizacao());
+}
+async function aplicarAtualizacaoJogo() {
+  avisoAtualizacao = tr('atualizacaoAplicando');
+  mostrarFeedback(avisoAtualizacao);
+  if (telaAtual === 'configuracoes') telaConfiguracoes();
+  try {
+    await aplicarAtualizacao(platform);
+    // Começou: o shell chama o update.exe e fecha o jogo p/
+    // ele trocar os arquivos e reabrir; se a página continuar
+    // viva, o aviso de aplicando já diz o que está acontecendo.
+  } catch {
+    avisoAtualizacao = tr('atualizacaoFalhou');
+    mostrarFeedback(avisoAtualizacao);
+    if (telaAtual === 'configuracoes') telaConfiguracoes();
+  }
+}
+function perguntarAtualizacao(resultado) {
+  mostrarModalConfirmar({
+    titulo: tr('atualizacaoDisponivelTitulo'),
+    texto: tr('atualizacaoDisponivelTexto',
+      { versao: formatarVersaoAtualizacao(
+        resultado?.versaoDisponivel) }),
+    botao: tr('atualizacaoAtualizarAgora'),
+    aoConfirmar: () => aplicarAtualizacaoJogo(),
+  });
+}
+async function verificarAtualizacaoJogo({ manual = false } = {}) {
+  if (!configAtualizacaoVisivel() || verificandoAtualizacao) return;
+  const modo = normalizarModoAtualizacao(
+    profile.configuracoes.atualizacao);
+  if (!manual) {
+    // Boot: acompanha uma vez só, e 'nunca' nem isso (o shell
+    // também não verifica nesse modo).
+    if (atualizacaoBootAcompanhada || modo === 'nunca') return;
+    atualizacaoBootAcompanhada = true;
+  }
+  verificandoAtualizacao = true;
+  if (manual) {
+    avisoAtualizacao = tr('atualizacaoVerificando');
+    if (telaAtual === 'configuracoes') telaConfiguracoes();
+  }
+  let resultado = null;
+  let falhou = false;
+  try {
+    // Manual dispara check novo; boot só espera o do shell.
+    resultado = manual
+      ? await verificarAtualizacao(platform)
+      : await aguardarAtualizacaoAoAbrir(platform);
+  } catch {
+    falhou = true;
+  }
+  verificandoAtualizacao = false;
+  if (falhou || resultado?.estado === 'erro') {
+    if (manual) {
+      avisoAtualizacao = tr('atualizacaoFalhou');
+      if (telaAtual === 'configuracoes') telaConfiguracoes();
+    } else if (telaAtual === 'configuracoes') {
+      telaConfiguracoes(); // libera o botão que estava ocupado
+    }
+    return;
+  }
+  if (resultado?.estado === 'atualizando') {
+    // O shell já está atualizando (automático ao abrir): não
+    // pergunta nem manda start de novo, só avisa.
+    avisoAtualizacao = tr('atualizacaoAplicando');
+    mostrarFeedback(avisoAtualizacao);
+    if (telaAtual === 'configuracoes') telaConfiguracoes();
+    return;
+  }
+  const decisao = decisaoAtualizacao({
+    modo, manual, estado: resultado?.estado,
+  });
+  if (decisao === 'perguntar') {
+    if (telaAtual === 'configuracoes') {
+      avisoAtualizacao = '';
+      telaConfiguracoes();
+    }
+    perguntarAtualizacao(resultado);
+  } else if (decisao === 'aplicar') {
+    // 'automatica' (ao abrir ou no botão manual): sem modal.
+    await aplicarAtualizacaoJogo();
+  } else if (manual) {
+    avisoAtualizacao = tr('atualizacaoJaAtualizado');
+    if (telaAtual === 'configuracoes') telaConfiguracoes();
+  } else if (telaAtual === 'configuracoes') {
+    telaConfiguracoes(); // libera o botão que estava ocupado
+  }
+}
+
 // ---------- Configurações ----------
 function telaConfiguracoes() {
   const cfg = profile.configuracoes;
@@ -9762,6 +9878,34 @@ function telaConfiguracoes() {
         ${janela.telaCheiaAoAbrir ? 'disabled' : ''}>
         ${esc(tr('janelaMaximizadaAoAbrir'))}</label>
       <p class="aviso">${esc(tr('janelaNota'))}</p>
+    </div>` : '';
+  // Atualização do jogo: só no desktop com a rota
+  // 'atualizacao' do shell (na web/PWA e em shell antigo o
+  // bloco nem aparece). Rádio grava sozinho no perfil, igual
+  // aos outros campos; o botão verifica na hora.
+  const modoAtualizacao = normalizarModoAtualizacao(cfg.atualizacao);
+  cfg.atualizacao = modoAtualizacao;
+  const rotuloModoAtualizacao = {
+    nunca: 'atualizacaoNunca',
+    perguntar: 'atualizacaoPerguntar',
+    automatica: 'atualizacaoAutomatica',
+  };
+  const blocoAtualizacao = configAtualizacaoVisivel()
+    ? `<div class="config-atualizacao">
+      <h3>${esc(tr('atualizacaoJogoTitulo'))}</h3>
+      ${MODOS_ATUALIZACAO.map((modo) =>
+        `<label class="config-opcao"><input type="radio"
+          name="atualizacao-modo" value="${modo}"
+          ${modo === modoAtualizacao ? 'checked' : ''}>
+          ${esc(tr(rotuloModoAtualizacao[modo]))}</label>`).join('')}
+      <button type="button" class="botao" id="atualizacao-verificar"
+        ${verificandoAtualizacao ? 'disabled' : ''}>${esc(tr(
+          verificandoAtualizacao ? 'atualizacaoVerificando'
+            : 'atualizacaoVerificarAgora'))}</button>
+      ${avisoAtualizacao
+        ? `<p class="aviso" role="status">${esc(avisoAtualizacao)}</p>`
+        : ''}
+      <p class="aviso">${esc(tr('atualizacaoNota'))}</p>
     </div>` : '';
   const estadoPwa = estadoBoxPwa({
     platform,
@@ -9819,6 +9963,7 @@ function telaConfiguracoes() {
         <input type="file" id="importar" accept="application/json" hidden></label>
     </div>
     ${blocoJanela}
+    ${blocoAtualizacao}
     ${blocoPwa}
     <p class="aviso">${esc(tr(platform === 'desktop' ? 'settingsNoteDesktop' : 'settingsNoteBrowser'))}</p>
     <p class="aviso">${esc(tr('notaBackups'))}</p></div>`);
@@ -9984,6 +10129,17 @@ function telaConfiguracoes() {
   });
   document.getElementById('instalar-app')?.addEventListener('click',
     () => instalarAplicativo());
+  // Rádio de atualização: grava sozinho no perfil (sem Salvar),
+  // igual aos outros campos. O modo vale na próxima abertura;
+  // verificar na hora é o botão, em qualquer modo.
+  document.querySelectorAll('input[name="atualizacao-modo"]')
+    .forEach((radio) => radio.addEventListener('change', () => {
+      cfg.atualizacao = normalizarModoAtualizacao(radio.value);
+      persistirPerfil().catch(() => {});
+    }));
+  document.getElementById('atualizacao-verificar')
+    ?.addEventListener('click', () =>
+      verificarAtualizacaoJogo({ manual: true }));
   // Janela do executável: mudar salva no perfil e espelha em
   // save/janela.json p/ o shell abrir assim na próxima vez;
   // tamanho também tenta aplicar já (janela de aplicativo aceita
@@ -10385,19 +10541,90 @@ function atualizarVireCelular() {
   const emPe = window.innerHeight > window.innerWidth;
   el.classList.toggle('oculto', !(toque && emPe));
 }
+// Atualização do PWA sem fechar/reabrir: SW novo instala
+// (skipWaiting no sw.js), ativa, assume as páginas e anuncia a
+// versão; página que já rodava sob o SW anterior recarrega UMA
+// vez p/ rodar o código novo (batalha em andamento retoma pelo
+// slot de retomar). A marca no sessionStorage é a versão já
+// recarregada: depois do reload o mesmo anúncio/controllerchange
+// não recarrega de novo (sem loop, nem offline), mas versão
+// seguinte na mesma aba recarrega outra vez. Primeira visita
+// (sem controlador) nunca recarrega — a página já veio da rede.
+const CHAVE_RECARREGAR_SW = 'poketcguin-sw-recarregado';
+function registrarServiceWorker() {
+  // Service worker só no navegador hospedado (http/https): no
+  // executável o shell local serve os arquivos e o save/ continua
+  // mandando — nada muda lá.
+  if (!('serviceWorker' in navigator)
+      || !/^https?:$/.test(location.protocol)) return;
+  const container = navigator.serviceWorker;
+  const tinhaControlador = !!container.controller;
+  let recarregando = false;
+  const recarregarUmaVez = (versao) => {
+    if (!tinhaControlador || recarregando) return;
+    // Offline nada novo instalou de verdade; não recarregar sem
+    // rede — a próxima abertura já vem do cache novo, se houver.
+    if (navigator.onLine === false) return;
+    // controllerchange não diz a versão: ele só recarrega se
+    // nenhuma marca existe (senão SW reativando a mesma versão a
+    // cada abertura viraria loop); já o anúncio com a versão
+    // (sw-ativado) libera o reload da versão seguinte na aba.
+    const marca = versao || 'atualizado';
+    try {
+      const guardada = sessionStorage.getItem(CHAVE_RECARREGAR_SW);
+      if (versao ? guardada === versao : guardada) return;
+      sessionStorage.setItem(CHAVE_RECARREGAR_SW, marca);
+    } catch { /* sem sessionStorage: a trava em memória segura
+                 esta página e o SW novo não reativa após o reload */ }
+    recarregando = true;
+    location.reload();
+  };
+  container.addEventListener('message', (evento) => {
+    if (evento.data?.tipo === 'sw-ativado') {
+      recarregarUmaVez(evento.data.versao);
+    }
+  });
+  container.addEventListener('controllerchange',
+    () => recarregarUmaVez(null));
+  // updateViaCache 'none': sw.js nunca vem do cache HTTP, então
+  // versão nova é detectada na hora, não até 24h depois.
+  container.register('sw.js', { updateViaCache: 'none' })
+    .then((registro) => {
+      // SW novo pronto mas em espera (visita anterior): pede p/
+      // assumir já; a ativação dispara o reload acima. Sem
+      // controlador é primeira instalação — não é atualização.
+      const pedirAssumir = (worker) => {
+        if (worker && container.controller) {
+          worker.postMessage?.({ tipo: 'skip-waiting' });
+        }
+      };
+      pedirAssumir(registro.waiting);
+      const acompanhar = (worker) => {
+        worker?.addEventListener?.('statechange', () => {
+          if (worker.state === 'installed') pedirAssumir(worker);
+        });
+      };
+      acompanhar(registro.installing);
+      registro.addEventListener?.('updatefound',
+        () => acompanhar(registro.installing));
+      // PWA aberto por dias: voltar p/ frente procura versão
+      // nova (offline, update() rejeita e nada acontece).
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible'
+            && navigator.onLine !== false) {
+          registro.update?.().catch(() => {});
+        }
+      });
+    })
+    .catch(() => {});
+}
 function ligarCelularEPwa() {
   document.getElementById('vire-celular-botao')
     ?.addEventListener('click', () => telaCheiaDeitado());
   window.addEventListener('resize', atualizarVireCelular);
   window.addEventListener('orientationchange', atualizarVireCelular);
   atualizarVireCelular();
-  // Service worker só no navegador hospedado (http/https): no
-  // executável o shell local serve os arquivos e o save/ continua
-  // mandando — nada muda lá.
-  if ('serviceWorker' in navigator
-      && /^https?:$/.test(location.protocol)) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
-  }
+  registrarServiceWorker();
 }
 
 async function iniciar() {
@@ -10525,6 +10752,13 @@ async function iniciar() {
   renderChrome();
   irPara('carreira');
   if (carreirasIgnoradas) mostrarFeedback(tr('saveInvalido'));
+  // Atualização do jogo ao abrir (só executável com a rota):
+  // o shell verifica uma vez pelo modo do perfil e a página
+  // acompanha o estado — 'nunca' nem acompanha, 'perguntar'
+  // abre o modal se houver versão nova, 'automatica' aplica
+  // direto, sem perguntar. Sem bloquear a primeira tela nem
+  // avisar se a verificação falhar.
+  void verificarAtualizacaoJogo();
 }
 
 iniciar();

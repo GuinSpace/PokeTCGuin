@@ -5,6 +5,9 @@
 // Windows continua na pasta save/ ao lado do Jogo.exe — as rotas
 // /api/ do shell local nunca são cacheadas nem interceptadas.
 const CACHE = 'poketcguin-v0.17.0';
+// Versão que o SW anuncia ao ativar (main.js recarrega a página
+// antiga uma vez por versão nova — ver registrarServiceWorker).
+const VERSAO = CACHE.replace('poketcguin-', '');
 // Todo módulo importado (main + core) precisa estar aqui: na
 // primeira visita eles baixam antes de o SW controlar a página,
 // então só o precache garante abrir offline depois. O teste
@@ -118,7 +121,26 @@ self.addEventListener('activate', (event) => {
       await caches.delete(nome);
     }
     await self.clients.claim();
+    // Avisa as páginas abertas qual versão assumiu: quem já
+    // estava controlado pelo SW anterior recarrega uma vez e
+    // passa a rodar o código novo sem fechar/reabrir o PWA.
+    // Avisar é bônus (igual preservar acima): falha aqui não
+    // desfaz a ativação — o controllerchange da página cobre.
+    try {
+      const clientes = await self.clients.matchAll?.(
+        { includeUncontrolled: true }) || [];
+      for (const cliente of clientes) {
+        cliente.postMessage({ tipo: 'sw-ativado', versao: VERSAO });
+      }
+    } catch { /* página segue na versão dela até reabrir */ }
   })());
+});
+
+// Página pede p/ o SW novo em espera assumir já (o install já
+// chama skipWaiting; isto cobre SW esperando de uma visita
+// anterior ou skipWaiting que não pegou).
+self.addEventListener('message', (event) => {
+  if (event.data?.tipo === 'skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {
