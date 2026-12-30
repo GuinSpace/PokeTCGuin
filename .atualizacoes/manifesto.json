@@ -1,574 +1,589 @@
 {
-  "mensagem": "PokéTCGuin v0.17.1",
+  "mensagem": "PokéTCGuin v0.17.2 (update.exe troca o Jogo.exe)",
   "arquivos": [
     {
       "destino": "CHANGELOG.md",
       "partes": [
         "0001-0001.b64"
       ],
-      "sha256": "d42e661bd6abd8f38138751eb89e3b5c9426f0128bb7adbc8ef34daa4a80cc1d"
-    },
-    {
-      "destino": "README.md",
-      "partes": [
-        "0002-0001.b64"
-      ],
-      "sha256": "febca5d441332655b477bf42bd43bbbce2597758de7ea9b752ec6eba2cb17724"
-    },
-    {
-      "destino": "atualizacao.json",
-      "partes": [
-        "0003-0001.b64"
-      ],
-      "sha256": "64e27d537021d6eb14e3217361cd247912a1d050c68f48f34b8544b4591b7def"
+      "sha256": "1395d4017b3657acd11c269efbb3c214e1ca0db674e31a5f9afe1e46aaf5d8de"
     },
     {
       "destino": "Jogo.exe",
       "partes": [
-        "0004-0001.b64",
-        "0004-0002.b64",
-        "0004-0003.b64",
-        "0004-0004.b64"
+        "0002-0001.b64",
+        "0002-0002.b64",
+        "0002-0003.b64",
+        "0002-0004.b64"
       ],
-      "sha256": "99e63443ee3472326775942790dc7fb5e5231984031d74cd0334cc29c496170c"
+      "sha256": "ee15f0350604b865d7bffc58797f21e6176aa4730e21bbfc36194af6d8f1a925"
     },
     {
-      "destino": "update.exe",
+      "destino": "README.md",
       "partes": [
-        "0005-0001.b64",
-        "0005-0002.b64"
+        "0003-0001.b64"
       ],
-      "sha256": "705cff17da2e68a59f8846bd5c62b8c2e56f26b73695ddd2e38af26610c0cd6a"
+      "sha256": "11c8f8950879d5d8f464e2f6738c1c151db743998ef6173ed160de87f926760f"
+    },
+    {
+      "destino": "atualizacao.json",
+      "partes": [
+        "0004-0001.b64"
+      ],
+      "sha256": "5bc026f9dbfc664ed22cb6b347e331c1411483d259810f1affa443969b9da8ed"
     },
     {
       "destino": "jogo/index.html",
       "partes": [
-        "0006-0001.b64"
+        "0005-0001.b64"
       ],
-      "sha256": "0665d3d4a7808f0706e66f4766e606af4d0b7754ca6b6b899ac3ad9258218b9a"
-    },
-    {
-      "destino": "jogo/sw.js",
-      "partes": [
-        "0007-0001.b64"
-      ],
-      "sha256": "ca24092dfe0419318448565c636d32a8250c9d9fe854e343215c905fca4ccb4c"
-    },
-    {
-      "destino": "jogo/css/app.css",
-      "partes": [
-        "0008-0001.b64"
-      ],
-      "sha256": "ee8cca2fb950be4aeea849532565184dc02711f97ec57df49366bec020d52914"
-    },
-    {
-      "destino": "jogo/js/platform.js",
-      "partes": [
-        "0009-0001.b64"
-      ],
-      "sha256": "1225f596adf5b43e1a38d313210d31ae886b76ce5026f16ce8c5c976fd13cd95"
-    },
-    {
-      "destino": "jogo/js/main.js",
-      "partes": [
-        "0010-0001.b64",
-        "0010-0002.b64"
-      ],
-      "sha256": "6a794394876a750a63b2e37c7b6f89ca319e6a2b88b326d650d9956837fc70ff"
-    },
-    {
-      "destino": "jogo/js/core/save.js",
-      "partes": [
-        "0011-0001.b64"
-      ],
-      "sha256": "336e40cf62c7cbdacfdd5550b156bc04cc5ecacc2154e20cc4526cf3cfd8c630"
-    },
-    {
-      "destino": "jogo/js/core/plataforma-ui.js",
-      "partes": [
-        "0012-0001.b64"
-      ],
-      "sha256": "36ea034976bc0f53f51e8c2fd52993e283d8ac51c7c9e915ec876e2600386ed2"
+      "sha256": "7a7149d14404adf1da3b23824e9a3c7738e2fe0de112612cb9644b6ee63d03c8"
     },
     {
       "destino": "jogo/js/core/strings.js",
       "partes": [
-        "0013-0001.b64",
-        "0013-0002.b64"
+        "0006-0001.b64",
+        "0006-0002.b64"
       ],
-      "sha256": "98fbc475ab557c1efe464092b5cf224bc1bbe309119cf44e31aac8ecf64366e8"
+      "sha256": "f1c3dbca7d377cc1bafcc9a5486233a39551d471b490eefcd95846915e801705"
+    },
+    {
+      "destino": "jogo/js/platform.js",
+      "partes": [
+        "0007-0001.b64"
+      ],
+      "sha256": "8bd51606dc4f3997146f8ae9ffc4ccb562a367d473b54100d6367749dff109d9"
+    },
+    {
+      "destino": "jogo/sw.js",
+      "partes": [
+        "0008-0001.b64"
+      ],
+      "sha256": "b921cc8db8208337ace952389c867a6f74febb71360004029a96178a67154008"
     },
     {
       "destino": "shell/Jogo.cpp",
       "partes": [
+        "0009-0001.b64"
+      ],
+      "sha256": "8a0584c9f6301302a38c590aa6587069659e4da890cf18c0f631e7272ed1e14a"
+    },
+    {
+      "destino": "shell/Jogo.manifest",
+      "partes": [
+        "0010-0001.b64"
+      ],
+      "sha256": "8be9319045a3e1833fbf6d3912a67380f1306ddae63ce8e522bc98fbea9842c9"
+    },
+    {
+      "destino": "shell/Jogo.rc",
+      "partes": [
+        "0011-0001.b64"
+      ],
+      "sha256": "e2c939360b9ec9c465c9646a5e2250129e1039c1ecdf4a371a7921f613b4e0fe"
+    },
+    {
+      "destino": "shell/Update.cpp",
+      "partes": [
+        "0012-0001.b64"
+      ],
+      "sha256": "59e62031de32aec1ab59c5e15d6c7b2cb8c455146dc44aae1eb8b4455bf0f4ab"
+    },
+    {
+      "destino": "shell/Update.manifest",
+      "partes": [
+        "0013-0001.b64"
+      ],
+      "sha256": "23523389d33e90b14b546223828873e747203cabd5e70f6171b4f3b7327aeac5"
+    },
+    {
+      "destino": "shell/Update.rc",
+      "partes": [
         "0014-0001.b64"
       ],
-      "sha256": "e69775af6a95990e9b9eb6cd22990b62fd6cbb0f265440f681fde62b89e7c651"
+      "sha256": "08871cc969154a9d71b9956140d4233b774fc8bab8b068dbe414454d2065bb93"
     },
     {
       "destino": "shell/atualizacao_comum.h",
       "partes": [
         "0015-0001.b64"
       ],
-      "sha256": "60304bdb000288d41dda78425dfd022fa25776c0beb4b72232380b136f47d4ef"
-    },
-    {
-      "destino": "shell/Update.cpp",
-      "partes": [
-        "0016-0001.b64"
-      ],
-      "sha256": "e20efe98c25a6f7c52ff8b1817350e64a572f301b83150db0ef1846e70e7c14a"
-    },
-    {
-      "destino": "shell/Jogo.rc",
-      "partes": [
-        "0017-0001.b64"
-      ],
-      "sha256": "ed042979eda6e5ecebffeb7dfc3a500cdc8c264d90d8e31796c40065a4857c28"
-    },
-    {
-      "destino": "shell/Update.rc",
-      "partes": [
-        "0018-0001.b64"
-      ],
-      "sha256": "180dd7a4c431ab65d0808b26a4dd9e1b716f42b5103062446a45df9525e147c2"
-    },
-    {
-      "destino": "shell/Jogo.manifest",
-      "partes": [
-        "0019-0001.b64"
-      ],
-      "sha256": "9b017039e1b5deccd9f6b5a7d9119f3b9122ef085a684c6af7a9c6c49fa6746f"
-    },
-    {
-      "destino": "shell/Update.manifest",
-      "partes": [
-        "0020-0001.b64"
-      ],
-      "sha256": "4625fe72e60eea4bc99696c7acaf19666e73994dca3e4e2d7ac730111057b99c"
-    },
-    {
-      "destino": "tools/gerar-manifest-atualizacao.mjs",
-      "partes": [
-        "0021-0001.b64"
-      ],
-      "sha256": "537e87541e763b49730fa3078cccbaefceae2ee7f2be4ec3981a045fb19ef937"
+      "sha256": "738428ab10b1369807c5cdad35e824f307b359e4920d7585545e69b5df92f1ba"
     },
     {
       "destino": "tests/atualizacao-config.test.mjs",
       "partes": [
-        "0022-0001.b64"
+        "0016-0001.b64"
       ],
       "sha256": "fdf4bd1a2d84519d714803d285b7999e57ae380235efc06794362d6b3a466571"
     },
     {
+      "destino": "tests/atualizacao-shell.test.mjs",
+      "partes": [
+        "0017-0001.b64"
+      ],
+      "sha256": "abfee524e18dbe68c9a29f44c4b3f6e3e67ba092844ac5146225c1ce4d53063b"
+    },
+    {
+      "destino": "tests/auditoria-batalha-2026-12-26.test.mjs",
+      "partes": [
+        "0018-0001.b64"
+      ],
+      "sha256": "9fe3813dc419f277bdb5377b6e85e07d12fddcda21c253e324c544fba2c8e0ec"
+    },
+    {
       "destino": "tests/autodeck-mobile.test.mjs",
       "partes": [
-        "0023-0001.b64"
+        "0019-0001.b64"
       ],
       "sha256": "00859d2590ec73bc7966cd204a24b9c29cfdd33d3e478096468b5b5c789b3a6e"
     },
     {
-      "destino": "tests/hover-carta-apagada.test.mjs",
+      "destino": "tests/checkup-ordem-morte-subita.test.mjs",
+      "partes": [
+        "0020-0001.b64"
+      ],
+      "sha256": "817241ff94b4c9e7645397405a6efb25ea7c3b318559ac825b11d83ad6818e5a"
+    },
+    {
+      "destino": "tests/competitivos-c16.test.mjs",
+      "partes": [
+        "0021-0001.b64"
+      ],
+      "sha256": "efbe91d76e1f5bb28da0ab21f61653ca051c50f74659951f83cebca6dd9719aa"
+    },
+    {
+      "destino": "tests/d1-d3-c8-montador.test.mjs",
+      "partes": [
+        "0022-0001.b64"
+      ],
+      "sha256": "35b318e7a37661fedfb90db599038c305587c1dfd44f215801742252b053e21e"
+    },
+    {
+      "destino": "tests/distribuicao-dano.test.mjs",
+      "partes": [
+        "0023-0001.b64"
+      ],
+      "sha256": "4075685cac3a84451049cd133f1f0f72be71c078b367f362bbdff53d1139c733"
+    },
+    {
+      "destino": "tests/graves-cartas-dados.test.mjs",
       "partes": [
         "0024-0001.b64"
+      ],
+      "sha256": "52417d5f0ac5c7f1f76a12d7e5743c494de9ada68614837c63b1fa1ff805adeb"
+    },
+    {
+      "destino": "tests/graves-save-pwa.test.mjs",
+      "partes": [
+        "0025-0001.b64"
+      ],
+      "sha256": "454b821c623ffcb04fd831f4e5875fbc745afe366a6525011301caea1f06ce5b"
+    },
+    {
+      "destino": "tests/hover-carta-apagada.test.mjs",
+      "partes": [
+        "0026-0001.b64"
       ],
       "sha256": "8d73d2c8f7fb14c8aea3bd1fa8b9e6bd3017e4fe86d8409bbf5a36c913914515"
     },
     {
       "destino": "tests/icone-executavel.test.mjs",
       "partes": [
-        "0025-0001.b64"
+        "0027-0001.b64"
       ],
       "sha256": "2a47289b6bb70ba8072579e0a8852568cff635fec163779a291f730ef688bee4"
     },
     {
-      "destino": "tests/pwa-atualizacao-reload.test.mjs",
-      "partes": [
-        "0026-0001.b64"
-      ],
-      "sha256": "6877c88e557ce1555477afca75a3a29b332a08b5abd93c8d2312059c091bd6f9"
-    },
-    {
       "destino": "tests/retomar-batalha.test.mjs",
       "partes": [
-        "0027-0001.b64"
+        "0028-0001.b64"
       ],
       "sha256": "2304d1537c4832a998437e94d6268b4205ea8f8bc465850e13e620d1fa0f5cc6"
     },
     {
       "destino": "tests/selecao2-retomar.test.mjs",
       "partes": [
-        "0028-0001.b64"
+        "0029-0001.b64"
       ],
       "sha256": "b3d7c80c43c18068d4696d9bbdef418ba2a2c495593c58e755d5c94f46f878dd"
     },
     {
       "destino": "tests/v0111.test.mjs",
       "partes": [
-        "0029-0001.b64"
+        "0030-0001.b64"
       ],
-      "sha256": "553ba27243aa06261dba2938984ad8e85d4e1582c12937955030d060dcf82608"
+      "sha256": "6c0c70cfdc4f11856360c6f8fe557a5a4c74a9a4b2f5a9d7f036ba37d5970863"
     },
     {
       "destino": "tests/v0113.test.mjs",
       "partes": [
-        "0030-0001.b64"
+        "0031-0001.b64"
       ],
-      "sha256": "fe6a31aadc27d77719f926fd2208b95c15a2ba7c5c3f9d86617da217b8fe49b3"
+      "sha256": "cf84c289cf631e016933edf6f5e15a01dd758bfc008cbb11a8a97af74d992509"
     },
     {
       "destino": "tests/v0114.test.mjs",
       "partes": [
-        "0031-0001.b64"
+        "0032-0001.b64"
       ],
-      "sha256": "d89d6c72a86f01205578725e8d7eb341d9cf09eb29c775974aa306c1d9afea9d"
+      "sha256": "97c9e4b249cdd139b4d88c399bf667868880d1c6ca076cfe434693d17ddab0f3"
     },
     {
       "destino": "tests/v0115.test.mjs",
       "partes": [
-        "0032-0001.b64"
+        "0033-0001.b64"
       ],
-      "sha256": "7ef02654736fcfa60e77d9c9478086e9f935be96274f07fa158872a7d4a503d3"
+      "sha256": "b14e1a2f2369b602e22e57f1d0a5c840a9f74ec4389bb86f7b83e3f6555f83b5"
     },
     {
       "destino": "tests/v0116.test.mjs",
       "partes": [
-        "0033-0001.b64"
+        "0034-0001.b64"
       ],
-      "sha256": "b22aaee43aa7adf6f5e8f27ea0a50773aa3f80dfe99dcf29517b54cceaf80584"
+      "sha256": "fa51188b28f6679bb0fb0c74f1bad0eb66ad7ecaf45824970accfe02fc490537"
     },
     {
       "destino": "tests/v0117.test.mjs",
       "partes": [
-        "0034-0001.b64"
+        "0035-0001.b64"
       ],
-      "sha256": "213eafd83bbbb7b7a7100429e73ca6a571e63ab646e9e5c1f11f74d29247c041"
+      "sha256": "2837f82592c5bfd5acb91c4da2f1aa077a0d7e662fd8155fbf45cd57d61cff71"
     },
     {
       "destino": "tests/v012-core.test.mjs",
       "partes": [
-        "0035-0001.b64"
+        "0036-0001.b64"
       ],
-      "sha256": "7d6515f24f1c1adf64311765d4e8030837aa040577d10d34a2c3df148104de02"
+      "sha256": "ff9fc62cecda0466a8636c0df83de1e8373cb508097a8e82a2da5947f1e551be"
     },
     {
       "destino": "tests/v012-ui.test.mjs",
       "partes": [
-        "0036-0001.b64"
+        "0037-0001.b64"
       ],
-      "sha256": "ffc3fe58b8604c8fd05778a97a3877b1744656498b8ee50db3f72ecda514842e"
+      "sha256": "63761c1b2e24e6382ab1188b60a2c738b1489bdfab10854faad2d4ecffe7a2ba"
     },
     {
       "destino": "tests/v0121.test.mjs",
       "partes": [
-        "0037-0001.b64"
+        "0038-0001.b64"
       ],
-      "sha256": "53ac9ae964a1822943b3c02ceb71456588da90d68bc82a07309134b181001a95"
+      "sha256": "5d39c228e95f08c4ffb5644593ac1810e09349586b182ca7d450b43dafe1b8f2"
     },
     {
       "destino": "tests/v0122.test.mjs",
       "partes": [
-        "0038-0001.b64"
+        "0039-0001.b64"
       ],
-      "sha256": "c2bc02fd9fd6f8c2106462abc2c03e91e95f6015b16e65f756a3530400385130"
+      "sha256": "80136668177b8541d6f41308e31c4efa7b405631ac4dada4929b2ed34e58af3a"
     },
     {
       "destino": "tests/v0123.test.mjs",
       "partes": [
-        "0039-0001.b64"
+        "0040-0001.b64"
       ],
-      "sha256": "e1654f04c24a532c22a4fc5ab1c1a66bb1b5b95c3df590ad84c739c36f758ec5"
+      "sha256": "5742cab481be2955dd3c0e947db3c75a331d23221379204d6decdcd1c78c1e8a"
     },
     {
       "destino": "tests/v0124.test.mjs",
       "partes": [
-        "0040-0001.b64"
+        "0041-0001.b64"
       ],
-      "sha256": "99e507b164e4801a30b6353966b57d146df3834344ae774589279bc8fa485b13"
+      "sha256": "9a19f479681d8baddaac12b491d431b789ace1e3e0ff2dcca74682ebe386e336"
     },
     {
       "destino": "tests/v013.test.mjs",
       "partes": [
-        "0041-0001.b64"
+        "0042-0001.b64"
       ],
-      "sha256": "fdc077a348a5f613a70a9b059d1b07e259c778281959420d9898e163c2265076"
+      "sha256": "36d7e07199464975aad914210bc064ee4bf61b27ee7812d993199080146f27b0"
     },
     {
       "destino": "tests/v0131.test.mjs",
       "partes": [
-        "0042-0001.b64"
+        "0043-0001.b64"
       ],
-      "sha256": "0617e9778f5bb58d61e0a6e33fbb1341141a5f259724b560c89193ff5ec5c4f8"
+      "sha256": "b0b852b9cba9f4ef1f33217cc5a516c61d0d82fc5974fe16cd5ad01a1961809a"
     },
     {
       "destino": "tests/v0132.test.mjs",
       "partes": [
-        "0043-0001.b64"
+        "0044-0001.b64"
       ],
-      "sha256": "348ddd18078377deb4ac347587ac68f69ee789790412dc0036209bbcc9351d5b"
+      "sha256": "ab130fc14619e6d01bd44784f2629208c3586c7745029583b73eed130343f065"
     },
     {
       "destino": "tests/v0133.test.mjs",
       "partes": [
-        "0044-0001.b64"
+        "0045-0001.b64"
       ],
-      "sha256": "dfc694f1e16f94708e3cc42419583e05a8137d0e88f7e12dd57a46a3fb79bd55"
+      "sha256": "5bfe85adb3c02db2678014cad8154bc68126dcdab1077368c36fa24e823dbd51"
     },
     {
       "destino": "tests/v014.test.mjs",
       "partes": [
-        "0045-0001.b64"
+        "0046-0001.b64"
       ],
-      "sha256": "412735484ca18dbe1422fcdfe62de226a647cf99d72315bba387d937bfc0920c"
+      "sha256": "fd19802b6b1d3aa0278e1f9ce710a36657460deee4d8d3bd5dc044e6c1b1a1cf"
     },
     {
       "destino": "tests/v0141.test.mjs",
       "partes": [
-        "0046-0001.b64"
+        "0047-0001.b64"
       ],
-      "sha256": "d9306cb362fe4a2f1a3d21d8a19696922b99e3eaa2023829afbb824e8a547ccf"
+      "sha256": "e97ed9c3acd32b4175523967c262804e96438544101a31bdbc8450b10abe1965"
     },
     {
       "destino": "tests/v0142.test.mjs",
       "partes": [
-        "0047-0001.b64"
+        "0048-0001.b64"
       ],
-      "sha256": "a85ab9ab5ca6e705859aa2e053bb28141c02d00e9d52de6895835b4755f2fc1d"
+      "sha256": "fdec56bddbbadd71fff6b593758d442a7a18fde8c486e8116cc97be5209810b1"
     },
     {
       "destino": "tests/v0143.test.mjs",
       "partes": [
-        "0048-0001.b64"
+        "0049-0001.b64"
       ],
-      "sha256": "ed9c6176509d39f876656f685e2db26254743d65482a956d74673165eb93f78a"
+      "sha256": "e896a1e4f7286beb108f3a0ce26023a20c4b0c211f4f9dbfd326dbd2f45d8623"
     },
     {
       "destino": "tests/v015.test.mjs",
       "partes": [
-        "0049-0001.b64"
+        "0050-0001.b64"
       ],
-      "sha256": "118346818ed81c6c1cf646b79aaedd301992bc96846b9e38cdf260414fe051d8"
+      "sha256": "4676d106943fa30f49afa22de74afee8f07a7327d82b1ef4b29f2508b7d02642"
     },
     {
       "destino": "tests/v0151.test.mjs",
       "partes": [
-        "0050-0001.b64"
+        "0051-0001.b64"
       ],
-      "sha256": "869439523418cd82c67e0555a2ba5e22ca3ebc94da54925402a8c8250d88f18f"
+      "sha256": "d053b1920a8ab1706fdd575d8757e71dc89b7b05fe7eba815c325603ee2699bd"
     },
     {
       "destino": "tests/v0152.test.mjs",
       "partes": [
-        "0051-0001.b64"
+        "0052-0001.b64"
       ],
-      "sha256": "02d13d1810148791ea6ada07026a2644a358f038c2e02d41106edaf9f19fbf24"
+      "sha256": "e558baf9649147b7cbdbd516e7d7332229880b338940ea8e2bef083576540f3b"
     },
     {
       "destino": "tests/v0153.test.mjs",
       "partes": [
-        "0052-0001.b64"
+        "0053-0001.b64"
       ],
-      "sha256": "1cb22bb5028ce28d4808598b459379af2dd85852f2c795d1bf4d2fe654f93240"
+      "sha256": "8a0c8c85625ab38dd1ff4360b340c49edddef0b2b7280bf9b68c8b77c9915876"
     },
     {
       "destino": "tests/v0154.test.mjs",
       "partes": [
-        "0053-0001.b64"
+        "0054-0001.b64"
       ],
-      "sha256": "7942c0c22670b4257f2a952fc25f96584ac53c6fcd6dbef089ae0e8d2a67756b"
+      "sha256": "a3e9a4394c66294c489fc08df20ccb30f5d1d2a6e5765f462007998435d3e7db"
     },
     {
       "destino": "tests/v0155.test.mjs",
       "partes": [
-        "0054-0001.b64"
+        "0055-0001.b64"
       ],
-      "sha256": "44a4fb675376ede909d09c31a98070d1c5211d249d54a69a42311bac676efb38"
+      "sha256": "79402b99363f77f87db81812ac29e9a1e9784026fcb0976895c82527fc95e1a9"
     },
     {
       "destino": "tests/v0156.test.mjs",
       "partes": [
-        "0055-0001.b64"
+        "0056-0001.b64"
       ],
-      "sha256": "174b2a848a6542232d083e1d92e06c03280e75c67624cb779a4fcb6f460588cf"
+      "sha256": "a4c4066f9cd0396b6570ddfdb8657953e963851eea30ddc413e99f0301ddde39"
     },
     {
       "destino": "tests/v0157.test.mjs",
       "partes": [
-        "0056-0001.b64"
+        "0057-0001.b64"
       ],
-      "sha256": "f1dd14dab22b50619df026cc219e804ab3d88d6b051f988fdb991cfe8bce4661"
+      "sha256": "1c29f03c8f4506c4288068d8d228d12da41e8679c42764c358320f1ca9c1b9d5"
     },
     {
       "destino": "tests/v0158.test.mjs",
       "partes": [
-        "0057-0001.b64"
+        "0058-0001.b64"
       ],
-      "sha256": "87363a08eab4340f69ef47053534904ca3ed92715f425aec2f96d1701d0d4364"
+      "sha256": "9b75dc95961828f05c8fd933b82a12b51781104d5b2ffa51cda3df8b3e42f5bc"
     },
     {
       "destino": "tests/v0159.test.mjs",
       "partes": [
-        "0058-0001.b64"
+        "0059-0001.b64"
       ],
-      "sha256": "859f01be65bb92a148269fbb9c257099b247f383a370357fbdb2f60b3a492d39"
+      "sha256": "3bd9a2e110c975f49d28470eacaad1a9378e2afca78fd3b3ef64300ecca994d3"
     },
     {
       "destino": "tests/v016.test.mjs",
       "partes": [
-        "0059-0001.b64"
+        "0060-0001.b64"
       ],
-      "sha256": "b8280997a2e8b028a0c606d306b06b0147dcb36c0e0a1aa38aaf6a245a0823bb"
+      "sha256": "8e4704740e7f51315625db50cf2f6dbf422cb6de70606226bb3159be8c545dea"
     },
     {
       "destino": "tests/v0161.test.mjs",
       "partes": [
-        "0060-0001.b64"
+        "0061-0001.b64"
       ],
-      "sha256": "4eefa020b763a9c199c8dd39c72fb7256f9e4bfb73a5265bd55a9887dbb78dcf"
+      "sha256": "0b51dd90b2a46c8a22a68b794f37378ef9b0561025dfcabf1e2fb96ebf868cc4"
     },
     {
       "destino": "tests/v0162.test.mjs",
       "partes": [
-        "0061-0001.b64"
+        "0062-0001.b64"
       ],
-      "sha256": "3036ddf6038d30a7124f8453b507d78f8b4becf09c42a1fae8321b24fcbda6b8"
+      "sha256": "f9b33bf760a6fddd0e6527dcdb9b1b439cfab26e54f97f0f7880cb4d1cc36026"
     },
     {
       "destino": "tests/v0163.test.mjs",
       "partes": [
-        "0062-0001.b64"
+        "0063-0001.b64"
       ],
-      "sha256": "4fa3d138eaa6726478b1154bdd8cd7a62575150225cab8375e5e03bbde758bfb"
+      "sha256": "f3ac46b37fcbe4cef80ae9de114488297e853077f8d2d2288e1f06e961f2621b"
     },
     {
       "destino": "tests/v022.test.mjs",
       "partes": [
-        "0063-0001.b64"
+        "0064-0001.b64"
       ],
-      "sha256": "b31af5a75b2d3c71a86c6ed18a585c2cc76dd7b2e7c51ad73cc43b4a4755c1ca"
+      "sha256": "4e3ec53ed36397388c131e806bc6ec14fd74a330a878f18d3b7c92cd9b38acdf"
     },
     {
       "destino": "tests/v04.test.mjs",
       "partes": [
-        "0064-0001.b64"
+        "0065-0001.b64"
       ],
-      "sha256": "40214c558a25edcc17279b184a25452bae0aca0344a4d0ebb83133d127f83bfd"
+      "sha256": "d5389b51534eda321d9f3778129efbc655e0995e1ba324a76e942fb1ec957895"
     },
     {
       "destino": "tests/v041.test.mjs",
       "partes": [
-        "0065-0001.b64"
+        "0066-0001.b64"
       ],
-      "sha256": "d4b87b6f757832042e855ca4cec82aea64c46211c3c3c366e702d074513c43b8"
+      "sha256": "1209c1c4a9e78fc3e6147cf66efb0121ff8eff678b56af9af836ca39c4abe7cc"
     },
     {
       "destino": "tests/v042.test.mjs",
       "partes": [
-        "0066-0001.b64"
+        "0067-0001.b64"
       ],
-      "sha256": "b7e5b1cb077ca538c2f86c2ed3b3666e7dd2f4b944d4adea712771127d106652"
+      "sha256": "51ffc89d5741637623eae287b9cdb842c0ed939a32dbb7a5894aa70e3cc0d09f"
     },
     {
       "destino": "tests/v043.test.mjs",
       "partes": [
-        "0067-0001.b64"
+        "0068-0001.b64"
       ],
-      "sha256": "8a3a2084e2db287380cb1612533586cc229b3c2846a07450f7d33372bd52ae81"
+      "sha256": "22cd042f4d0bdbc4270a2f5f2194e6d36673e66d87832ec5b0146f33223c64eb"
     },
     {
       "destino": "tests/v05.test.mjs",
       "partes": [
-        "0068-0001.b64"
+        "0069-0001.b64"
       ],
-      "sha256": "08835b964f38d15b63f3efd9eaaa03b5ab7cb50aeb842e237d1f3692a064d6b4"
+      "sha256": "567c10e1a2e7419686e658a264ce4d3a97cb590e652bd080192fbe1d626a2c17"
     },
     {
       "destino": "tests/v06.test.mjs",
       "partes": [
-        "0069-0001.b64"
+        "0070-0001.b64"
       ],
-      "sha256": "a35f583d25adcdad1e7bfa78561540b1483cb8b21b12241dfe8b372dc0bcc580"
+      "sha256": "5e1576027125ed23ef090bfdee8ad335e68e328760c6230b3499433a310a294d"
     },
     {
       "destino": "tests/v061.test.mjs",
       "partes": [
-        "0070-0001.b64"
+        "0071-0001.b64"
       ],
-      "sha256": "26d7610090ba9483f6b8263b05b7ae078d69e810019b4e6bf3a7201efa6fb05e"
+      "sha256": "a7dcc71507397a6fa8994c409168c13a9ceacac7887804566884424e7a7e0f54"
     },
     {
       "destino": "tests/v07.test.mjs",
       "partes": [
-        "0071-0001.b64"
+        "0072-0001.b64"
       ],
-      "sha256": "d3be06c39d18e85bead32789d3cdb9ea70b1bf87603c9d52cabad5ace02a8904"
+      "sha256": "de34f6dba2565c5d8c918e462b54b2cf7643aed9792fc97d6860f52a7f412eee"
     },
     {
       "destino": "tests/v08.test.mjs",
       "partes": [
-        "0072-0001.b64"
+        "0073-0001.b64"
       ],
-      "sha256": "5c31dd618b2de831bbc2887d7c43748fac90ae6ebbfd7b7e9c803a229e4d7035"
+      "sha256": "67e3dba613443769784dfef903d04dd7086b669720b4634852f0e2fa7e3643f0"
     },
     {
       "destino": "tests/v081.test.mjs",
       "partes": [
-        "0073-0001.b64"
+        "0074-0001.b64"
       ],
-      "sha256": "842a459663fe200bd3815e9826555dce65639155f52a9681f02e37c235e6f2ea"
+      "sha256": "381122eddac6c46706993e408d720c8cc4835bdc93512450a3fae4e85f7d4c01"
     },
     {
       "destino": "tests/v082.test.mjs",
       "partes": [
-        "0074-0001.b64"
+        "0075-0001.b64"
       ],
-      "sha256": "e5470df36a98e9fa91cfd65160a13ea06ee11698c00d0acb2c020ae7d86053aa"
+      "sha256": "16b12e3ca40ed3a3932cb7ded51d5fc55d940e2f572c9704a0ed511e7bd0c782"
     },
     {
       "destino": "tests/v083.test.mjs",
       "partes": [
-        "0075-0001.b64"
+        "0076-0001.b64"
       ],
-      "sha256": "5072ffcc3892b70f3f427fc92a2546c60076fc6fd754898549714116efd33ed7"
+      "sha256": "720ba240e94bf6dbf9a56ee1c90e20b00bc6b784d40cb17a20f528d978236671"
     },
     {
       "destino": "tests/v09.test.mjs",
       "partes": [
-        "0076-0001.b64"
+        "0077-0001.b64"
       ],
-      "sha256": "4f1c74fbcd192f8a18ce1a150b713c4d80587464d1ca0d4ed20294072db76387"
+      "sha256": "5422a7c5adefba9554221a8895880e80e8bb190acc0088c1739cc920e3c3ac2f"
     },
     {
       "destino": "tests/v091.test.mjs",
       "partes": [
-        "0077-0001.b64"
+        "0078-0001.b64"
       ],
-      "sha256": "60bec19b4c0aa6f1a912d06a6da140359062b75264f8e50249462db2481360b4"
+      "sha256": "44e61d6a3bfd90a62ae7e03c3e4261964c419add6efb1e86018232dac1cfeb06"
     },
     {
       "destino": "tests/v10.test.mjs",
       "partes": [
-        "0078-0001.b64"
+        "0079-0001.b64"
       ],
-      "sha256": "c93fa9e675c3e4a0ba84b313523da5331329c1e4251662b017e832c32f44f129"
+      "sha256": "ceb45738155ad4d7b15d80c6dc31492d6555cccfbe9f087bdbfea05834a799ca"
     },
     {
       "destino": "tests/v11.test.mjs",
       "partes": [
-        "0079-0001.b64"
-      ],
-      "sha256": "44a84be908ed1abfeda8d7b573ddf98ea2b20dbadffce587b1a53888bd0c2a44"
-    },
-    {
-      "destino": "tests/atualizacao-shell.test.mjs",
-      "partes": [
         "0080-0001.b64"
       ],
-      "sha256": "e7ef1affcb4dfe6b6f894800467029f560f79993cff26ecd5be561b9f7cb4bca"
+      "sha256": "318faa50004d4e9a3d6bb483791789eefe74107f12599cd8aa6165fcbf5ae7f7"
+    },
+    {
+      "destino": "tools/gerar-manifest-atualizacao.mjs",
+      "partes": [
+        "0081-0001.b64"
+      ],
+      "sha256": "b4a486c7b7df69835f8cc6b29f120914c00f79b600a07808ec5a2a79c9d21ffe"
+    },
+    {
+      "destino": "update.exe",
+      "partes": [
+        "0082-0001.b64",
+        "0082-0002.b64"
+      ],
+      "sha256": "64c7d1023b9638e4fe1aa1167c2449ac981091098a6f6e657502ce69cb0641f7"
     }
   ],
   "release": {
-    "tag": "v0.17.1"
+    "tag": "v0.17.2",
+    "titulo": "PokéTCGuin v0.17.2",
+    "notas": "PokéTCGuin v0.17.2 — etapa de teste da atualização do Jogo.exe.\n\nQuem já tem o jogo: atualize pelo próprio jogo/update.exe, sem baixar nada na mão. Quem está na v0.17.1 recebe os dados da v0.17.2 pelo update.exe atual. O update.exe novo (neste zip) também baixa o Jogo.exe novo para uma pasta de espera, confere tamanho e SHA-256 e troca com o jogo fechado, com backup para desfazer; ele ainda não troca a si mesmo.\n\nInstalação nova: baixe o zip, extraia e abra o Jogo.exe. Para atualizar na mão, extraia por cima mantendo a sua pasta save/.\n\nJogar na web: https://guinspace.github.io/PokeTCGuin/"
   }
 }
