@@ -2,7 +2,8 @@
 # .atualizacoes/ (manifesto.json + partes .b64) dispara este workflow,
 # que grava os arquivos finais (binários inclusive) nos destinos do
 # manifesto, remove .atualizacoes/, commita na main, cria/atualiza a
-# release se o manifesto pedir (zip limpo só Jogo.exe + jogo/ +
+# release se o manifesto pedir (zip limpo só Jogo.exe + update.exe +
+# atualizacao.json + jogo/ +
 # save/ vazia, via gh release create/upload --clobber) e republica o
 # Pages a partir de jogo/. Assim o conector do GitHub (que só envia
 # texto) atualiza imagens, Jogo.exe e releases sem abrir o site.
@@ -67,7 +68,8 @@ jobs:
             }
           }
           Com "release", depois do commit o workflow monta o zip limpo
-          (só Jogo.exe + jogo/ sem .md + save/ e save/carreira/ vazias) a
+          (só Jogo.exe + update.exe + atualizacao.json + jogo/ sem .md +
+          save/ e save/carreira/ vazias) a
           partir do repositório atualizado e cria a release ou atualiza o
           asset dela com gh release create/upload --clobber, sem navegador.
           "arquivos" pode vir vazio/ausente se for só release.
@@ -230,8 +232,11 @@ jobs:
 
 
           def montar_zip_limpo(asset):
-              """Zip só com o necessário para jogar: Jogo.exe + jogo/ (sem .md,
-              sem __pycache__) + save/ e save/carreira/ vazias."""
+              """Zip só com o necessário para jogar: Jogo.exe + update.exe +
+              atualizacao.json + jogo/ (sem .md, sem __pycache__) +
+              save/ e save/carreira/ vazias. Sem o update.exe ao lado,
+              a atualização pelo jogo não funciona; sem o
+              atualizacao.json local, ele não sabe a versão instalada."""
               exe = RAIZ / "Jogo.exe"
               jogo = RAIZ / "jogo"
               if not exe.is_file() or exe.is_symlink():
@@ -240,6 +245,10 @@ jobs:
                   erro("pasta jogo/ não encontrada no repositório")
               destino_zip = Path("/tmp") / asset
               arquivos = [exe]
+              for nome in ("update.exe", "atualizacao.json"):
+                  extra = RAIZ / nome
+                  if extra.is_file() and not extra.is_symlink():
+                      arquivos.append(extra)
               for caminho in sorted(jogo.rglob("*")):
                   if caminho.is_symlink():
                       erro(f"symlink dentro de jogo/: {caminho}")
@@ -427,7 +436,8 @@ jobs:
             }
           }
           Com "release", depois do commit o workflow monta o zip limpo
-          (só Jogo.exe + jogo/ sem .md + save/ e save/carreira/ vazias) a
+          (só Jogo.exe + update.exe + atualizacao.json + jogo/ sem .md +
+          save/ e save/carreira/ vazias) a
           partir do repositório atualizado e cria a release ou atualiza o
           asset dela com gh release create/upload --clobber, sem navegador.
           "arquivos" pode vir vazio/ausente se for só release.
@@ -590,8 +600,11 @@ jobs:
 
 
           def montar_zip_limpo(asset):
-              """Zip só com o necessário para jogar: Jogo.exe + jogo/ (sem .md,
-              sem __pycache__) + save/ e save/carreira/ vazias."""
+              """Zip só com o necessário para jogar: Jogo.exe + update.exe +
+              atualizacao.json + jogo/ (sem .md, sem __pycache__) +
+              save/ e save/carreira/ vazias. Sem o update.exe ao lado,
+              a atualização pelo jogo não funciona; sem o
+              atualizacao.json local, ele não sabe a versão instalada."""
               exe = RAIZ / "Jogo.exe"
               jogo = RAIZ / "jogo"
               if not exe.is_file() or exe.is_symlink():
@@ -600,6 +613,10 @@ jobs:
                   erro("pasta jogo/ não encontrada no repositório")
               destino_zip = Path("/tmp") / asset
               arquivos = [exe]
+              for nome in ("update.exe", "atualizacao.json"):
+                  extra = RAIZ / nome
+                  if extra.is_file() and not extra.is_symlink():
+                      arquivos.append(extra)
               for caminho in sorted(jogo.rglob("*")):
                   if caminho.is_symlink():
                       erro(f"symlink dentro de jogo/: {caminho}")
