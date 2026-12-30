@@ -3974,7 +3974,7 @@ Object.assign(STRINGS.it, {
   grupoApoiador: 'Aiuto', grupoEstadio: 'Stadio',
 });
 for (const lingua of Object.keys(STRINGS)) {
-  Object.assign(STRINGS[lingua], { version: 'v0.17.1' });
+  Object.assign(STRINGS[lingua], { version: 'v0.17.2' });
 }
 
 // v0.16.1: scroll preservado nos redesenhos da mesma tela, modal
@@ -5138,7 +5138,7 @@ Object.assign(STRINGS['pt-BR'], {
   atualizacaoAtualizarAgora: 'Atualizar agora',
   atualizacaoJaAtualizado: 'O jogo já está na versão mais recente.',
   atualizacaoAplicando: 'Atualizando… o jogo vai reiniciar.',
-  atualizacaoManualTexto: 'A versão {versao} precisa de um executável novo, e o jogo não troca o próprio Jogo.exe sozinho. Baixe o zip da versão nova no GitHub e extraia por cima desta pasta, mantendo a sua pasta save/.',
+  atualizacaoManualTexto: 'A versão {versao} precisa de um atualizador novo, e o update.exe não troca a si mesmo sozinho. Baixe o zip da versão nova no GitHub e extraia por cima desta pasta, mantendo a sua pasta save/.',
   atualizacaoBaixarManual: 'Baixar no GitHub',
   atualizacaoJogoFalhou: 'Erro ao tentar verificar a atualização (sem internet ou fonte indisponível).',
 });
@@ -5154,7 +5154,7 @@ Object.assign(STRINGS.en, {
   atualizacaoAtualizarAgora: 'Update now',
   atualizacaoJaAtualizado: 'The game is already on the latest version.',
   atualizacaoAplicando: 'Updating… the game will restart.',
-  atualizacaoManualTexto: 'Version {versao} needs a new executable, and the game does not replace its own Jogo.exe by itself. Download the new version zip from GitHub and extract it over this folder, keeping your save/ folder.',
+  atualizacaoManualTexto: 'Version {versao} needs a new updater, and update.exe does not replace itself by itself. Download the new version zip from GitHub and extract it over this folder, keeping your save/ folder.',
   atualizacaoBaixarManual: 'Download on GitHub',
   atualizacaoJogoFalhou: 'Error checking for updates (offline or source unavailable).',
 });
@@ -5170,7 +5170,7 @@ Object.assign(STRINGS.es, {
   atualizacaoAtualizarAgora: 'Actualizar ahora',
   atualizacaoJaAtualizado: 'El juego ya está en la versión más reciente.',
   atualizacaoAplicando: 'Actualizando… el juego se reiniciará.',
-  atualizacaoManualTexto: 'La versión {versao} necesita un ejecutable nuevo, y el juego no reemplaza su propio Jogo.exe solo. Descarga el zip de la versión nueva en GitHub y extráelo sobre esta carpeta, manteniendo tu carpeta save/.',
+  atualizacaoManualTexto: 'La versión {versao} necesita un actualizador nuevo, y update.exe no se reemplaza a sí mismo solo. Descarga el zip de la versión nueva en GitHub y extráelo sobre esta carpeta, manteniendo tu carpeta save/.',
   atualizacaoBaixarManual: 'Descargar en GitHub',
   atualizacaoJogoFalhou: 'Error al comprobar la actualización (sin internet o fuente no disponible).',
 });
@@ -5186,7 +5186,7 @@ Object.assign(STRINGS.fr, {
   atualizacaoAtualizarAgora: 'Mettre à jour',
   atualizacaoJaAtualizado: 'Le jeu est déjà à la dernière version.',
   atualizacaoAplicando: 'Mise à jour… le jeu va redémarrer.',
-  atualizacaoManualTexto: 'La version {versao} nécessite un nouvel exécutable, et le jeu ne remplace pas son propre Jogo.exe tout seul. Téléchargez le zip de la nouvelle version sur GitHub et extrayez-le par-dessus ce dossier, en gardant votre dossier save/.',
+  atualizacaoManualTexto: 'La version {versao} nécessite un nouvel outil de mise à jour, et update.exe ne se remplace pas tout seul. Téléchargez le zip de la nouvelle version sur GitHub et extrayez-le par-dessus ce dossier, en gardant votre dossier save/.',
   atualizacaoBaixarManual: 'Télécharger sur GitHub',
   atualizacaoJogoFalhou: "Erreur lors de la vérification de la mise à jour (hors ligne ou source indisponible).",
 });
@@ -5202,7 +5202,7 @@ Object.assign(STRINGS.de, {
   atualizacaoAtualizarAgora: 'Jetzt aktualisieren',
   atualizacaoJaAtualizado: 'Das Spiel ist schon auf der neuesten Version.',
   atualizacaoAplicando: 'Aktualisiere… das Spiel startet neu.',
-  atualizacaoManualTexto: 'Version {versao} braucht eine neue ausführbare Datei, und das Spiel ersetzt seine eigene Jogo.exe nicht von selbst. Lade das Zip der neuen Version auf GitHub herunter und entpacke es über diesen Ordner, behalte dabei deinen save/-Ordner.',
+  atualizacaoManualTexto: 'Version {versao} braucht einen neuen Updater, und update.exe ersetzt sich nicht von selbst. Lade das Zip der neuen Version auf GitHub herunter und entpacke es über diesen Ordner, behalte dabei deinen save/-Ordner.',
   atualizacaoBaixarManual: 'Auf GitHub herunterladen',
   atualizacaoJogoFalhou: 'Fehler beim Prüfen auf Updates (offline oder Quelle nicht verfügbar).',
 });
@@ -5218,7 +5218,7 @@ Object.assign(STRINGS.it, {
   atualizacaoAtualizarAgora: 'Aggiorna ora',
   atualizacaoJaAtualizado: "Il gioco è già all'ultima versione.",
   atualizacaoAplicando: 'Aggiornamento… il gioco si riavvierà.',
-  atualizacaoManualTexto: 'La versione {versao} richiede un nuovo eseguibile, e il gioco non sostituisce da solo la propria Jogo.exe. Scarica lo zip della nuova versione su GitHub ed estrailo sopra questa cartella, mantenendo la tua cartella save/.',
+  atualizacaoManualTexto: 'La versione {versao} richiede un nuovo updater, e update.exe non sostituisce da solo se stesso. Scarica lo zip della nuova versione su GitHub ed estrailo sopra questa cartella, mantenendo la tua cartella save/.',
   atualizacaoBaixarManual: 'Scarica su GitHub',
   atualizacaoJogoFalhou: 'Errore durante il controllo degli aggiornamenti (offline o fonte non disponibile).',
 });

@@ -206,7 +206,7 @@ test('6b) modal próprio com as 3 opções, guarda central em irPara', () => {
 test('strings v0.7 nas 6 línguas, mesmo número de chaves', () => {
   const base = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.17.0', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, base, lang);
   }
 });

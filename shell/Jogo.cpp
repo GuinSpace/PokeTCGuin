@@ -15,24 +15,48 @@
 // encerra tudo (sem bandeja). O núcleo web é o
 // mesmo hospedado; a API local e o save/ não mudam.
 //
-// Atualização (update.exe ao lado, fonte em shell/Update.cpp):
-// rotas /api/atualizacao (estado), /api/atualizacao/check
-// (verifica no GitHub) e /api/atualizacao/start (chama o
-// update.exe e fecha o jogo p/ ele trocar os arquivos e
-// reabrir). Ao abrir, verifica uma vez em segundo plano,
-// respeitando save/perfil.json -> configuracoes.atualizacao.
-// O perfil grava os nomes da interface (save.js, formato
-// preservado) e o shell traduz: "nunca"->manual (nunca
-// sozinho), "perguntar"->avisar (padrão: verifica e o jogo
-// mostra que há versão nova), "automatica"->automatico
-// (verifica e, achando versão nova logo na abertura,
-// atualiza e reabre sozinho, sem perguntar). Os nomes do
-// shell (manual/avisar/automatico) também são aceitos. O
-// botão manual do jogo verifica em qualquer modo; achando
-// versão nova, no modo automatico aplica sem perguntar,
-// nos outros o jogo pergunta antes de aplicar. O save/
-// nunca faz parte da atualização.
-// Recompilar: comando no CHANGELOG + -lbcrypt no fim.
+// Atualização: o Jogo.exe só VERIFICA e chama o update.exe
+// separado (shell/Update.cpp, básico e isolado ao lado do
+// jogo); quem baixa e aplica é só ele, e
+// no fim ele reabre o jogo. Rotas /api/atualizacao (estado),
+// /api/atualizacao/check (verifica no GitHub: baixa o
+// manifesto e compara hashes) e /api/atualizacao/start
+// (chama o update.exe e fecha o jogo). O Jogo.exe nunca
+// baixa nem aplica arquivo do jogo; quem troca os dados e
+// o próprio Jogo.exe (baixando o novo p/ a pasta de espera,
+// conferindo tamanho + SHA-256 e trocando com o jogo
+// fechado) é o update.exe, que nunca troca a si mesmo. Se
+// a versão nova exige um atualizador mais novo
+// ("shellVersao" do manifesto maior que a compilada), o
+// estado vira "manual" e o jogo pede a etapa
+// segura — baixar o zip da release no GitHub e extrair por
+// cima, mantendo save/. Uso direto da atualização é clicar
+// no update.exe. Ao abrir, verifica uma vez em segundo
+// plano, respeitando save/perfil.json ->
+// configuracoes.atualizacao. O perfil grava os nomes da
+// interface (save.js, formato preservado) e o shell traduz:
+// "nunca"->manual (nunca sozinho), "perguntar"->avisar
+// (padrão: verifica e o jogo mostra que há versão nova),
+// "automatica"->automatico (verifica e, achando versão nova
+// logo na abertura, chama o update.exe e fecha sozinho, sem
+// perguntar). Sem update.exe ao lado do Jogo.exe, o sistema
+// nem existe: a rota 'atualizacao' não é anunciada no ping
+// (bloco/botão/modal não aparecem), nenhuma verificação roda
+// e as rotas /api/atualizacao* respondem 404. Os nomes do shell (manual/avisar/automatico)
+// também são aceitos. O botão manual do jogo verifica em
+// qualquer modo; achando versão nova, no modo automatico
+// chama o update.exe sem perguntar, nos outros o jogo
+// pergunta antes. O save/ nunca faz parte da atualização.
+// Recompilar (cross-compile mingw, sem packer; o .rc vira
+// objeto com windres antes, porque o clang do llvm-mingw
+// não compila .rc direto):
+//   x86_64-w64-mingw32-windres shell/Jogo.rc -O coff \
+//     -o /tmp/Jogo-rc.o
+//   x86_64-w64-mingw32-g++ -std=c++17 -O2 -municode \
+//     -Wl,--subsystem,windows -static -s -o Jogo.exe \
+//     shell/Jogo.cpp /tmp/Jogo-rc.o \
+//     -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32 \
+//     -lwinhttp -lole32 -lbcrypt -luuid
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -328,13 +352,15 @@ static ResultadoLimitless buscarLimitless(const std::string& caminho) {
     return r;
 }
 
-// ---------- Atualização (update.exe) ----------
+// ---------- Atualização (verificação; quem aplica
+// é o update.exe separado) ----------
 // Estado compartilhado entre a verificação em segundo plano
 // (uma vez, ao abrir), a rota de verificação manual e a rota
 // de estado que o jogo consulta p/ avisar/mostrar o botão.
 struct EstadoAtualizacao {
     std::string estado = "desconhecido";  // verificando/atualizado/
-                                          // disponivel/erro/atualizando
+                                          // disponivel/manual/erro/
+                                          // atualizando
     std::string versaoDisponivel;
     long long arquivosAlterados = 0;
     long long bytesDownload = 0;
@@ -357,6 +383,19 @@ static void gravarEstadoAtualizacao(const EstadoAtualizacao& novo) {
     AcquireSRWLockExclusive(&g_atualizacaoLock);
     g_atualizacao = novo;
     ReleaseSRWLockExclusive(&g_atualizacaoLock);
+}
+
+// Trava do sistema inteiro: só existe atualização se o
+// update.exe estiver ao lado do Jogo.exe (arquivo, não
+// pasta). Sem ele, ping não anuncia a rota (Configurações
+// sem bloco/botão/modal), boot não verifica e as rotas
+// /api/atualizacao* são 404 — como se o sistema não existisse.
+static bool atualizacaoDesbloqueada() {
+    std::wstring exe = g_exeDir + L"\\" +
+        atualizacao::kNomeUpdateExe;
+    DWORD attrs = GetFileAttributesW(exe.c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES &&
+        !(attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 
 // Modo em save/perfil.json -> configuracoes.atualizacao, nos
@@ -424,55 +463,88 @@ static std::string statusAtualizacaoJson() {
     return corpo.str();
 }
 
+static std::wstring caminhoDoExe() {
+    wchar_t exePath[MAX_PATH];
+    GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    return exePath;
+}
+
+// Fecha o jogo um instante depois de chamar o update.exe:
+// dá tempo da resposta do start chegar na página (ela mostra
+// "atualizando") antes da janela sair. O update.exe espera
+// este processo terminar (--aguardar-pid) antes de aplicar,
+// e reabre o jogo no fim.
 static DWORD WINAPI threadFecharParaAtualizar(LPVOID) {
-    Sleep(600);
+    Sleep(800);
     if (g_hwnd) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
     return 0;
 }
 
-// Chama o update.exe ao lado e agenda o fechamento do jogo:
-// ele espera este processo sair, troca só os arquivos que
-// mudaram (save/ intocado, com backup p/ desfazer) e reabre
-// o Jogo.exe. Retorna "" ou a causa da falha.
+// Chama o update.exe ao lado do jogo e fecha o jogo. É tudo
+// que o Jogo.exe faz p/ atualizar: baixar/aplicar é papel
+// isolado do update.exe, que verifica de novo por conta
+// própria (não confia no estado daqui). Retorna "" ou a
+// causa de não ter chamado. No estado "manual" nem chama:
+// atualizador novo é etapa manual pelo zip da release.
 static std::string iniciarAtualizacao() {
+    if (!atualizacaoDesbloqueada())
+        return "atualizacao indisponivel sem update.exe";
+    if (lerEstadoAtualizacao().estado == "manual")
+        return "esta versao precisa de um atualizador novo: "
+               "baixe o zip da release no GitHub e extraia "
+               "por cima, mantendo a pasta save/";
     if (InterlockedExchange(&g_atualizacaoIniciada, 1) == 1)
-        return "";  // já chamou: fechar é questão de instantes
-    std::wstring updater = g_exeDir + L"\\update.exe";
-    if (GetFileAttributesW(updater.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        return "";  // update.exe já foi chamado
+    EstadoAtualizacao e = lerEstadoAtualizacao();
+    std::wstring exe = g_exeDir + L"\\" +
+        atualizacao::kNomeUpdateExe;
+    if (GetFileAttributesW(exe.c_str()) ==
+            INVALID_FILE_ATTRIBUTES) {
         InterlockedExchange(&g_atualizacaoIniciada, 0);
-        return "update.exe nao encontrado ao lado do Jogo.exe";
+        e.estado = "erro";
+        e.erro = "nao achei o update.exe ao lado do jogo: "
+                 "baixe o zip da release no GitHub e extraia "
+                 "por cima, mantendo a pasta save/";
+        gravarEstadoAtualizacao(e);
+        return e.erro;
     }
-    std::wstring args = L"\"" + updater + L"\" --pasta \"" + g_exeDir +
-        L"\" --pid " + std::to_wstring(GetCurrentProcessId());
+    std::wstring args = L"\"" + exe + L"\" --aguardar-pid " +
+        std::to_wstring(GetCurrentProcessId());
     STARTUPINFOW si{};
     si.cb = sizeof(si);
     PROCESS_INFORMATION pi{};
     std::vector<wchar_t> linha(args.begin(), args.end());
     linha.push_back(L'\0');
-    if (!CreateProcessW(updater.c_str(), linha.data(), nullptr,
-                        nullptr, FALSE, 0, nullptr, g_exeDir.c_str(),
-                        &si, &pi)) {
+    if (!CreateProcessW(exe.c_str(), linha.data(), nullptr,
+                        nullptr, FALSE, 0, nullptr,
+                        g_exeDir.c_str(), &si, &pi)) {
         InterlockedExchange(&g_atualizacaoIniciada, 0);
-        return "nao consegui abrir o update.exe (codigo " +
-            std::to_string(GetLastError()) + ")";
+        e.estado = "erro";
+        e.erro = "nao consegui abrir o update.exe";
+        gravarEstadoAtualizacao(e);
+        return e.erro;
     }
     CloseHandle(pi.hThread);
     CloseHandle(pi.hProcess);
-    EstadoAtualizacao e = lerEstadoAtualizacao();
     e.estado = "atualizando";
+    e.erro.clear();
     gravarEstadoAtualizacao(e);
-    // Fecha depois de um instante p/ a resposta da rota (ou a
-    // abertura da janela) concluir; fechar a janela encerra o
-    // processo e libera os arquivos p/ o atualizador.
-    HANDLE t = CreateThread(nullptr, 0, threadFecharParaAtualizar,
+    HANDLE t = CreateThread(nullptr, 0,
+                            threadFecharParaAtualizar,
                             nullptr, 0, nullptr);
     if (t) CloseHandle(t);
+    else if (g_hwnd) PostMessageW(g_hwnd, WM_CLOSE, 0, 0);
     return "";
 }
 
 // Verificação de verdade: baixa o manifesto do GitHub e
-// compara o SHA-256 de cada arquivo local. Só grava o estado;
-// quem aplica é o update.exe. No modo "automatico", achando
+// compara o SHA-256 de cada arquivo local. Só grava o estado
+// (verificar é o papel do jogo); quem baixa/aplica é o
+// update.exe, chamado pelo start ou pelo modo automatico.
+// Se o manifesto exige shell mais novo que o
+// compilado, o estado é "manual" (atualizador novo só pela
+// etapa manual do zip) e o update.exe nem é chamado. No modo
+// "automatico", achando
 // versão nova logo na abertura (até 2 min: depois disso o
 // jogador já está jogando e vira só aviso), atualiza sozinho.
 // jaReivindicada: a rota do botão manual reivindica a
@@ -485,6 +557,11 @@ static std::string iniciarAtualizacao() {
 static void executarVerificacaoAtualizacao(bool automatica,
                                            bool jaReivindicada = false,
                                            bool manual = false) {
+    if (!atualizacaoDesbloqueada()) {
+        if (jaReivindicada)
+            InterlockedExchange(&g_verificandoAtualizacao, 0);
+        return;
+    }
     if (!jaReivindicada &&
         InterlockedExchange(&g_verificandoAtualizacao, 1) == 1)
         return;  // já tem uma em andamento
@@ -507,12 +584,18 @@ static void executarVerificacaoAtualizacao(bool automatica,
     std::string versaoAtual = atualizacao::versaoLocal(g_exeDir);
     bool rebaixaria = !versaoAtual.empty() &&
         atualizacao::compararVersoes(manifest.versao, versaoAtual) < 0;
+    bool legadoJaInstalado =
+        atualizacao::manifestoLegadoJaInstalado(manifest, versaoAtual);
     e.versaoDisponivel = manifest.versao;
     e.arquivosAlterados = (long long)dif.alterados.size();
     e.bytesDownload = dif.bytes;
     e.verificadoEm = (long long)time(nullptr);
-    e.estado = (!rebaixaria && !dif.alterados.empty())
-        ? "disponivel" : "atualizado";
+    if (!atualizacao::shellCompativel(manifest))
+        e.estado = "manual";
+    else
+        e.estado = (!rebaixaria && !legadoJaInstalado &&
+                    !dif.alterados.empty())
+            ? "disponivel" : "atualizado";
     gravarEstadoAtualizacao(e);
     InterlockedExchange(&g_verificandoAtualizacao, 0);
     if (automatica && e.estado == "disponivel" &&
@@ -538,7 +621,9 @@ static DWORD WINAPI threadVerificacaoManual(LPVOID) {
 // (estado saiu de "desconhecido"), não verifica de novo:
 // uma verificação por abertura, fora o clique do jogador.
 static DWORD WINAPI threadVerificacaoInicial(LPVOID) {
+    if (!atualizacaoDesbloqueada()) return 0;
     Sleep(2000);
+    if (!atualizacaoDesbloqueada()) return 0;
     if (lerModoAtualizacao() == "manual") return 0;
     if (lerEstadoAtualizacao().estado != "desconhecido") return 0;
     executarVerificacaoAtualizacao(true);
@@ -589,8 +674,11 @@ static void handleClient(SOCKET s) {
     if (path == "/api/ping") {
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
         else sendResponse(s, 200, "application/json",
-            "{\"app\":\"pokemon-tcg\",\"versao\":\"0.16.3\","
-            "\"rotas\":[\"perfil\",\"carreira\",\"competitivos\",\"limitless\",\"janela\",\"batalha\",\"atualizacao\"]}");
+            std::string("{\"app\":\"pokemon-tcg\",\"versao\":\"") +
+            atualizacao::kVersaoShell +
+            "\",\"rotas\":[\"perfil\",\"carreira\",\"competitivos\",\"limitless\",\"janela\",\"batalha\"" +
+            (atualizacaoDesbloqueada()
+                ? ",\"atualizacao\"]}" : "]}"));
     } else if (path == "/api/perfil" && method == "GET") {
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
         else {
@@ -746,6 +834,8 @@ static void handleClient(SOCKET s) {
         // botão): não vai à rede, só lê o que a verificação
         // em segundo plano/manual já descobriu.
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
+        else if (!atualizacaoDesbloqueada())
+            sendResponse(s, 404, "application/json", "{}");
         else sendResponse(s, 200, "application/json; charset=utf-8",
                           statusAtualizacaoJson());
     } else if (path == "/api/atualizacao/check" &&
@@ -762,6 +852,8 @@ static void handleClient(SOCKET s) {
         // não verificar sozinho, e quem pergunta antes de
         // aplicar é o jogo.
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
+        else if (!atualizacaoDesbloqueada())
+            sendResponse(s, 404, "application/json", "{}");
         else {
             bool reivindicou =
                 InterlockedExchange(&g_verificandoAtualizacao, 1) == 0;
@@ -791,10 +883,15 @@ static void handleClient(SOCKET s) {
                          statusAtualizacaoJson());
         }
     } else if (path == "/api/atualizacao/start" && method == "POST") {
-        // Atualizar agora: chama o update.exe e fecha o jogo;
-        // ele espera o processo sair, troca os arquivos que
-        // mudaram (save/ preservado) e reabre o Jogo.exe.
+        // Atualizar agora: chama o update.exe ao lado do
+        // jogo (quem baixa/aplica é ele, com save/
+        // preservado) e fecha o jogo; no fim o update.exe
+        // reabre o Jogo.exe já atualizado. A página acompanha
+        // pelo GET: "atualizando" até a janela fechar, ou
+        // "erro"/"manual" se não der p/ chamar.
         if (!tokenOk(query)) sendResponse(s, 403, "application/json", "{}");
+        else if (!atualizacaoDesbloqueada())
+            sendResponse(s, 404, "application/json", "{}");
         else {
             std::string erro = iniciarAtualizacao();
             if (erro.empty())
@@ -1315,6 +1412,14 @@ static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 }
 
 int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
+    // Sem argumentos próprios: atualizar é papel do
+    // update.exe ao lado (clicado direto ou chamado daqui).
+    {
+        std::wstring exePath = caminhoDoExe();
+        size_t slash = exePath.find_last_of(L"\\/");
+        g_exeDir = slash == std::wstring::npos
+            ? exePath : exePath.substr(0, slash);
+    }
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     // DPI por monitor quando o Windows aceita (janela nítida em
     // escala 125%/150%); senão, o modo antigo.
@@ -1329,7 +1434,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
     }
     // Uma instância só: abrir de novo traz a janela p/ frente
     // (ou avisa, no modo navegador) sem duplicar o servidor.
-    HANDLE mutex = CreateMutexW(nullptr, TRUE, L"PokemonTCGJogoPessoalMutex");
+    HANDLE mutex = CreateMutexW(nullptr, TRUE, atualizacao::kMutexJogo);
     if (mutex && GetLastError() == ERROR_ALREADY_EXISTS) {
         HWND existente = FindWindowW(L"PokemonTCGJogoPessoal",
                                      L"PokéTCGuin");
@@ -1344,11 +1449,6 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
         return 0;
     }
 
-    wchar_t exePath[MAX_PATH];
-    GetModuleFileNameW(nullptr, exePath, MAX_PATH);
-    g_exeDir = exePath;
-    size_t slash = g_exeDir.find_last_of(L"\\/");
-    if (slash != std::wstring::npos) g_exeDir = g_exeDir.substr(0, slash);
     CreateDirectoryW((g_exeDir + L"\\save").c_str(), nullptr);
     g_token = makeToken();
 

@@ -1,3 +1,47 @@
-// Ícone do executável: a Pokébola do logo aprovado.
-// Gerado por tools/gerar-icone-executavel.py (16 a 256, PNG).
+// Recursos do Jogo.exe: ícone, metadados de versão e
+// manifesto. Um executável identificado (empresa, produto,
+// versão, descrição, ícone) é o normal no Windows — binário
+// anônimo sem metadados é um dos sinais que fazem o Defender
+// e o SmartScreen desconfiarem. A versão aqui acompanha a do
+// jogo (jogo/index.html); teste trava as duas iguais.
+//
+// Ícone: a Pokébola do logo aprovado, gerado por
+// tools/gerar-icone-executavel.py (16 a 256, PNG).
 1 ICON "Jogo.ico"
+
+// Manifesto: asInvoker (sem pedir administrador) e Windows
+// suportados (shell/Jogo.manifest).
+1 24 "Jogo.manifest"
+
+#define VER_FILEVERSION 0,17,2,0
+#define VER_FILEVERSION_STR "0.17.2.0"
+#define VER_PRODUCTVERSION_STR "0.17.2"
+
+1 VERSIONINFO
+FILEVERSION VER_FILEVERSION
+PRODUCTVERSION VER_FILEVERSION
+FILEFLAGSMASK 0x3fL
+FILEFLAGS 0x0L
+FILEOS 0x40004L
+FILETYPE 0x1L
+FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041604b0"
+        BEGIN
+            VALUE "CompanyName", "Guinsilva"
+            VALUE "FileDescription", "PokéTCGuin — jogo de Pokémon TCG contra a IA"
+            VALUE "FileVersion", VER_FILEVERSION_STR
+            VALUE "InternalName", "Jogo"
+            VALUE "LegalCopyright", "Copyright (C) Guinsilva"
+            VALUE "OriginalFilename", "Jogo.exe"
+            VALUE "ProductName", "PokéTCGuin"
+            VALUE "ProductVersion", VER_PRODUCTVERSION_STR
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x416, 1200
+    END
+END

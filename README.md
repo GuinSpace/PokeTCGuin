@@ -12,15 +12,17 @@ Funciona direto no navegador, inclusive no celular deitado. Onde o navegador per
 
 ### No Windows (executável portátil)
 
-**[⬇ Baixar o jogo em zip (v0.17.0)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.17.0-jogo.zip)**
+**[⬇ Baixar o jogo em zip (v0.17.2)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.17.2-jogo.zip)**
 
-O zip vem com o necessário para jogar: `Jogo.exe`, a pasta `jogo/` e a pasta `save/` vazia. Não precisa instalar nada:
+O zip vem com o necessário para jogar: `Jogo.exe`, `update.exe`, a pasta `jogo/` e a pasta `save/` vazia. Não precisa instalar nada:
 
 1. Extraia o zip numa pasta qualquer.
 2. Abra o `Jogo.exe`.
 3. Seu progresso fica na pasta `save/`, ao lado do executável. Para atualizar de versão, extraia a nova por cima mantendo a sua pasta `save/`.
 
 O executável usa o WebView2 que já vem no Windows (motor do Edge), sem embutir um navegador inteiro. Se o runtime não estiver presente, ele abre no Edge/Chrome ou no navegador padrão.
+
+**Atualização:** o `Jogo.exe` confere se há versão nova (nas Configurações dá para escolher nunca verificar, perguntar antes ou atualizar automaticamente, e há o botão "Verificar agora") e, quando é para atualizar, chama o `update.exe` que fica ao lado dele e fecha; quem baixa e aplica é o `update.exe`, que no fim reabre o jogo. Clicar direto no `update.exe` também verifica e atualiza. A atualização baixa só o que mudou — arquivos do jogo e, quando há um novo, o próprio `Jogo.exe` (baixado para uma pasta de espera, conferido e trocado com o jogo fechado, com backup para desfazer) — e nunca toca na pasta `save/`. O `update.exe` não troca a si mesmo: quando uma versão precisa de um atualizador novo, o jogo avisa e pede para baixar o zip novo aqui e extrair por cima, mantendo a sua pasta `save/`.
 
 > As imagens das cartas são carregadas por URL, então é preciso internet para ver as artes. Dados do jogo, ícones e fotos dos pacotes já vêm no pacote.
 
@@ -67,7 +69,7 @@ O jogo inteiro — interface e cartas — pode ser jogado em **6 línguas ociden
 git clone https://github.com/GuinSpace/PokeTCGuin.git
 ```
 
-Quem clona leva o projeto inteiro, incluindo o `Jogo.exe` pronto na raiz. A versão web é só a pasta `jogo/` (arquivos estáticos, sem banco nem servidor): qualquer hospedagem de arquivos serve, e é assim que o GitHub Pages publica o link acima. O código do executável Windows fica em `shell/`, e os testes em `tests/`.
+Quem clona leva o projeto inteiro, incluindo `Jogo.exe` e `update.exe` prontos na raiz. A versão web é só a pasta `jogo/` (arquivos estáticos, sem banco nem servidor): qualquer hospedagem de arquivos serve, e é assim que o GitHub Pages publica o link acima. O código do executável Windows fica em `shell/`, e os testes em `tests/`.
 
 ## Histórico de versões
 

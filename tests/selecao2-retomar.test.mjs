@@ -52,7 +52,7 @@ function envelope(versaoJogo, carreiraArquivo = 'a.json') {
 const restaurar = (env, extra = {}) => restaurarPartida(
   JSON.parse(JSON.stringify(env)), {
     cards: {}, effects: {}, markers: {},
-    idsConhecidos: new Set(), versaoAtual: 'v0.17.0', ...extra,
+    idsConhecidos: new Set(), versaoAtual: 'v0.17.1', ...extra,
   });
 
 test('r5 núcleo: versão anterior não retoma', () => {
@@ -61,12 +61,12 @@ test('r5 núcleo: versão anterior não retoma', () => {
   assert.equal(r.ok, false);
   assert.equal(r.erro, 'versao-diferente');
   assert.equal(r.versaoSalva, 'v0.16.7');
-  assert.equal(r.versaoAtual, 'v0.17.0');
+  assert.equal(r.versaoAtual, 'v0.17.1');
   // O main nunca pede aceite de versão diferente: diante do
   // erro ele descarta (r5), não tenta retomar.
   assert.doesNotMatch(main, /aceitarVersaoDiferente/);
   // Mesma versão retoma; sem versão gravada não inventa bloqueio.
-  assert.equal(restaurar(envelope('v0.17.0')).ok, true);
+  assert.equal(restaurar(envelope('v0.17.1')).ok, true);
   assert.equal(restaurar(envelope(null)).ok, true);
 });
 
@@ -148,7 +148,7 @@ test('r2: slot por carreira — apagar uma não toca a outra', async () => {
     await platform.storeSavedBattle('navegador', 'a.json',
       envelope('v0.16.7', 'a.json'));
     await platform.storeSavedBattle('navegador', 'b.json',
-      envelope('v0.17.0', 'b.json'));
+      envelope('v0.17.1', 'b.json'));
     assert.ok(mapa.has('pokemon-tcg-batalha-v1:a.json'));
     assert.ok(mapa.has('pokemon-tcg-batalha-v1:b.json'));
     // O que o r5 faz com a de versão anterior:

@@ -26,9 +26,10 @@ test('geração da partida é única e monotônica', () => {
   assert.ok(mainJs.includes('let geracaoBatalhaSeq = 0;'));
   assert.ok(mainJs.includes(
     'function proximaGeracaoBatalha() { return ++geracaoBatalhaSeq; }'));
-  // As duas criações (normal e IA vs IA) usam a sequência global.
+  // As três criações (normal, IA vs IA e retomada) usam a
+  // sequência global.
   assert.equal(mainJs.split('geracao: proximaGeracaoBatalha(),')
-    .length - 1, 2);
+    .length - 1, 3);
   // Nada de nascer do global (colidia ao sair e começar outra) nem de
   // incrementar a geração da partida que está saindo.
   assert.ok(!mainJs.includes('geracao: (batalha?.geracao || 0) + 1'));
@@ -190,7 +191,8 @@ test('turno dele com animação pendente redesenha ao expirar', () => {
   const bloco = trecho('function garantirRevisaoBatalha()',
     '// Turno do oponente passo a passo');
   assert.ok(bloco.includes("state.fase === 'jogando' && state.jogadorAtual === 0"));
-  assert.ok(bloco.includes('!alvo.iaJogando && restoAnimacao() > 0'));
+  assert.ok(bloco.includes('!alvo.iaJogando'));
+  assert.ok(bloco.includes('restoAnimacao() > 0'));
   assert.ok(bloco.includes('}, restoAnimacao() + 60);'));
   // E ele é chamado ao fim de todo redesenho da batalha.
   assert.ok(mainJs.includes('  garantirRevisaoBatalha();\n}'));

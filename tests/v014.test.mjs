@@ -449,8 +449,8 @@ test('save compatível: schema v5, campo aditivo nasce Favorito', () => {
 
 test('sem textos do deck em uso nas 6 línguas e versão v0.16.3', () => {
   for (const lingua of Object.keys(STRINGS)) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
     assert.equal(STRINGS[lingua].rivalDeckEmUso, undefined, lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.17.0<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.2<'));
 });

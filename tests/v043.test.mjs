@@ -189,7 +189,7 @@ test('fim de partida à prova de falha: watchdog, crédito único, sem espera lo
   assert.match(shell, /clientThread/);
   assert.match(shell, /SO_RCVTIMEO/);
   assert.match(shell, /SO_SNDTIMEO/);
-  assert.match(shell, /versao\\":\\"0.16.3/); // ping acompanha o shell
+  assert.match(shell, /kVersaoShell/); // ping anuncia a versão do shell
   assert.match(shell, /rotas/);
 });
 
@@ -199,7 +199,7 @@ test('strings v0.6 nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.17.0', lingua);
+    assert.equal(strings.version, 'v0.17.2', lingua);
     assert.ok(strings.erroSalvarRecompensa, lingua);
   }
 });

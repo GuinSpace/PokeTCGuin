@@ -47,8 +47,8 @@ test('mapeamento perfil <-> shell, estado final e versão', () => {
   assert.equal(modoAtualizacaoShell('lixo'), 'avisar');
   assert.equal(modoAtualizacaoDoShell('lixo'), 'perguntar');
   // Só estes estados encerram a espera pelo GET.
-  for (const estado of ['atualizado', 'disponivel', 'erro',
-      'atualizando']) {
+  for (const estado of ['atualizado', 'disponivel', 'manual',
+      'erro', 'atualizando']) {
     assert.equal(estadoAtualizacaoFinal(estado), true, estado);
   }
   for (const estado of ['desconhecido', 'verificando', null,
@@ -109,6 +109,15 @@ test('decisão: manual em automática aplica sem perguntar', () => {
     assert.equal(e('automatica', false, estado), 'nada', estado);
     assert.equal(e('nunca', true, estado), 'nada', estado);
   }
+  // 'manual' = versão nova exige executável novo: nunca
+  // aplica sozinho (nem em automática), explica a etapa
+  // manual; ao abrir em 'nunca' nem fica sabendo, mas o
+  // botão manual explica em qualquer modo.
+  assert.equal(e('automatica', false, 'manual'), 'manual');
+  assert.equal(e('automatica', true, 'manual'), 'manual');
+  assert.equal(e('perguntar', false, 'manual'), 'manual');
+  assert.equal(e('nunca', false, 'manual'), 'nada');
+  assert.equal(e('nunca', true, 'manual'), 'manual');
 });
 
 test('perfil: modo persiste e lixo volta p/ perguntar', () => {
@@ -135,10 +144,11 @@ test('strings do bloco nas 6 línguas, com {versao} no modal', () => {
     'atualizacaoJogoTitulo', 'atualizacaoNunca',
     'atualizacaoPerguntar', 'atualizacaoAutomatica',
     'atualizacaoVerificarAgora', 'atualizacaoVerificando',
-    'atualizacaoNota', 'atualizacaoDisponivelTitulo',
+    'atualizacaoDisponivelTitulo',
     'atualizacaoDisponivelTexto', 'atualizacaoAtualizarAgora',
     'atualizacaoJaAtualizado', 'atualizacaoAplicando',
-    'atualizacaoFalhou',
+    'atualizacaoJogoFalhou', 'atualizacaoManualTexto',
+    'atualizacaoBaixarManual',
   ];
   for (const lingua of ['pt-BR', 'en', 'es', 'fr', 'de', 'it']) {
     for (const chave of chaves) {
@@ -149,6 +159,11 @@ test('strings do bloco nas 6 línguas, com {versao} no modal', () => {
       .includes('{versao}'), lingua);
     assert.ok(t(lingua, 'atualizacaoDisponivelTexto',
       { versao: 'v9.9.9' }).includes('v9.9.9'), lingua);
+    // Etapa manual explica {versao} e manter o save/.
+    assert.ok(STRINGS[lingua].atualizacaoManualTexto
+      .includes('{versao}'), lingua);
+    assert.ok(STRINGS[lingua].atualizacaoManualTexto
+      .includes('save/'), lingua);
   }
 });
 
@@ -221,4 +236,14 @@ test('main: rádio, botão manual, modal e verificação ao abrir', () => {
   assert.ok(main.includes('resultado?.versaoDisponivel'));
   assert.ok(main.includes("resultado?.estado === 'atualizando'"));
   assert.ok(main.includes("resultado?.estado === 'erro'"));
+  // Estado 'manual': modal da etapa manual com botão p/ a
+  // release, sem mandar start; após o start, acompanha o
+  // estado p/ avisar se der erro em vez de reiniciar.
+  assert.ok(main.includes("decisao === 'manual'"));
+  assert.ok(main.includes('function perguntarAtualizacaoManual'));
+  assert.ok(main.includes("tr('atualizacaoManualTexto'"));
+  assert.ok(main.includes("tr('atualizacaoBaixarManual')"));
+  assert.ok(main.includes(
+    'https://github.com/GuinSpace/PokeTCGuin/releases/latest'));
+  assert.ok(main.includes('await estadoAtualizacao(platform)'));
 });

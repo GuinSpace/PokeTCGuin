@@ -353,11 +353,12 @@ export async function deleteSavedBattle(platform, arquivo) {
 //     como 'verificando'; a página consulta o GET até o
 //     estado sair de 'verificando'/'desconhecido'.
 //   POST /api/atualizacao/start?t=...  -> { ok: true,
-//     estado: 'atualizando' } e o próprio shell baixa/aplica
-//     só os arquivos de jogo/ que mudaram (hash conferido,
-//     save/ intocado) e reinicia o Jogo.exe; erro HTTP = não
-//     começou (ex.: estado 'manual', executável novo só pela
-//     etapa manual do zip). Nenhum executável é baixado.
+//     estado: 'atualizando' } e o update.exe baixa/aplica só
+//     o que mudou — dados de jogo/ e o Jogo.exe novo (hash
+//     conferido, save/ intocado) — e reabre o jogo; erro
+//     HTTP = não começou (ex.: estado 'manual', atualizador
+//     novo só pela etapa manual do zip). O update.exe nunca
+//     baixa nem troca a si mesmo.
 // Ao abrir quem verifica é o shell, uma vez, pelo modo do
 // perfil — a página só acompanha pelo GET (aguardar abaixo),
 // sem disparar um segundo check. Check novo só pelo botão

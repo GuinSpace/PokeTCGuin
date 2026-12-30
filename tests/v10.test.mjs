@@ -22,7 +22,7 @@ test('sem "Jogo pessoal" nem texto do executável', () => {
   for (const lang of Object.keys(STRINGS)) {
     assert.equal(STRINGS[lang].appTitle, 'PokéTCGuin', lang); // v0.15.0
     assert.equal(STRINGS[lang].statusDesktop, '', lang);
-    assert.equal(STRINGS[lang].version, 'v0.17.0', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
   }
 });
 

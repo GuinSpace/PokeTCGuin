@@ -1,4 +1,5 @@
-// Ícone do Jogo.exe: Pokébola do logo embutida como recurso.
+// Ícone dos executáveis: Pokébola do logo embutida como
+// recurso no Jogo.exe e no update.exe.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -27,21 +28,28 @@ test('Jogo.ico tem os tamanhos do Windows, PNG transparente', () => {
   assert.deepEqual(tamanhos, [16, 20, 24, 32, 40, 48, 64, 128, 256]);
 });
 
-test('recurso do ícone entra no exe e é usado na janela/barra de tarefas', () => {
-  const rc = ler('../shell/Jogo.rc').toString('utf8');
-  assert.ok(rc.includes('1 ICON "Jogo.ico"'));
-  const shell = ler('../shell/Jogo.cpp').toString('utf8');
-  assert.ok(shell.includes('MAKEINTRESOURCEW(1), IMAGE_ICON'));
-  assert.ok(shell.includes('wc.hIcon = iconeGrande'));
-  assert.ok(shell.includes('wc.hIconSm = iconePequeno'));
-  assert.ok(!shell.includes('NOTIFYICONDATAW'));
-  // Só o cursor continua no ícone padrão do sistema.
-  assert.equal(
-    (shell.match(/MAKEINTRESOURCEW\(32512\)/g) || []).length, 2);
+test('recurso do ícone entra nos exe e é usado nas janelas', () => {
+  for (const [rcNome, cppNome] of [['Jogo.rc', 'Jogo.cpp'],
+      ['Update.rc', 'Update.cpp']]) {
+    const rc = ler(`../shell/${rcNome}`).toString('utf8');
+    assert.ok(rc.includes('1 ICON "Jogo.ico"'), rcNome);
+    const shell = ler(`../shell/${cppNome}`).toString('utf8');
+    assert.ok(shell.includes('MAKEINTRESOURCEW(1), IMAGE_ICON'),
+      cppNome);
+    assert.ok(shell.includes('wc.hIcon = iconeGrande'), cppNome);
+    assert.ok(shell.includes('wc.hIconSm = iconePequeno'), cppNome);
+    assert.ok(!shell.includes('NOTIFYICONDATAW'), cppNome);
+    // Só o cursor (e o fallback sem recurso) continua no
+    // ícone padrão do sistema.
+    assert.equal(
+      (shell.match(/MAKEINTRESOURCEW\(32512\)/g) || []).length, 2,
+      cppNome);
+  }
 });
 
-test('PE do Jogo.exe carrega os mesmos PNGs do Jogo.ico', () => {
-  const exe = ler('../Jogo.exe');
+test('PE dos executáveis carrega os mesmos PNGs do Jogo.ico', () => {
+  for (const exeNome of ['Jogo.exe', 'update.exe']) {
+  const exe = ler(`../${exeNome}`);
   const ico = ler('../shell/Jogo.ico');
   const n = ico.readUInt16LE(4);
   for (let i = 0; i < n; i++) {
@@ -50,7 +58,8 @@ test('PE do Jogo.exe carrega os mesmos PNGs do Jogo.ico', () => {
     const inicio = ico.readUInt32LE(o + 12);
     const png = ico.subarray(inicio, inicio + tamanho);
     const pos = exe.indexOf(png);
-    assert.ok(pos >= 0, `PNG ${ico[o] || 256} no exe`);
+    assert.ok(pos >= 0, `PNG ${ico[o] || 256} no ${exeNome}`);
     assert.equal(sha(exe.subarray(pos, pos + tamanho)), sha(png));
+  }
   }
 });

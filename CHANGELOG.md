@@ -1,5 +1,62 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.17.2 traz
+
+- **Etapa de teste: o `update.exe` troca o `Jogo.exe`.** O
+  manifesto (`atualizacao.json`) passa a listar o `Jogo.exe`
+  novo na lista separada `executaveis`, antes de `arquivos`.
+  O `update.exe` novo baixa o `Jogo.exe` para a pasta de
+  espera `.atualizacao/espera/`, confere tamanho + SHA-256
+  em memória e no disco, e só troca com o jogo fechado —
+  backup do anterior em `.atualizacao/backup/` e rollback
+  de tudo (dados e `Jogo.exe`) em qualquer falha. No fim,
+  reabre o jogo. Ele ainda **não troca a si mesmo**:
+  `update.exe` novo continua chegando pelo zip da release.
+- Compatibilidade: quem está na v0.17.1 atualiza para a
+  v0.17.2 pelo `update.exe` atual, sem baixar nada na mão —
+  o atualizador antigo ignora a lista `executaveis` e
+  aplica só os dados do jogo (`shellVersao` do manifesto
+  continua 2.0.0). A troca do `Jogo.exe` passa a acontecer
+  para quem já tem o `update.exe` novo (zip da v0.17.2),
+  a partir da versão seguinte.
+- `save/` intocado e `jogo/beta test/` ignorado, como antes.
+  Executáveis recompilados com metadados v0.17.2.
+
+## O que a v0.17.1 traz
+
+- Carta desativada no hover levanta na altura da utilizável mantendo a cor escurecida.
+- Auto-deck utilizável no celular deitado: modal rolável e botões sempre alcançáveis.
+- Configurações sem notas explicativas e mensagem de erro de verificação ajustada.
+- Sistema de atualização só aparece/dispara com `update.exe` ao lado do `Jogo.exe`.
+
+- **Atualizador separado de novo, básico e isolado** (o
+  Defender barrou o `update.exe` antigo como ameaça): o
+  `Jogo.exe` só verifica se há versão nova — respeitando o
+  rádio nunca/perguntar/automática e o botão manual das
+  Configurações — e, quando é p/ atualizar, chama o
+  `update.exe` ao lado e fecha; ele não baixa nem aplica
+  nada. Quem baixa e aplica é só o `update.exe`
+  (`shell/Update.cpp`): janela simples de progresso, sem
+  launcher completo/informativo por enquanto, verifica de
+  novo no GitHub, baixa só os arquivos de dados de `jogo/`
+  que mudaram conferindo tamanho + SHA-256 antes de trocar,
+  com backup/rollback em `.atualizacao/`, `save/` intocado
+  e `jogo/beta test/` ignorado, e no fim abre o `Jogo.exe`
+  — clicado direto, faz o mesmo caminho. Ele não se copia
+  p/ `%TEMP%` e não substitui executável algum, nem ele
+  mesmo: se a versão nova exige executáveis novos
+  (`shellVersao` do manifesto maior que a compilada, agora
+  2.0.0), o jogo avisa e pede a etapa manual segura —
+  baixar o zip da release e extrair por cima, mantendo
+  `save/`. Os dois executáveis recompilados com mingw, com
+  metadados de versão/empresa/produto, ícone e manifesto
+  `asInvoker`, sem packer. Continua sem assinatura digital:
+  SmartScreen/Defender ainda podem desconfiar de executável
+  novo sem reputação — só assinatura (ex.: Azure Trusted
+  Signing) resolve isso de vez. Instalações anteriores
+  precisam baixar o zip novo uma vez na mão p/ receber o
+  `update.exe` novo; depois disso, volta a ser automático.
+
 ## O que a v0.17.0 traz
 
 - **Atualização pelo jogo (executável)**: nas Configurações,
@@ -2922,9 +2979,13 @@ compradas automaticamente; a IA escolhe buscas/alvos sozinha.
 ```sh
 python3 tools/gerar-icone-executavel.py   # shell/Jogo.ico
 zig c++ -target x86_64-windows-gnu -std=c++17 -O2 -municode \
-  -Wl,--subsystem,windows -static -o Jogo.exe shell/Jogo.cpp \
-  shell/Jogo.rc \
-  -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lwinhttp -lole32
+  -Wl,--subsystem,windows -static -s -o Jogo.exe \
+  shell/Jogo.cpp shell/Jogo.rc \
+  -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32 -lwinhttp \
+  -lole32 -lbcrypt
+# Depois de recompilar/fechar a versão, regenerar o manifesto
+# de atualização (só jogo/**, sem executável):
+node tools/gerar-manifest-atualizacao.mjs
 ```
 
 ## Importar outra coleção

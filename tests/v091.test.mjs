@@ -526,7 +526,7 @@ test('IA usa Gemstone Mimicry contra Ativo Tera', () => {
 test('versão v0.9.1 nas 6 línguas, mesmo número de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.17.0', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, n, lang);
     assert.ok(STRINGS[lang].escolhaDescartarBanco, lang);
     assert.ok(STRINGS[lang].logDescartouBanco, lang);

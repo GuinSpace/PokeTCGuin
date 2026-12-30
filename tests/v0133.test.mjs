@@ -80,7 +80,7 @@ test('menu do topo é "Loja (x)" nas 6 línguas', () => {
   };
   for (const [lang, rotulo] of Object.entries(esperado)) {
     assert.equal(STRINGS[lang].abrirPacotesX, rotulo, lang);
-    assert.equal(STRINGS[lang].version, 'v0.17.0', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
     assert.ok(!/pacote|pack|sobre|booster|bustine/i.test(
       STRINGS[lang].abrirPacotes), `${lang} sem contador também é Loja`);
   }

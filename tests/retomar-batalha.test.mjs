@@ -40,7 +40,7 @@ function envelopeDe(state, extra = {}) {
   return serializarPartida({
     state, tipoBatalha: 'aleatoria', meta: META,
     moedaFace: { id: 'exemplo' }, carreiraArquivo: 'guinsilva.json',
-    batalhaId: 'teste-1', versaoJogo: 'v0.17.0', ...extra,
+    batalhaId: 'teste-1', versaoJogo: 'v0.17.1', ...extra,
   });
 }
 function restaurar(envelope, extra = {}) {
@@ -49,7 +49,7 @@ function restaurar(envelope, extra = {}) {
     : JSON.parse(JSON.stringify(envelope));
   return restaurarPartida(lido, {
     cards, effects, markers, idsConhecidos,
-    versaoAtual: 'v0.17.0', ...extra,
+    versaoAtual: 'v0.17.1', ...extra,
   });
 }
 function rngSemeado(seed) {
@@ -226,7 +226,7 @@ test('versão diferente: núcleo não retoma (r5 descarta na tela)', () => {
   assert.equal(r.ok, false);
   assert.equal(r.erro, 'versao-diferente');
   assert.equal(r.versaoSalva, 'v0.16.7');
-  assert.equal(r.versaoAtual, 'v0.17.0');
+  assert.equal(r.versaoAtual, 'v0.17.1');
   // Aceite explícito (decisão futura dele) retoma o mesmo envelope.
   assert.equal(restaurar(envelope,
     { aceitarVersaoDiferente: true }).ok, true);
@@ -335,7 +335,10 @@ test('fiação: platform/shell/sw/strings', () => {
   assert.match(platform, /pokemon-tcg-batalha-v1:/);
   assert.match(platform, /\/api\/batalha\?arquivo=/);
   const shell = texto('../shell/Jogo.cpp');
-  assert.match(shell, /\\"batalha\\",\\"atualizacao\\"\]\}/); // ping anuncia a rota
+  // Ping anuncia 'batalha' sempre; 'atualizacao' só com
+  // update.exe ao lado (atualizacaoDesbloqueada).
+  assert.ok(shell.includes('batalha'));
+  assert.ok(shell.includes('atualizacaoDesbloqueada()'));
   const rota = shell.slice(shell.indexOf('path == "/api/batalha"'),
     shell.indexOf('path == "/api/limitless"'));
   assert.match(rota, /safeCareerFilename\(arquivo\)/);

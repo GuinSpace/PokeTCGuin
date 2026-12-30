@@ -185,7 +185,7 @@ test('atualizar: resposta inesperada e standings com erro sobem', async () => {
 });
 
 test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
-  assert.match(shellCpp, /versao\\":\\"0\.16\.3/);
+  assert.match(shellCpp, /kVersaoShell/); // ping anuncia a versão do shell
   assert.match(shellCpp, /competitivos\\",\\"limitless/);
   assert.match(shellCpp, /\/api\/competitivos/);
   assert.match(shellCpp, /\/api\/limitless/);
@@ -193,7 +193,7 @@ test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
   assert.match(platformJs, /export function shellAntigo/);
   assert.match(mainJs, /shellAntigoAviso/);
   assert.match(indexHtml, /id="aviso-shell"/);
-  assert.ok(indexHtml.includes('>v0.17.0<'));
+  assert.ok(indexHtml.includes('>v0.17.2<'));
   // Direta primeiro (CORS liberado), shell como reserva, erro
   // classificado com detalhe — nunca só "sem internet".
   assert.match(platformJs, /fetchLimitlessDireto/);
@@ -205,7 +205,7 @@ test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
   // PUT 404 (rota desconhecida) não passa por sucesso.
   assert.match(platformJs, /r\.status === 404 && \(!resto\.method/);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
     for (const chave of ['atualizacaoFalhouRede', 'atualizacaoFalhouFonte',
       'atualizacaoFalhouResposta', 'atualizacaoShellAntigo',
       'atualizacaoNaoSalvou', 'shellAntigoAviso']) {

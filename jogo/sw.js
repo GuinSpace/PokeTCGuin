@@ -1,10 +1,10 @@
-// PokéTCGuin v0.17.1 — service worker do PWA.
+// PokéTCGuin v0.17.2 — service worker do PWA.
 // Cache offline do app shell e dos dados do jogo (catálogos,
 // coleções, efeitos). O save NÃO passa por aqui: no aparelho ele
 // mora no armazenamento local (platform.js) e no executável
 // Windows continua na pasta save/ ao lado do Jogo.exe — as rotas
 // /api/ do shell local nunca são cacheadas nem interceptadas.
-const CACHE = 'poketcguin-v0.17.1';
+const CACHE = 'poketcguin-v0.17.2';
 // Versão que o SW anuncia ao ativar (main.js recarrega a página
 // antiga uma vez por versão nova — ver registrarServiceWorker).
 const VERSAO = CACHE.replace('poketcguin-', '');

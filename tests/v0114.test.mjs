@@ -226,7 +226,7 @@ test('item 5: título sem (60/60) e botão Copiar deck ao lado', () => {
 test('v0.11.5: versão, textos novos nas 6 línguas, save schema 5', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.0', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
     for (const chave of ['visualizarColecaoRival', 'colecaoDoRival',
         'copiarDeck', 'navCatalog', 'batalhaContraIA', 'batalhar',
         'outrasBatalhas', 'abrirPacotesX', 'confirmarVendaTitulo']) {
@@ -236,5 +236,5 @@ test('v0.11.5: versão, textos novos nas 6 línguas, save schema 5', () => {
   const contagens = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(contagens.every((n) => n === contagens[0]),
     `chaves: ${contagens}`);
-  assert.ok(indexHtml.includes('v0.17.0'));
+  assert.ok(indexHtml.includes('v0.17.2'));
 });
