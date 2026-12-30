@@ -1,16 +1,12 @@
 {
-  "versao": "0.17.0",
-  "geradoEm": "2026-12-29T04:45:34.647Z",
+  "versao": "0.17.1",
+  "shellVersao": "2.0.0",
+  "geradoEm": "2026-12-30T19:14:19.214Z",
   "arquivos": [
     {
-      "caminho": "Jogo.exe",
-      "sha256": "7315612be8e22b4ef0e9403bb25d2bc90b0ea5ba38bd0a6c28ebea0eb2e57000",
-      "tamanho": 871936
-    },
-    {
       "caminho": "jogo/css/app.css",
-      "sha256": "243a57ceaeb410745df75f1d6f57021e5c53fca9f3ae0fbcdea47cf5cb79461f",
-      "tamanho": 150420
+      "sha256": "ee8cca2fb950be4aeea849532565184dc02711f97ec57df49366bec020d52914",
+      "tamanho": 152805
     },
     {
       "caminho": "jogo/data/cartas.de.json",
@@ -2063,11 +2059,6 @@
       "tamanho": 76925
     },
     {
-      "caminho": "jogo/img/pacotes/FONTES.md",
-      "sha256": "a4c4214570fadeaab0b940a427594ae0af9a794f6ca5118a260f6067ff16a34d",
-      "tamanho": 33214
-    },
-    {
       "caminho": "jogo/img/pacotes/me01.de.jpg",
       "sha256": "22cf5ff9667a8814a10210d4152217b9f887f78a637d7f193ba7d6b269f8ce8d",
       "tamanho": 106128
@@ -2584,7 +2575,7 @@
     },
     {
       "caminho": "jogo/index.html",
-      "sha256": "dc6c2c9f335d081f26f7cd9309db25ff0ae1e743401d029e6ca06f9384155019",
+      "sha256": "0665d3d4a7808f0706e66f4766e606af4d0b7754ca6b6b899ac3ad9258218b9a",
       "tamanho": 1948
     },
     {
@@ -2689,8 +2680,8 @@
     },
     {
       "caminho": "jogo/js/core/plataforma-ui.js",
-      "sha256": "0b50889dcc6ff20ddb42566943680f33e235aa9a000dbf67d9921df58e9144ae",
-      "tamanho": 8209
+      "sha256": "36ea034976bc0f53f51e8c2fd52993e283d8ac51c7c9e915ec876e2600386ed2",
+      "tamanho": 8920
     },
     {
       "caminho": "jogo/js/core/rival.js",
@@ -2709,8 +2700,8 @@
     },
     {
       "caminho": "jogo/js/core/strings.js",
-      "sha256": "2f6caf5a00801b3e7956b5efc99a7b62a8879eb3ab53b0edea8c821517c9eee2",
-      "tamanho": 313098
+      "sha256": "98fbc475ab557c1efe464092b5cf224bc1bbe309119cf44e31aac8ecf64366e8",
+      "tamanho": 310518
     },
     {
       "caminho": "jogo/js/core/text.js",
@@ -2724,13 +2715,13 @@
     },
     {
       "caminho": "jogo/js/main.js",
-      "sha256": "a1beb1b4b49b11c6686b51b8660923fe803af741c505774bc859871b35c17851",
-      "tamanho": 519232
+      "sha256": "6a794394876a750a63b2e37c7b6f89ca319e6a2b88b326d650d9956837fc70ff",
+      "tamanho": 520894
     },
     {
       "caminho": "jogo/js/platform.js",
-      "sha256": "4a1b2da59c92d6a7c1d9895f5d648328a7404c2c44dab22e13760ec00fe1209b",
-      "tamanho": 17260
+      "sha256": "1225f596adf5b43e1a38d313210d31ae886b76ce5026f16ce8c5c976fd13cd95",
+      "tamanho": 17450
     },
     {
       "caminho": "jogo/manifest.webmanifest",
@@ -2744,13 +2735,8 @@
     },
     {
       "caminho": "jogo/sw.js",
-      "sha256": "7d3a90398c601e17d56a2e3f97247285d633c65082040cf662e30216ed97c56e",
+      "sha256": "ca24092dfe0419318448565c636d32a8250c9d9fe854e343215c905fca4ccb4c",
       "tamanho": 6768
-    },
-    {
-      "caminho": "update.exe",
-      "sha256": "04380b9b32537050b0c56b3d2fdd7caf860ad4ffb65e2106eca1f23c5e8c5aa6",
-      "tamanho": 510464
     }
   ]
 }

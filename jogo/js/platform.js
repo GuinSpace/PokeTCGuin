@@ -45,10 +45,11 @@ export function shellTemRotaBatalha() {
   return Array.isArray(shellInfo?.rotas) &&
     shellInfo.rotas.includes('batalha');
 }
-// Shell com a rota de atualização do jogo: só ele verifica,
-// baixa e aplica versão nova do executável/arquivos. Shell
-// antigo em execução não anuncia 'atualizacao' e o bloco nem
-// aparece nas Configurações (sem fingir que atualiza).
+// Shell com a rota de atualização do jogo: ele só anuncia
+// 'atualizacao' no ping se o update.exe existir ao lado do
+// Jogo.exe. Sem update.exe, shell antigo ou web/PWA, a rota
+// não vem e o bloco nem aparece nas Configurações, sem
+// checagem, botão ou modal (sem fingir que atualiza).
 export function shellTemRotaAtualizacao() {
   return Array.isArray(shellInfo?.rotas) &&
     shellInfo.rotas.includes('atualizacao');
@@ -341,7 +342,7 @@ export async function deleteSavedBattle(platform, arquivo) {
 //   GET  /api/atualizacao?t=...  -> estado, sem ir à rede:
 //     { suportado, modo: 'manual'|'avisar'|'automatico',
 //       estado: 'desconhecido'|'verificando'|'atualizado'|
-//               'disponivel'|'erro'|'atualizando',
+//               'disponivel'|'manual'|'erro'|'atualizando',
 //       versaoAtual, versaoDisponivel, arquivosAlterados,
 //       bytesDownload, erro, verificadoEm }
 //     (modo é o nome do shell p/ o valor do perfil:
@@ -352,9 +353,11 @@ export async function deleteSavedBattle(platform, arquivo) {
 //     como 'verificando'; a página consulta o GET até o
 //     estado sair de 'verificando'/'desconhecido'.
 //   POST /api/atualizacao/start?t=...  -> { ok: true,
-//     estado: 'atualizando' } e o shell chama o update.exe e
-//     fecha o jogo p/ ele trocar os arquivos e reabrir; erro
-//     HTTP = não começou (a versão atual continua valendo).
+//     estado: 'atualizando' } e o próprio shell baixa/aplica
+//     só os arquivos de jogo/ que mudaram (hash conferido,
+//     save/ intocado) e reinicia o Jogo.exe; erro HTTP = não
+//     começou (ex.: estado 'manual', executável novo só pela
+//     etapa manual do zip). Nenhum executável é baixado.
 // Ao abrir quem verifica é o shell, uma vez, pelo modo do
 // perfil — a página só acompanha pelo GET (aguardar abaixo),
 // sem disparar um segundo check. Check novo só pelo botão
@@ -418,8 +421,8 @@ export async function aplicarAtualizacao(platform) {
   if (!atualizacaoDisponivelNaPlataforma(platform)) {
     throw new Error('atualização indisponível nesta plataforma');
   }
-  // Responde na hora e o shell fecha em seguida p/ o
-  // update.exe trocar os arquivos; timeout curto basta.
+  // Responde na hora; o shell aplica em segundo plano e
+  // reinicia o jogo no fim. Timeout curto basta p/ começar.
   return apiJson(`/api/atualizacao/start?${q()}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: '{}', timeoutMs: 30000,

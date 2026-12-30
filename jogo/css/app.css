@@ -363,6 +363,11 @@ button.pilha-zona-perdida:hover .pilha-carta { outline:3px solid var(--destaque)
 .carta-mao:hover img, .carta-mao.selecionada img { outline:3px solid #fff; }
 .mao-jogador.mao-grande .carta-mao:hover,
 .mao-jogador.mao-grande .carta-mao.selecionada { transform:translateY(-52px); }
+/* Carta desativada (apagada): no hover/seleção levanta na mesma
+   altura da utilizável (regra genérica acima, sem transform
+   próprio), mas mantém a cor escurecida — o filter:none genérico
+   não clareia a carta que não pode ser jogada. */
+.carta-mao.apagada:hover, .carta-mao.apagada.selecionada { filter:saturate(.5) brightness(.68); }
 .selo-nao-suportado { position:absolute; top:6px; right:6px; background:#a33; color:#fff;
   font-weight:800; border-radius:50%; width:22px; height:22px; display:flex;
   align-items:center; justify-content:center; font-size:14px; }
@@ -2740,4 +2745,41 @@ main:has(> .painel) {
   .modal-opcoes-caixa { flex-direction:column; }
   .modal-opcoes-caixa .carta-imagem-wrap { flex-basis:auto;
     width:min(200px,55vw); margin:0 auto; }
+}
+
+/* Auto-deck no celular deitado (print dele): o modal de escolha
+   dos elementos era o único sem rolagem própria — herdava o flex
+   com quebra e o max-height da .modal-caixa genérica, então em
+   760x360 o conteúdo (título + formato + 10 elementos) passava
+   da altura da caixa e transbordava cortado: Incolor parcial e
+   Cancelar/Montar fora da tela, sem scroll p/ alcançar. Era o
+   modal que faltou na auditoria da v0.16.2 (importar/exportar,
+   venda, sair do editor e duplicar ganharam overflow lá;
+   pacote, descarte/reveladas, nome+capa, leitura da carta,
+   escolha de busca e opções entre efeitos já rolavam).
+   Correção só no celular (desktop aprovado intacto): caixa em
+   bloco (filhos empilham em vez de espremer no flex), rolagem
+   própria contida e Cancelar/Montar grudados embaixo, sempre
+   alcançáveis sem rolar até o fim — mesmo padrão do modal
+   Importar/Exportar. Duplicar deck, irmão do mesmo desenho
+   (título + lista + ações), também empilha em bloco no celular
+   em vez de herdar o flex; a rolagem dele já existia. */
+@media (max-width:900px), (max-height:520px) and (pointer:coarse) {
+  .modal-caixa.caixa-auto-deck, .modal-caixa.caixa-duplicar-deck {
+    display:block; }
+  .modal-caixa.caixa-auto-deck {
+    max-height:calc(100dvh - 20px); overflow-y:auto;
+    overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    padding:16px 14px calc(14px + env(safe-area-inset-bottom)); }
+  .caixa-auto-deck h2 { margin:0 0 4px; font-size:20px; }
+  .caixa-auto-deck .auto-deck-formato { margin-top:10px; }
+  .caixa-auto-deck .auto-deck-tipos { margin:12px 0 14px; gap:8px; }
+  .caixa-auto-deck .nome-capa-acoes { position:sticky;
+    bottom:calc(-14px - env(safe-area-inset-bottom));
+    z-index:2; background:#fff;
+    margin:12px -14px calc(-14px - env(safe-area-inset-bottom));
+    padding:10px 14px calc(12px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--borda); }
+  .caixa-auto-deck .nome-capa-acoes .botao { flex:1;
+    min-height:48px; }
 }

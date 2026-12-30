@@ -5,7 +5,7 @@ import {
   shellAntigo, shellTemRotaJanela, loadWindowConfig, storeWindowConfig,
   loadSavedBattle, storeSavedBattle, deleteSavedBattle,
   shellTemRotaAtualizacao, verificarAtualizacao, aplicarAtualizacao,
-  aguardarAtualizacaoAoAbrir,
+  aguardarAtualizacaoAoAbrir, estadoAtualizacao,
 } from './platform.js';
 import {
   serializarPartida, restaurarPartida, resumoPartida, gerarBatalhaId,
@@ -9736,7 +9736,8 @@ async function telaCatalogo() {
 }
 
 // ---------- Atualização do jogo (executável) ----------
-// Só no desktop com a rota 'atualizacao' do shell: ele verifica,
+// Só no desktop com a rota 'atualizacao' do shell (que ele
+// só anuncia com update.exe ao lado do Jogo.exe): ele verifica,
 // baixa e aplica; a página decide pelo modo gravado no perfil
 // (nunca/perguntar/automática = manual/avisar/automático no
 // shell). Ao abrir quem verifica é o shell, uma vez — a página
@@ -9761,14 +9762,49 @@ async function aplicarAtualizacaoJogo() {
   if (telaAtual === 'configuracoes') telaConfiguracoes();
   try {
     await aplicarAtualizacao(platform);
-    // Começou: o shell chama o update.exe e fecha o jogo p/
-    // ele trocar os arquivos e reabrir; se a página continuar
-    // viva, o aviso de aplicando já diz o que está acontecendo.
+    // Começou: o próprio shell baixa/aplica os arquivos de
+    // jogo/ e reinicia o Jogo.exe no fim (a página morre no
+    // reinício). Se em vez disso o estado virar 'erro' ou
+    // 'manual', o jogo continua aberto e o aviso conta.
+    for (let i = 0; i < 600; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const estado = await estadoAtualizacao(platform)
+        .catch(() => null);
+      if (!estado || estado.estado === 'atualizando') continue;
+      if (estado.estado === 'erro') {
+        avisoAtualizacao = tr('atualizacaoJogoFalhou');
+        mostrarFeedback(avisoAtualizacao);
+        if (telaAtual === 'configuracoes') telaConfiguracoes();
+      } else if (estado.estado === 'manual') {
+        avisoAtualizacao = '';
+        if (telaAtual === 'configuracoes') telaConfiguracoes();
+        perguntarAtualizacaoManual(estado);
+      }
+      return;
+    }
   } catch {
-    avisoAtualizacao = tr('atualizacaoFalhou');
+    avisoAtualizacao = tr('atualizacaoJogoFalhou');
     mostrarFeedback(avisoAtualizacao);
     if (telaAtual === 'configuracoes') telaConfiguracoes();
   }
+}
+// Versão nova que exige executável novo: o jogo não troca o
+// próprio Jogo.exe sozinho. Modal explica a etapa manual e o
+// botão abre a página da release no navegador (no WebView2,
+// link externo abre fora do jogo); cancelar só fecha.
+function perguntarAtualizacaoManual(resultado) {
+  mostrarModalConfirmar({
+    titulo: tr('atualizacaoDisponivelTitulo'),
+    texto: tr('atualizacaoManualTexto',
+      { versao: formatarVersaoAtualizacao(
+        resultado?.versaoDisponivel) }),
+    botao: tr('atualizacaoBaixarManual'),
+    aoConfirmar: () => {
+      window.open(
+        'https://github.com/GuinSpace/PokeTCGuin/releases/latest',
+        '_blank', 'noopener');
+    },
+  });
 }
 function perguntarAtualizacao(resultado) {
   mostrarModalConfirmar({
@@ -9808,7 +9844,7 @@ async function verificarAtualizacaoJogo({ manual = false } = {}) {
   verificandoAtualizacao = false;
   if (falhou || resultado?.estado === 'erro') {
     if (manual) {
-      avisoAtualizacao = tr('atualizacaoFalhou');
+      avisoAtualizacao = tr('atualizacaoJogoFalhou');
       if (telaAtual === 'configuracoes') telaConfiguracoes();
     } else if (telaAtual === 'configuracoes') {
       telaConfiguracoes(); // libera o botão que estava ocupado
@@ -9832,6 +9868,14 @@ async function verificarAtualizacaoJogo({ manual = false } = {}) {
       telaConfiguracoes();
     }
     perguntarAtualizacao(resultado);
+  } else if (decisao === 'manual') {
+    // Executável novo necessário: explica a etapa manual,
+    // sem aplicar nada (nem no modo automática).
+    if (telaAtual === 'configuracoes') {
+      avisoAtualizacao = '';
+      telaConfiguracoes();
+    }
+    perguntarAtualizacaoManual(resultado);
   } else if (decisao === 'aplicar') {
     // 'automatica' (ao abrir ou no botão manual): sem modal.
     await aplicarAtualizacaoJogo();
@@ -9877,11 +9921,11 @@ function telaConfiguracoes() {
         ${janela.maximizadaAoAbrir ? 'checked' : ''}
         ${janela.telaCheiaAoAbrir ? 'disabled' : ''}>
         ${esc(tr('janelaMaximizadaAoAbrir'))}</label>
-      <p class="aviso">${esc(tr('janelaNota'))}</p>
     </div>` : '';
   // Atualização do jogo: só no desktop com a rota
-  // 'atualizacao' do shell (na web/PWA e em shell antigo o
-  // bloco nem aparece). Rádio grava sozinho no perfil, igual
+  // 'atualizacao' do shell, anunciada só com update.exe ao
+  // lado do Jogo.exe (sem ele, na web/PWA e em shell antigo
+  // o bloco nem aparece). Rádio grava sozinho no perfil, igual
   // aos outros campos; o botão verifica na hora.
   const modoAtualizacao = normalizarModoAtualizacao(cfg.atualizacao);
   cfg.atualizacao = modoAtualizacao;
@@ -9905,7 +9949,6 @@ function telaConfiguracoes() {
       ${avisoAtualizacao
         ? `<p class="aviso" role="status">${esc(avisoAtualizacao)}</p>`
         : ''}
-      <p class="aviso">${esc(tr('atualizacaoNota'))}</p>
     </div>` : '';
   const estadoPwa = estadoBoxPwa({
     platform,
@@ -9965,8 +10008,7 @@ function telaConfiguracoes() {
     ${blocoJanela}
     ${blocoAtualizacao}
     ${blocoPwa}
-    <p class="aviso">${esc(tr(platform === 'desktop' ? 'settingsNoteDesktop' : 'settingsNoteBrowser'))}</p>
-    <p class="aviso">${esc(tr('notaBackups'))}</p></div>`);
+    ${platform === 'desktop' ? '' : `<p class="aviso">${esc(tr('settingsNoteBrowser'))}</p>`}</div>`);
 
   const gradeMoeda = document.getElementById('moeda-grade');
   const salvarMoedas = () => persistirPerfil().catch(() => {});
