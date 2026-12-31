@@ -1,4 +1,4 @@
-// Seleção 2 do Guilherme, d2+d5 (2026-12-28):
+// Seleção 2 do Guinsilva, d2+d5 (2026-12-28):
 // - d2: no auto-deck, molde competitivo com fidelidade alta
 //   (>= 0,75) só vence o genérico se a força já descontada a
 //   infidelidade for >= 70% da força do genérico; molde

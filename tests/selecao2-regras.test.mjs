@@ -1,4 +1,4 @@
-// Seleção do Guilherme (2026-12-28), itens c3+c7+c10+c11+c12:
+// Seleção do Guinsilva (2026-12-28), itens c3+c7+c10+c11+c12:
 //  c3 Telepathic Energy com Banco (quase) cheio: busca limitada
 //     pelo espaço livre; sem espaço, sem busca (nada cai na mão).
 //  c7 Treinador de comprar/buscar com deck vazio não é jogável

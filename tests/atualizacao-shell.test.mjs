@@ -3,12 +3,19 @@
 // perfil, verificação uma vez ao abrir) e chama o
 // update.exe básico ao lado, fechando; quem baixa/aplica é
 // só o update.exe (shell/Update.cpp), que no fim reabre o
-// jogo. Etapa atual: ele também baixa o Jogo.exe novo p/ a
-// pasta de espera, confere tamanho + SHA-256 e troca com o
-// jogo fechado (backup/rollback), mas nunca troca a si
-// mesmo. Travas: dados só de jogo/**, executável só o
-// Jogo.exe da lista "executaveis" (antes de "arquivos", p/
-// o update antigo ignorar e aplicar só os dados), manifesto
+// jogo. Ele baixa os executáveis novos (Jogo.exe e
+// update.exe) p/ a pasta de espera, confere tamanho +
+// SHA-256, troca o Jogo.exe com o jogo fechado
+// (backup/rollback) e deixa o update novo na espera: quem
+// move p/ a raiz ao abrir é o Jogo — o update nunca troca
+// a si mesmo rodando. Bootstrap v0.17.3: o update da
+// v0.17.2 rejeita "update.exe" no manifesto, então o
+// manifesto desta versão lista só o Jogo.exe e o update
+// novo vai embutido como recurso no Jogo.exe novo; ao
+// abrir, espera vazia + update antigo na raiz = grava o
+// recurso na espera e troca. Travas: dados só de jogo/**,
+// executáveis só Jogo.exe/update.exe da lista
+// "executaveis" (antes de "arquivos"), manifesto
 // de host fixo com SHA-256, sem cópia p/ %TEMP%, save/
 // intocado e etapa manual quando a versão exige um
 // atualizador novo.
@@ -169,7 +176,7 @@ test('manifesto vem do raw do repositório, host fixo', () => {
   assert.ok(comum.includes('r.etapa = "validacao"'));
 });
 
-test('lista fechada: dados de jogo/** + só o Jogo.exe', () => {
+test('lista fechada: dados de jogo/** + Jogo.exe/update.exe', () => {
   assert.ok(comum.includes('caminhoPermitido'));
   assert.ok(comum.includes('caminho.rfind("jogo/", 0)'));
   assert.ok(comum.includes('segmento == ".."'));
@@ -185,16 +192,18 @@ test('lista fechada: dados de jogo/** + só o Jogo.exe', () => {
       '".ps1"', '".vbs"', '".msi"']) {
     assert.ok(!comum.includes(proibida), proibida);
   }
-  // "executaveis": só o Jogo.exe; update.exe ou qualquer
-  // outro executável invalida o manifesto inteiro.
+  // "executaveis": no máximo Jogo.exe e update.exe, cada um
+  // uma vez; qualquer outro executável invalida tudo.
   assert.ok(comum.includes('arq.caminho != "Jogo.exe"'));
+  assert.ok(comum.includes('arq.caminho != "update.exe"'));
   assert.ok(comum.includes('executavel nao permitido'));
-  assert.ok(comum.includes('Jogo.exe repetido'));
+  assert.ok(comum.includes('repetido no manifesto'));
+  assert.ok(comum.includes('out.temUpdateExe'));
   assert.ok(comum.includes('executaveis depois de arquivos'));
-  // Download: só manifesto, dados permitidos e Jogo.exe —
-  // nunca o update.exe.
+  // Download: só manifesto, dados permitidos e os dois
+  // executáveis da raiz.
   assert.ok(comum.includes('base != "Jogo.exe"'));
-  assert.ok(!comum.includes('base == "update.exe"'));
+  assert.ok(comum.includes('base != "update.exe"'));
   // Manifesto incompleto/adulterado não aplica nada.
   assert.ok(comum.includes('temIndex') && comum.includes('temMain'));
   assert.ok(comum.includes('manifesto incompleto'));
@@ -233,13 +242,18 @@ test('atualizador novo é etapa manual; Jogo.exe troca pelo update', () => {
   assert.ok(update.includes('ShellNovoNecessario'));
   assert.ok(update.includes('precisa de um atualizador novo'));
   // Gerador lê a shellVersao mínima da fonte única (o
-  // header), não a versão do shell compilado: o manifesto
-  // continua aplicável pelo update.exe antigo.
+  // header): bootstrap v0.17.3 mínimo 2.1.0 (o update da
+  // v0.17.2 aplica; o 2.0.0 não pula o bootstrap) e
+  // manifesto com update.exe mínimo 2.2.0.
   assert.ok(gerador.includes('kVersaoShellMinimaManifesto'));
+  assert.ok(gerador.includes(
+    'kVersaoShellMinimaComUpdateExe'));
   assert.ok(gerador.includes('shellVersao'));
-  assert.ok(comum.includes('kVersaoShell = "2.1.0"'));
+  assert.ok(comum.includes('kVersaoShell = "2.2.0"'));
   assert.ok(comum.includes(
-    'kVersaoShellMinimaManifesto = "2.0.0"'));
+    'kVersaoShellMinimaManifesto = "2.1.0"'));
+  assert.ok(comum.includes(
+    'kVersaoShellMinimaComUpdateExe = "2.2.0"'));
 });
 
 test('jogo/beta test/** é ignorado por completo', () => {
@@ -264,7 +278,7 @@ test('SHA-256 confere download e resultado aplicado', () => {
   assert.ok(comum.includes('hex != arq.sha256'));
   // ...e o que ficou no disco confere de novo, senão desfaz.
   const aplicado = comum.slice(comum.indexOf('Confere o que ficou'));
-  assert.ok(aplicado.slice(0, 500).includes('aplicarFalhou'));
+  assert.ok(aplicado.slice(0, 900).includes('aplicarFalhou'));
 });
 
 test('backup antes de trocar e rollback em qualquer falha', () => {
@@ -285,13 +299,14 @@ test('metadados, ícone e manifesto asInvoker nos dois exe', () => {
   const index = texto('../jogo/index.html');
   const versao = index.match(/class="versao">v?(\d+\.\d+\.\d+)</)[1];
   const utf16 = (t) => Buffer.from(t, 'utf16le');
-  for (const [nome, rcNome, manifestNome, exeNome, descricao] of [
+  for (const [nome, rcNome, manifestNome, exeNome, descricao,
+      icoNome] of [
       ['Jogo', 'Jogo.rc', 'Jogo.manifest', 'Jogo.exe',
-       'jogo de Pokémon TCG'],
+       'jogo de Pokémon TCG', 'Jogo.ico'],
       ['update', 'Update.rc', 'Update.manifest', 'update.exe',
-       'atualizador do jogo']]) {
+       'atualizador do jogo', 'Update.ico']]) {
     const rc = texto(`../shell/${rcNome}`);
-    assert.ok(rc.includes('1 ICON "Jogo.ico"'), nome);
+    assert.ok(rc.includes(`1 ICON "${icoNome}"`), nome);
     assert.ok(rc.includes(`1 24 "${manifestNome}"`), nome);
     assert.ok(rc.includes('VERSIONINFO'), nome);
     for (const campo of ['CompanyName', 'FileDescription',
@@ -335,9 +350,11 @@ test('metadados, ícone e manifesto asInvoker nos dois exe', () => {
 
 test('gerador: escopo fechado e --check', () => {
   assert.ok(gerador.includes("startsWith('jogo/')"));
-  assert.ok(!gerador.includes("'Jogo.exe', 'update.exe'"));
-  // executaveis: só Jogo.exe, antes de arquivos no JSON.
+  // executaveis: Jogo.exe sempre, update.exe só com
+  // --incluir-update-exe (bootstrap v0.17.3 gera sem),
+  // antes de arquivos no JSON.
   assert.ok(gerador.includes('executaveis'));
+  assert.ok(gerador.includes('--incluir-update-exe'));
   assert.ok(gerador.includes("executaveis[0].caminho !== 'Jogo.exe'"));
   assert.ok(gerador.includes('EXTENSOES'));
   assert.ok(gerador.includes('--check'));
@@ -359,7 +376,7 @@ test('gerador produz manifesto válido numa pasta de teste', () => {
   writeFileSync(join(raiz, 'jogo', 'NOTAS.md'), 'documentação');
   writeFileSync(join(raiz, 'save', 'perfil.json'), '{}');
   // Na raiz: Jogo.exe entra em "executaveis"; update.exe
-  // NUNCA entra (ele não troca a si mesmo).
+  // só entra com --incluir-update-exe (bootstrap gera sem).
   writeFileSync(join(raiz, 'Jogo.exe'), 'exe-jogo');
   writeFileSync(join(raiz, 'update.exe'), 'exe-update');
   const geradorPath = new URL(
@@ -406,26 +423,48 @@ test('gerador produz manifesto válido numa pasta de teste', () => {
   assert.throws(() => execFileSync(process.execPath,
     [geradorPath, '--raiz', raiz, '--shell-versao', '2.0.0',
      '--check'], { encoding: 'utf8' }));
-  // Executável dentro de jogo/ faz o gerador falhar.
+  // Futuro permanente: --incluir-update-exe lista os dois
+  // executáveis (Jogo + update) com hash/tamanho, e o
+  // --check reconhece o manifesto com update mesmo sem a
+  // flag.
   writeFileSync(join(raiz, 'jogo', 'js', 'main.js'), 'export {};');
+  execFileSync(process.execPath,
+    [geradorPath, '--raiz', raiz, '--shell-versao', '2.2.0',
+     '--incluir-update-exe'], { encoding: 'utf8' });
+  const manifestFuturo = JSON.parse(
+    readFileSync(join(raiz, 'atualizacao.json'), 'utf8'));
+  assert.equal(manifestFuturo.shellVersao, '2.2.0');
+  assert.deepEqual(
+    manifestFuturo.executaveis.map((a) => a.caminho),
+    ['Jogo.exe', 'update.exe']);
+  assert.equal(manifestFuturo.executaveis[1].tamanho, 10);
+  assert.equal(manifestFuturo.executaveis[1].sha256,
+    createHash('sha256').update('exe-update').digest('hex'));
+  execFileSync(process.execPath,
+    [geradorPath, '--raiz', raiz, '--shell-versao', '2.2.0',
+     '--check'], { encoding: 'utf8' });
+  // Executável dentro de jogo/ faz o gerador falhar.
   writeFileSync(join(raiz, 'jogo', 'mal.exe'), 'exe');
   assert.throws(() => execFileSync(process.execPath,
     [geradorPath, '--raiz', raiz, '--shell-versao', '2.0.0'],
     { encoding: 'utf8' }));
 });
 
-test('atualizacao.json atual: dados de jogo/ + Jogo.exe', () => {
+test('atualizacao.json atual: bootstrap, dados + só Jogo.exe', () => {
   const manifest = JSON.parse(texto('../atualizacao.json'));
   assert.match(manifest.versao, /^\d+\.\d+\.\d+$/);
   assert.match(manifest.shellVersao, /^\d+\.\d+\.\d+$/);
-  // shellVersao do manifesto = mínimo aplicável pelo update
-  // antigo (kVersaoShellMinimaManifesto), não o shell novo.
+  // shellVersao do manifesto = mínimo do bootstrap
+  // (kVersaoShellMinimaManifesto 2.1.0): não bloqueia o
+  // update da v0.17.2 e não deixa o shell 2.0.0 pular o
+  // bootstrap aplicando só os dados.
   const kMinima = comum.match(
     /kVersaoShellMinimaManifesto\s*=\s*"(\d+\.\d+\.\d+)"/)[1];
   assert.equal(manifest.shellVersao, kMinima);
-  assert.equal(manifest.shellVersao, '2.0.0');
-  // executaveis: só o Jogo.exe atual, hash/tamanho conferem
-  // com o arquivo na raiz; update.exe fora.
+  assert.equal(manifest.shellVersao, '2.1.0');
+  // executaveis do bootstrap: SÓ o Jogo.exe atual (o update
+  // da v0.17.2 rejeita "update.exe" no manifesto; o update
+  // novo vai embutido no Jogo.exe), hash/tamanho conferem.
   assert.equal(manifest.executaveis.length, 1);
   const exe = manifest.executaveis[0];
   assert.equal(exe.caminho, 'Jogo.exe');
@@ -503,14 +542,16 @@ test('sem update.exe ao lado, sistema nem existe', () => {
   assert.ok(platform.includes("shellInfo.rotas.includes('atualizacao')"));
 });
 
-test('troca do Jogo.exe: espera, conferência, jogo fechado, rollback', () => {
+test('troca dos executáveis: espera, conferência, rollback', () => {
   // Baixa p/ a pasta de espera e confere tamanho + SHA-256
   // em memória e no disco antes de encostar no instalado.
   assert.ok(comum.includes('pastaEspera'));
   assert.ok(comum.includes('L"\\\\espera"'));
-  assert.ok(comum.includes('pastaEspera + L"\\\\Jogo.exe"'));
-  assert.ok(comum.includes('falha ao baixar Jogo.exe'));
-  const espera = comum.slice(comum.indexOf('manifest.jogoExe;'));
+  assert.ok(comum.includes('executaveisAlterados'));
+  assert.ok(comum.includes('caminhoLocal(pastaEspera,'));
+  assert.ok(comum.includes('falha ao baixar " + arq.caminho'));
+  const espera = comum.slice(
+    comum.indexOf('Executáveis novos p/ a pasta de espera'));
   assert.ok(espera.slice(0, 2800).includes('sha256Arquivo(espera'));
   assert.ok(espera.slice(0, 2800).includes('tamanhoDisco == arq.tamanho'));
   // Só troca com o jogo fechado: mutex conferido antes de
@@ -526,17 +567,79 @@ test('troca do Jogo.exe: espera, conferência, jogo fechado, rollback', () => {
   assert.ok(comum.includes('info.jogoExeAtualizado = true'));
   assert.ok(comum.includes('info.jogoExeAtualizado = false'));
   assert.ok(comum.includes('\\"jogoExeAtualizado\\":'));
-  // Jogo.exe conta na diferença (verificação do jogo e
-  // download do update enxergam a troca pendente).
-  assert.ok(comum.includes('manifest.jogoExe'));
-  assert.ok(comum.includes('dif.alterados.push_back(manifest.jogoExe)'));
-  // update.exe avisa na tela e reabre o jogo no fim; nunca
-  // troca a si mesmo (nenhum caminho p/ baixar update.exe).
+  // Os dois executáveis contam na diferença (verificação do
+  // jogo e download do update enxergam a troca pendente).
+  assert.ok(comum.includes('manifest.temUpdateExe'));
+  assert.ok(comum.includes('dif.alterados.push_back(*exe)'));
+  // O update novo fica na espera (não é trocado pelo update
+  // rodando): sucesso preserva a espera e registra pendente.
+  assert.ok(comum.includes('baixarUpdateExe'));
+  assert.ok(comum.includes('info.updateExePendente = baixarUpdateExe'));
+  assert.ok(comum.includes('if (!info.updateExePendente)'));
+  assert.ok(comum.includes('\\"updateExePendente\\":'));
+  // update.exe avisa na tela e reabre o jogo no fim; ele
+  // nem conhece o próprio nome p/ se trocar.
   assert.ok(update.includes('incluindo o Jogo.exe novo'));
+  assert.ok(update.includes('atualizador novo entra ao abrir'));
   assert.ok(update.includes('abrirJogo()'));
-  assert.ok(!comum.includes('baixarDoRepo("update.exe"'));
   assert.ok(!update.includes('kNomeUpdateExe'));
   // save/ e jogo/beta test/** continuam fora da troca.
   assert.ok(comum.includes('caminhoIgnorado'));
   assert.ok(!comum.includes('L"\\\\save'));
+});
+
+test('bootstrap v0.17.3: update embutido, gatilho ao abrir', () => {
+  // Recurso 201 no Jogo.rc = cópia do update compilado antes.
+  const rc = texto('../shell/Jogo.rc');
+  assert.ok(rc.includes('201 RCDATA "update-novo.exe"'));
+  // O Jogo.exe compilado carrega o update.exe novo integral
+  // embutido (e shell/update-novo.exe é essa mesma cópia).
+  const jogoExe = readFileSync(new URL('../Jogo.exe',
+    import.meta.url));
+  const updateExe = readFileSync(new URL('../update.exe',
+    import.meta.url));
+  const embutido = readFileSync(
+    new URL('../shell/update-novo.exe', import.meta.url));
+  assert.ok(embutido.equals(updateExe),
+    'shell/update-novo.exe = update.exe compilado');
+  assert.ok(jogoExe.indexOf(updateExe) >= 0,
+    'update.exe novo embutido integral no Jogo.exe');
+  // Gatilho ao abrir, depois do mutex de instância única.
+  assert.ok(shell.includes('iniciarTrocaUpdateAoAbrir()'));
+  assert.ok(shell.includes('tentarTrocarUpdate()'));
+  assert.ok(shell.includes('threadTrocaUpdate'));
+  assert.ok(shell.includes(
+    'L"\\\\.atualizacao\\\\espera\\\\update.exe"'));
+  // Espera existe: só move p/ a raiz removendo o antigo e
+  // limpa a espera; espera vazia + update antigo: grava o
+  // recurso 201 na espera e move.
+  assert.ok(shell.includes('gravarUpdateEmbutidoNaEspera'));
+  assert.ok(shell.includes('MAKEINTRESOURCEW(201)'));
+  assert.ok(shell.includes('RT_RCDATA'));
+  assert.ok(shell.includes('MOVEFILE_REPLACE_EXISTING'));
+  assert.ok(shell.includes('RemoveDirectoryW'));
+  // Idempotente/sem rebaixar: versão embutida = versão do
+  // jogo, raiz igual/mais nova não é tocada, espera
+  // igual/mais velha só é limpa, sem update na raiz nada é
+  // recriado (trava) e falha não impede jogar.
+  const index = texto('../jogo/index.html');
+  const versao = index.match(
+    /class="versao">v?(\d+\.\d+\.\d+)</)[1];
+  assert.ok(shell.includes(
+    `kVersaoUpdateEmbutido = "${versao}"`));
+  assert.ok(shell.includes('versaoDoExe'));
+  assert.ok(shell.includes('kVersaoUpdateEmbutido) >= 0'));
+  assert.ok(shell.includes('versaoEspera, versaoRaiz) <= 0'));
+  const gatilho = shell.slice(
+    shell.indexOf('tentarTrocarUpdate() {'),
+    shell.indexOf('threadTrocaUpdate'));
+  assert.ok(gatilho.includes('if (!atualizacaoDesbloqueada())'));
+  assert.ok(!gatilho.includes('MessageBoxW'),
+    'falha da troca não impede jogar nem avisa');
+  assert.ok(!gatilho.includes('save'),
+    'troca do update nunca toca save/');
+  // Durante a troca, verificação inicial espera e o start
+  // não chama o update antigo.
+  assert.ok(shell.includes('g_trocaUpdatePendente'));
+  assert.ok(shell.includes('trocando o atualizador'));
 });

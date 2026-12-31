@@ -12,11 +12,21 @@
 //     abre o Jogo.exe. Clicado direto, faz o mesmo caminho.
 // Os dois compartilham este header (manifesto, validação,
 // download, hash, backup/rollback); nenhum dos dois se copia
-// p/ %TEMP%. Etapa atual (teste): o update.exe também baixa
-// o Jogo.exe novo p/ a pasta de espera (.atualizacao/espera/),
-// confere tamanho + SHA-256 e, com o jogo fechado, troca o
-// Jogo.exe com backup/rollback. Ele NUNCA troca a si mesmo
-// (update.exe continua só pelo zip manual, por enquanto).
+// p/ %TEMP%. O update.exe baixa os executáveis novos (Jogo.exe
+// e update.exe) p/ a pasta de espera (.atualizacao/espera/),
+// confere tamanho + SHA-256 de cada um e, com o jogo fechado,
+// troca o Jogo.exe com backup/rollback. O update.exe novo
+// fica na espera: quem move .atualizacao/espera/update.exe
+// p/ a raiz (removendo o antigo e limpando a espera) é o
+// Jogo.exe, ao abrir — o update.exe NUNCA troca a si mesmo
+// rodando. Bootstrap da v0.17.3: o update.exe da v0.17.2
+// rejeita "update.exe" no manifesto, então o manifesto desta
+// publicação lista só o Jogo.exe e o update.exe novo vai
+// EMBUTIDO como recurso no Jogo.exe novo; ao abrir, se a
+// espera estiver vazia e o update.exe da raiz for mais
+// antigo, o Jogo grava o recurso na espera e faz a mesma
+// troca (detalhe em shell/Jogo.cpp). A partir daí o caminho
+// permanente é o do manifesto com os dois executáveis.
 //
 // Fonte única e fixa: o manifesto público atualizacao.json na
 // raiz do repositório GuinSpace/PokeTCGuin (branch main), lido
@@ -30,32 +40,37 @@
 //
 // Escopo fechado de propósito: arquivos de dados do jogo
 // ("jogo/**", com lista fechada de extensões) na lista
-// "arquivos" e, na lista separada "executaveis", UM único
-// executável: o "Jogo.exe" da raiz. O update.exe NUNCA é
-// baixado nem substituído por ele mesmo nesta etapa; DLL,
-// .bat/.ps1 e qualquer outro executável também não. Quando
-// uma versão nova precisa de um atualizador mais novo que o
-// compilado, o manifesto declara "shellVersao" maior que
-// kVersaoShell e o jogo pede a etapa manual e segura (baixar
-// o zip da release no GitHub e extrair por cima, mantendo
-// save/). Qualquer outro caminho (save/, absoluto, "..",
-// barra invertida, outro .exe/.dll/.bat...) invalida o
-// manifesto inteiro — nada é aplicado pela metade a partir
-// de uma lista suspeita. A pasta save/ nunca é lida nem
-// tocada aqui: progresso do jogador não faz parte da
-// atualização.
+// "arquivos" e, na lista separada "executaveis", no máximo
+// os DOIS executáveis da raiz: "Jogo.exe" e "update.exe"
+// (cada um no máximo uma vez). DLL, .bat/.ps1 e qualquer
+// outro executável não entram. O update.exe baixado nunca é
+// aplicado pelo próprio update.exe rodando: ele fica em
+// .atualizacao/espera/update.exe e o Jogo.exe move p/ a raiz
+// ao abrir. Quando uma versão nova precisa de um
+// atualizador mais novo que o compilado, o manifesto declara
+// "shellVersao" maior que kVersaoShell e o jogo pede a etapa
+// manual e segura (baixar o zip da release no GitHub e
+// extrair por cima, mantendo save/). Qualquer outro caminho
+// (save/, absoluto, "..", barra invertida, outro
+// .exe/.dll/.bat...) invalida o manifesto inteiro — nada é
+// aplicado pela metade a partir de uma lista suspeita. A
+// pasta save/ nunca é lida nem tocada aqui: progresso do
+// jogador não faz parte da atualização.
 //
-// Compatibilidade com o update.exe anterior (shell 2.0.0,
-// que recusava qualquer executável): "executaveis" vem
-// ANTES de "arquivos" no JSON. O parser antigo só procura
-// "caminho" depois de "arquivos", então ele ignora a lista
-// nova, aplica só os dados de jogo/** e não troca
-// executável algum — a atualização a partir da v0.17.1
-// continua funcionando sem baixar nada na mão. Quem já tem
-// o update.exe novo (shell 2.1.0) lê a lista e troca também
-// o Jogo.exe. Por isso "shellVersao" do manifesto continua
-// sendo o mínimo p/ aplicar os dados (2.0.0), e não a
-// versão do shell que gerou a publicação.
+// Compatibilidade: "executaveis" vem ANTES de "arquivos" no
+// JSON (o parser do shell 2.0.0 só procura "caminho" depois
+// de "arquivos" e ignoraria a lista). O shell 2.1.0 (update
+// da v0.17.2) aceita só "Jogo.exe" em "executaveis" e
+// REJEITA o manifesto inteiro se "update.exe" entrar — por
+// isso a v0.17.3 é o bootstrap: manifesto só com Jogo.exe,
+// update novo embutido como recurso no Jogo.exe novo (ver
+// shell/Jogo.cpp), e "shellVersao" mínima 2.1.0 p/ o shell
+// 2.0.0 não aplicar só os dados e pular o bootstrap (ele
+// pede o zip manual uma vez). Manifesto futuro com
+// "update.exe" em "executaveis" declara "shellVersao"
+// mínima 2.2.0 (kVersaoShellMinimaComUpdateExe): quem ainda
+// não passou pelo bootstrap pede o zip manual, quem passou
+// baixa os dois executáveis p/ a espera.
 // Única exceção ignorada em silêncio: "jogo/beta test/**" —
 // pasta de teste que pode existir no GitHub/local sem fazer
 // parte da atualização (não baixa, não substitui, não apaga).
@@ -97,16 +112,31 @@ inline const long long kTamanhoMaxTotal = 512LL * 1024 * 1024;
 // versão 2.x chega pelo zip manual uma vez; 2.1.0 = o
 // update.exe também baixa o Jogo.exe novo p/ a pasta de
 // espera, confere tamanho + SHA-256 e troca com o jogo
-// fechado (backup/rollback), mas ainda não troca a si mesmo.
-inline const char* kVersaoShell = "2.1.0";
+// fechado (backup/rollback), mas ainda não troca a si mesmo;
+// 2.2.0 = "executaveis" pode ter Jogo.exe E update.exe: o
+// update.exe baixa os dois p/ a espera conferindo hash,
+// troca o Jogo.exe com o jogo fechado, deixa o update novo
+// na espera e abre o jogo, que ao abrir move o update novo
+// p/ a raiz removendo o antigo (nunca o update troca a si
+// mesmo rodando). A v0.17.3 é o bootstrap desse mecanismo
+// (manifesto só com Jogo.exe + update embutido no Jogo).
+inline const char* kVersaoShell = "2.2.0";
 // Mínimo que o manifesto publicado declara em "shellVersao":
 // o update.exe mais antigo que ainda consegue aplicar a
-// publicação. Na v0.17.2 é 2.0.0 de propósito — o update
-// antigo aplica os dados e ignora "executaveis" (ver acima),
-// e o novo troca também o Jogo.exe. Só subir quando uma
-// publicação realmente exigir o atualizador novo p/ os
-// dados funcionarem; aí instalações antigas pedem o zip.
-inline const char* kVersaoShellMinimaManifesto = "2.0.0";
+// publicação. Na v0.17.3 é 2.1.0 de propósito — o update da
+// v0.17.2 (2.1.0) aplica dados + Jogo.exe novo e o bootstrap
+// troca o update ao abrir o jogo; o shell 2.0.0, que
+// ignoraria "executaveis" e aplicaria só os dados pulando o
+// bootstrap, fica de fora e pede o zip manual uma vez. Só
+// subir quando uma publicação realmente exigir o
+// atualizador novo p/ os dados funcionarem.
+inline const char* kVersaoShellMinimaManifesto = "2.1.0";
+// Mínimo p/ manifesto que lista "update.exe" em
+// "executaveis": só o shell 2.2.0 em diante sabe baixar o
+// update novo p/ a espera (o 2.1.0 rejeita o manifesto, o
+// 2.0.0 ignoraria a lista). O gerador usa este valor quando
+// a publicação inclui o update.exe (--incluir-update-exe).
+inline const char* kVersaoShellMinimaComUpdateExe = "2.2.0";
 
 // Nomes fixos dos dois executáveis e dos mutexes de instância
 // única, compartilhados p/ os papéis não divergirem: o jogo
@@ -126,15 +156,18 @@ struct ArquivoManifest {
 };
 
 struct Manifest {
-    std::string versao;       // ex.: "0.17.2"
+    std::string versao;       // ex.: "0.17.3"
     std::string shellVersao;  // shell mínimo exigido p/ aplicar
     bool shellVersaoDeclarada = false;  // manifesto antigo pode omitir
     std::string geradoEm;     // ISO, só p/ diagnóstico
-    // Lista "executaveis" (antes de "arquivos" no JSON, p/ o
-    // update.exe antigo ignorar): no máximo o Jogo.exe.
-    // update.exe nunca entra — ele não troca a si mesmo.
+    // Lista "executaveis" (antes de "arquivos" no JSON): no
+    // máximo Jogo.exe e update.exe, cada um uma vez. O
+    // update.exe baixado fica na espera p/ o Jogo mover ao
+    // abrir — ele não troca a si mesmo rodando.
     bool temJogoExe = false;
-    ArquivoManifest jogoExe;  // caminho sempre "Jogo.exe"
+    ArquivoManifest jogoExe;    // caminho sempre "Jogo.exe"
+    bool temUpdateExe = false;
+    ArquivoManifest updateExe;  // caminho sempre "update.exe"
     std::vector<ArquivoManifest> arquivos;  // só dados de jogo/**
     std::string bruto;     // JSON como baixado (grava local após aplicar)
 };
@@ -292,12 +325,14 @@ inline bool sha256Arquivo(const std::wstring& path, std::string& hex,
 
 // ---------- Validação do manifesto ----------
 // Só estes caminhos podem ser atualizados: arquivos de dados
-// do jogo (jogo/**, extensão da lista fechada abaixo) e o
-// Jogo.exe da raiz, na lista separada "executaveis". O
-// update.exe, DLL, script do sistema (.bat/.ps1/.vbs...),
-// save/ e qualquer outra coisa ficam fora por construção:
-// não há como um manifesto (mesmo adulterado) apontar p/
-// dentro deles nem fazer o atualizador trocar a si mesmo.
+// do jogo (jogo/**, extensão da lista fechada abaixo) e os
+// dois executáveis da raiz (Jogo.exe e update.exe), na lista
+// separada "executaveis". DLL, script do sistema
+// (.bat/.ps1/.vbs...), save/ e qualquer outra coisa ficam
+// fora por construção: não há como um manifesto (mesmo
+// adulterado) apontar p/ dentro deles nem fazer o
+// atualizador trocar a si mesmo rodando (o update novo fica
+// na espera e o Jogo move ao abrir).
 inline bool extensaoPermitida(const std::string& caminho) {
     size_t ponto = caminho.find_last_of('.');
     size_t barra = caminho.find_last_of('/');
@@ -457,11 +492,10 @@ inline bool analisarManifest(const std::string& json, Manifest& out,
         erro = "manifesto sem lista de arquivos";
         return false;
     }
-    // "executaveis" (opcional): SÓ o Jogo.exe, e sempre ANTES
-    // de "arquivos" — é o que faz o update.exe antigo (2.0.0)
-    // ignorar a lista e aplicar só os dados. Fora de ordem,
-    // repetido ou qualquer outro executável (update.exe
-    // inclusive: ele não troca a si mesmo) invalida tudo.
+    // "executaveis" (opcional): no máximo Jogo.exe e
+    // update.exe (cada um uma vez), e sempre ANTES de
+    // "arquivos". Fora de ordem, repetido ou qualquer outro
+    // executável invalida tudo.
     size_t posExe = json.find("\"executaveis\"");
     if (posExe != std::string::npos) {
         if (posExe > pos) {
@@ -491,13 +525,16 @@ inline bool analisarManifest(const std::string& json, Manifest& out,
                        "sha256/tamanho: " + arq.caminho;
                 return false;
             }
-            if (arq.caminho != "Jogo.exe") {
+            if (arq.caminho != "Jogo.exe" &&
+                arq.caminho != "update.exe") {
                 erro = "executavel nao permitido no manifesto: " +
                        arq.caminho;
                 return false;
             }
-            if (out.temJogoExe) {
-                erro = "Jogo.exe repetido no manifesto";
+            if ((arq.caminho == "Jogo.exe" && out.temJogoExe) ||
+                (arq.caminho == "update.exe" &&
+                 out.temUpdateExe)) {
+                erro = arq.caminho + " repetido no manifesto";
                 return false;
             }
             if (!sha256Valido(arq.sha256)) {
@@ -511,8 +548,13 @@ inline bool analisarManifest(const std::string& json, Manifest& out,
                        arq.caminho;
                 return false;
             }
-            out.temJogoExe = true;
-            out.jogoExe = arq;
+            if (arq.caminho == "Jogo.exe") {
+                out.temJogoExe = true;
+                out.jogoExe = arq;
+            } else {
+                out.temUpdateExe = true;
+                out.updateExe = arq;
+            }
             cursor = fimCaminho;
         }
     }
@@ -594,13 +636,13 @@ inline ResultadoDownload baixarDoRepo(const std::string& caminhoRelativo,
                                       long long tamanhoMaximo) {
     ResultadoDownload r;
     // Defesa em profundidade: mesmo com host fixo, só o
-    // manifesto, arquivos permitidos de jogo/** e o Jogo.exe
-    // são pedidos — nunca o update.exe (a query ?t= de quebra
+    // manifesto, arquivos permitidos de jogo/** e os dois
+    // executáveis da raiz são pedidos (a query ?t= de quebra
     // de cache não conta como caminho).
     std::string base = caminhoRelativo.substr(
         0, caminhoRelativo.find('?'));
     if (base != "atualizacao.json" && base != "Jogo.exe" &&
-        !caminhoPermitido(base)) {
+        base != "update.exe" && !caminhoPermitido(base)) {
         r.etapa = "validacao";
         return r;
     }
@@ -718,19 +760,24 @@ struct Diferenca {
 inline Diferenca compararComLocal(const std::wstring& pasta,
                                   const Manifest& manifest) {
     Diferenca dif;
-    // O Jogo.exe conta como arquivo alterado quando o hash
-    // local difere (é o que o update.exe novo troca; o antigo
-    // nem enxerga a lista "executaveis").
-    if (manifest.temJogoExe) {
+    // Os executáveis contam como arquivo alterado quando o
+    // hash local difere: o Jogo.exe é o que o update.exe
+    // troca com o jogo fechado, e o update.exe é o que ele
+    // baixa p/ a espera (o Jogo move p/ a raiz ao abrir).
+    const ArquivoManifest* executaveis[2] = {
+        manifest.temJogoExe ? &manifest.jogoExe : nullptr,
+        manifest.temUpdateExe ? &manifest.updateExe : nullptr,
+    };
+    for (const ArquivoManifest* exe : executaveis) {
+        if (!exe) continue;
         std::string hex;
         long long tamanho = -1;
         bool existe = sha256Arquivo(
-            caminhoLocal(pasta, manifest.jogoExe.caminho), hex,
-            &tamanho);
-        if (!existe || tamanho != manifest.jogoExe.tamanho ||
-            hex != manifest.jogoExe.sha256) {
-            dif.alterados.push_back(manifest.jogoExe);
-            dif.bytes += manifest.jogoExe.tamanho;
+            caminhoLocal(pasta, exe->caminho), hex, &tamanho);
+        if (!existe || tamanho != exe->tamanho ||
+            hex != exe->sha256) {
+            dif.alterados.push_back(*exe);
+            dif.bytes += exe->tamanho;
         }
     }
     for (const auto& arq : manifest.arquivos) {
@@ -751,9 +798,11 @@ inline Diferenca compararComLocal(const std::wstring& pasta,
 // A versão publicada exige um atualizador mais novo que
 // este? Nesse caso nada é aplicado sozinho: o jogo pede a
 // etapa manual (zip da release no GitHub, extrair por cima
-// mantendo save/), que é como o update.exe novo chega —
-// ele não troca a si mesmo. Trocar o Jogo.exe, esse sim, é
-// papel do update.exe (com o jogo fechado).
+// mantendo save/). Dentro do compatível, trocar o Jogo.exe
+// é papel do update.exe (com o jogo fechado) e trocar o
+// update.exe é papel do Jogo ao abrir (move o novo da
+// espera p/ a raiz); nenhum dos dois troca a si mesmo
+// rodando.
 inline bool shellCompativel(const Manifest& manifest) {
     return compararVersoes(manifest.shellVersao, kVersaoShell) <= 0;
 }
@@ -771,21 +820,24 @@ inline bool manifestoLegadoJaInstalado(const Manifest& manifest,
 
 // ---------- Aplicar (só no update.exe) ----------
 // Baixa só o que mudou — dados de jogo/** p/
-// .atualizacao/baixados/ e o Jogo.exe novo p/ a pasta de
-// espera .atualizacao/espera/ —, confere tamanho + SHA-256
-// de cada um ANTES de encostar na instalação, guarda backup
-// dos atuais em .atualizacao/backup/ (fica após o sucesso,
-// p/ desfazer na mão se precisar), troca com o jogo fechado
-// (o Jogo.exe por último, com o mutex do jogo conferido de
-// novo antes da troca), confere o resultado no disco e
-// desfaz tudo em qualquer falha, Jogo.exe inclusive. save/
-// nunca é tocado e nenhum arquivo baixado é executado aqui:
-// dados do jogo e o Jogo.exe novo só rodam quando o
-// update.exe reabre o jogo no fim. Quem chama isto é só o
-// update.exe (shell/Update.cpp), já com o jogo fechado. O
-// Jogo.exe nunca chama esta função. Sem cópia p/ %TEMP% e
-// sem o update.exe substituir a si mesmo — ele roda do
-// lugar onde está.
+// .atualizacao/baixados/ e os executáveis novos (Jogo.exe e
+// update.exe) p/ a pasta de espera .atualizacao/espera/ —,
+// confere tamanho + SHA-256 de cada um ANTES de encostar na
+// instalação, guarda backup dos atuais em
+// .atualizacao/backup/ (fica após o sucesso, p/ desfazer na
+// mão se precisar), troca com o jogo fechado (o Jogo.exe por
+// último, com o mutex do jogo conferido de novo antes da
+// troca), confere o resultado no disco e desfaz tudo em
+// qualquer falha, Jogo.exe inclusive. O update.exe novo NÃO
+// é trocado aqui: ele fica em .atualizacao/espera/update.exe
+// (info.updateExePendente) e o Jogo.exe, ao abrir, move p/ a
+// raiz removendo o antigo e limpa a espera — o update nunca
+// troca a si mesmo rodando. save/ nunca é tocado e nenhum
+// arquivo baixado é executado aqui: dados do jogo e o
+// Jogo.exe novo só rodam quando o update.exe reabre o jogo
+// no fim. Quem chama isto é só o update.exe
+// (shell/Update.cpp), já com o jogo fechado. O Jogo.exe
+// nunca chama esta função. Sem cópia p/ %TEMP%.
 enum class ResultadoAplicacao {
     Aplicado,
     JaAtualizado,
@@ -800,6 +852,7 @@ struct InfoAplicacao {
     long long arquivosAlterados = 0;
     long long arquivosRemovidos = 0;
     bool jogoExeAtualizado = false;  // trocou o Jogo.exe nesta rodada
+    bool updateExePendente = false;  // update novo ficou na espera
 };
 using ProgressoAplicacao = void (*)(void* contexto,
                                     const std::string& arquivo,
@@ -829,8 +882,9 @@ inline void apagarPastaRecursivo(const std::wstring& pasta) {
 // Arquivos locais de jogo/ que não estão no manifesto: saíram
 // do jogo numa versão nova e devem sair da instalação também
 // (com backup, como todo o resto). Fora de jogo/ nada é
-// removido: update.exe e o resto da raiz ficam exatamente
-// onde estão (o Jogo.exe só é trocado, nunca removido).
+// removido: o resto da raiz fica exatamente onde está (o
+// Jogo.exe só é trocado, nunca removido; o update.exe da raiz
+// só sai quando o Jogo move o novo da espera, ao abrir).
 inline void listarLocaisJogo(const std::wstring& pasta,
                              const std::string& prefixo,
                              std::vector<std::string>& out) {
@@ -894,13 +948,24 @@ inline InfoAplicacao aplicarAtualizacao(
             !caminhoIgnorado(rel))
             removidos.push_back(rel);
     }
-    // Separa o Jogo.exe dos dados: ele baixa p/ a pasta de
-    // espera e é trocado por último, com o jogo fechado.
+    // Separa os executáveis dos dados: os dois baixam p/ a
+    // pasta de espera; o Jogo.exe é trocado por último, com o
+    // jogo fechado, e o update.exe fica na espera p/ o Jogo
+    // mover ao abrir (nunca troca a si mesmo rodando).
     bool trocarJogoExe = false;
+    bool baixarUpdateExe = false;
     std::vector<ArquivoManifest> dadosAlterados;
+    std::vector<ArquivoManifest> executaveisAlterados;
     for (const auto& arq : dif.alterados) {
-        if (arq.caminho == "Jogo.exe") trocarJogoExe = true;
-        else dadosAlterados.push_back(arq);
+        if (arq.caminho == "Jogo.exe") {
+            trocarJogoExe = true;
+            executaveisAlterados.push_back(arq);
+        } else if (arq.caminho == "update.exe") {
+            baixarUpdateExe = true;
+            executaveisAlterados.push_back(arq);
+        } else {
+            dadosAlterados.push_back(arq);
+        }
     }
     if (trocarJogoExe && jogoAberto()) {
         info.erro = "o jogo esta aberto; feche o jogo e abra "
@@ -966,16 +1031,16 @@ inline InfoAplicacao aplicarAtualizacao(
             progresso(contextoProgresso, arq.caminho, baixado,
                       dif.bytes);
     }
-    // Jogo.exe novo p/ a pasta de espera: confere tamanho +
-    // SHA-256 em memória e de novo no disco, ainda sem
-    // encostar no Jogo.exe instalado. Qualquer divergência
+    // Executáveis novos p/ a pasta de espera: confere
+    // tamanho + SHA-256 em memória e de novo no disco, ainda
+    // sem encostar nos instalados. Qualquer divergência
     // aborta tudo (dados também não são aplicados).
-    if (trocarJogoExe) {
-        const ArquivoManifest& arq = manifest.jogoExe;
+    for (const auto& arq : executaveisAlterados) {
         if (progresso)
             progresso(contextoProgresso, arq.caminho, baixado,
                       dif.bytes);
-        std::wstring espera = pastaEspera + L"\\Jogo.exe";
+        std::wstring espera = caminhoLocal(pastaEspera,
+                                           arq.caminho);
         bool ok = false;
         for (int tentativa = 0; tentativa < 2 && !ok; ++tentativa) {
             std::string caminho = arq.caminho;
@@ -1000,13 +1065,24 @@ inline InfoAplicacao aplicarAtualizacao(
         if (!ok) {
             apagarPastaRecursivo(pastaBaixados);
             apagarPastaRecursivo(pastaEspera);
-            info.erro = "falha ao baixar Jogo.exe";
+            info.erro = "falha ao baixar " + arq.caminho;
             return info;
         }
         baixado += arq.tamanho;
         if (progresso)
             progresso(contextoProgresso, arq.caminho, baixado,
                       dif.bytes);
+    }
+
+    // Reconferir o jogo aberto DEPOIS do download: ele pode ter
+    // sido aberto durante a espera (clique direto no update) e
+    // nada pode trocar com o jogo rodando — nem dados.
+    if (jogoAberto()) {
+        apagarPastaRecursivo(pastaBaixados);
+        apagarPastaRecursivo(pastaEspera);
+        info.erro = "o jogo foi aberto durante o download; "
+                    "feche o jogo e abra o update.exe de novo";
+        return info;
     }
 
     // Aplica com backup: cada arquivo atual é copiado p/
@@ -1020,29 +1096,48 @@ inline InfoAplicacao aplicarAtualizacao(
         bool removido = false;  // saiu da instalação (backup = original)
     };
     std::vector<ItemAplicado> aplicados;
+    // Retorna false se algum item nao voltou (ex.: arquivo
+    // travado pelo antivirus/jogo reaberto): quem chama NAO
+    // pode afirmar que nada mudou nesse caso. Retry curto
+    // cobre trava transitoria de escaneamento.
     auto desfazer = [&]() {
+        bool tudoVoltou = true;
         for (auto it = aplicados.rbegin(); it != aplicados.rend();
              ++it) {
             std::wstring destino = caminhoLocal(pasta, it->caminho);
             std::wstring backup =
                 caminhoLocal(pastaBackup, it->caminho);
-            if (it->existia || it->removido) {
-                criarPastasPai(destino);
-                MoveFileExW(backup.c_str(), destino.c_str(),
-                            MOVEFILE_REPLACE_EXISTING |
-                            MOVEFILE_WRITE_THROUGH);
-            } else {
-                DeleteFileW(destino.c_str());
+            bool voltou = false;
+            for (int tentativa = 0; tentativa < 3 && !voltou;
+                 tentativa++) {
+                if (tentativa) Sleep(300);
+                if (it->existia || it->removido) {
+                    criarPastasPai(destino);
+                    voltou = MoveFileExW(
+                        backup.c_str(), destino.c_str(),
+                        MOVEFILE_REPLACE_EXISTING |
+                        MOVEFILE_WRITE_THROUGH) != 0;
+                } else {
+                    voltou = DeleteFileW(destino.c_str()) != 0 ||
+                        GetLastError() == ERROR_FILE_NOT_FOUND;
+                }
             }
+            if (!voltou) tudoVoltou = false;
         }
+        return tudoVoltou;
     };
     auto aplicarFalhou = [&](const std::string& caminho) {
-        desfazer();
+        bool restaurou = desfazer();
         info.jogoExeAtualizado = false;
+        info.updateExePendente = false;
         apagarPastaRecursivo(pastaBaixados);
         apagarPastaRecursivo(pastaEspera);
         info.erro = "falha ao aplicar " + caminho +
-            " (versao anterior restaurada)";
+            (restaurou
+                ? " (versao anterior restaurada)"
+                : " (restauracao INCOMPLETA: a copia anterior "
+                  "esta em .atualizacao/backup/; rode o "
+                  "update.exe de novo com o jogo fechado)");
         return info;
     };
     for (const auto& rel : removidos) {
@@ -1097,15 +1192,20 @@ inline InfoAplicacao aplicarAtualizacao(
         aplicados.push_back({"Jogo.exe", existia, false});
         info.jogoExeAtualizado = true;
     }
-    // Confere o que ficou no disco; divergiu, desfaz.
+    // Confere o que ficou no disco; divergiu, desfaz. O
+    // update.exe confere na ESPERA (a raiz continua com o
+    // antigo até o Jogo abrir e mover o novo).
     for (const auto& arq : dif.alterados) {
+        std::wstring onde = arq.caminho == "update.exe"
+            ? caminhoLocal(pastaEspera, arq.caminho)
+            : caminhoLocal(pasta, arq.caminho);
         std::string hex;
         long long tamanho = -1;
-        if (!sha256Arquivo(caminhoLocal(pasta, arq.caminho), hex,
-                           &tamanho) ||
+        if (!sha256Arquivo(onde, hex, &tamanho) ||
             tamanho != arq.tamanho || hex != arq.sha256)
             return aplicarFalhou(arq.caminho);
     }
+    info.updateExePendente = baixarUpdateExe;
 
     // Registra a versão instalada + guarda o backup da anterior
     // (só os downloads temporários saem). save/ não foi tocado.
@@ -1117,10 +1217,18 @@ inline InfoAplicacao aplicarAtualizacao(
         ",\"arquivosRemovidos\":" +
         std::to_string(removidos.size()) +
         ",\"jogoExeAtualizado\":" +
-        (info.jogoExeAtualizado ? "true" : "false") + "}\n";
+        (info.jogoExeAtualizado ? "true" : "false") +
+        ",\"updateExePendente\":" +
+        (info.updateExePendente ? "true" : "false") + "}\n";
     writeFileAtomic(pastaTmp + L"\\info.json", infoJson);
     apagarPastaRecursivo(pastaBaixados);
-    apagarPastaRecursivo(pastaEspera);
+    // A espera só é limpa aqui quando não há update novo
+    // pendente: com update novo, .atualizacao/espera/
+    // update.exe fica p/ o Jogo mover p/ a raiz ao abrir
+    // (e limpar a espera). O Jogo.exe da espera já foi
+    // movido p/ a raiz na troca.
+    if (!info.updateExePendente)
+        apagarPastaRecursivo(pastaEspera);
     info.resultado = ResultadoAplicacao::Aplicado;
     return info;
 }

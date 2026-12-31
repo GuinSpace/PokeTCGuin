@@ -1,5 +1,54 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.17.3 traz
+
+- **O `update.exe` passa a se atualizar também — sem nunca
+  trocar a si mesmo rodando.** No caminho permanente, o
+  manifesto (`atualizacao.json`) lista em `executaveis` o
+  `Jogo.exe` e o `update.exe`; o atualizador baixa os dois
+  para a pasta de espera `.atualizacao/espera/`, confere
+  tamanho + SHA-256 de cada um, troca o `Jogo.exe` com o
+  jogo fechado (backup/rollback como antes), deixa o
+  `update.exe` novo na espera e abre o jogo — e é o jogo,
+  ao abrir, que move `.atualizacao/espera/update.exe` para
+  a raiz removendo o antigo e limpa a espera.
+- **Bootstrap desta versão:** o `update.exe` da v0.17.2
+  rejeita `update.exe` no manifesto, então o manifesto da
+  v0.17.3 lista só o `Jogo.exe` (compatível com o update
+  atual) e o `update.exe` novo vai **embutido como recurso
+  no `Jogo.exe` novo**. Ao abrir o jogo novo, se a espera
+  estiver vazia e o `update.exe` da raiz for mais antigo,
+  ele grava o recurso na espera e faz a mesma troca.
+  Idempotente: update igual ou mais novo na raiz não é
+  tocado (não rebaixa nem troca a cada abertura), sem
+  `update.exe` ao lado nada é recriado (o sistema continua
+  desligado) e qualquer falha mantém o antigo sem impedir
+  jogar. `shellVersao` mínima do manifesto é 2.1.0 — quem
+  está na v0.17.2 atualiza pelo update atual sem baixar
+  nada na mão; instalações mais antigas pedem o zip uma
+  vez. A partir da próxima versão o manifesto já pode
+  listar os dois executáveis (`shellVersao` mínima 2.2.0).
+- **Ícone próprio do `update.exe`:** a mesma Pokébola do
+  jogo com selo verde maior no canto inferior direito
+  (seta branca para baixo); nos tamanhos de 32 para baixo
+  o selo fica fixo no tamanho do 32, proporcionalmente
+  maior para continuar legível.
+- **Lendário competitivo:** na dificuldade Lendário (e no
+  topo do Nivelado) o oponente usa uma lista competitiva
+  real sorteada — qualquer arquétipo, inclusive os fracos —
+  com o nome real do jogador da lista; recompensa do
+  Lendário mantida e Rival preservado.
+- Reparos da equipe: Levincia e Academy at Night não
+  ativam sem alvo válido no descarte/mão; Heavy Baton usa
+  o custo de recuo modificado; TM Fluorite descarta no fim
+  do turno seguinte ao da jogada; gerador do manifesto
+  recusa nome fora do padrão e versão inválida; shell
+  reconfere o jogo aberto antes de trocar e avisa quando a
+  restauração do rollback fica incompleta.
+- `save/` intocado e `jogo/beta test/` ignorado, como
+  antes. Executáveis recompilados com metadados v0.17.3
+  (update primeiro, depois o jogo com o update embutido).
+
 ## O que a v0.17.2 traz
 
 - **Etapa de teste: o `update.exe` troca o `Jogo.exe`.** O

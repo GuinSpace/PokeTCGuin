@@ -1430,3 +1430,16 @@ export async function buscarListasLimitless(fetchFn, catalogos, {
   if (!listas.length && ultimoErro) throw ultimoErro;
   return { listas, torneios: usados };
 }
+
+// Lendário (decisão 2026-12-30): deck competitivo real sorteado
+// entre TODAS as listas jogáveis, qualquer arquétipo, forte ou
+// fraco contra o deck do jogador — sorte de campeonato. O nome do
+// oponente é o nome real do dono da lista.
+export function sortearListaCompetitivaLendario(listas, rng = Math.random) {
+  const validas = (Array.isArray(listas) ? listas : [])
+    .filter((l) => l && Array.isArray(l.cartas) && l.cartas.length);
+  if (!validas.length) return null;
+  const i = Math.min(validas.length - 1,
+    Math.max(0, Math.floor(rng() * validas.length)));
+  return validas[i];
+}

@@ -10,19 +10,24 @@
 //
 // Escopo fechado, igual ao dos executáveis: arquivos de
 // dados de jogo/ (lista fechada de extensões) em "arquivos"
-// e UM executável em "executaveis": o Jogo.exe da raiz, que
-// o update.exe novo baixa p/ a pasta de espera, confere
-// tamanho + SHA-256 e troca com o jogo fechado. O
-// update.exe NUNCA entra (ele não troca a si mesmo).
-// "executaveis" vem ANTES de "arquivos" no JSON de
-// propósito: o update.exe antigo (shell 2.0.0) só procura
-// "caminho" depois de "arquivos", então ignora a lista
-// nova e aplica só os dados — atualizar da v0.17.1 pelo
-// update atual continua funcionando. O campo shellVersao
-// é o mínimo p/ aplicar a publicação (lido de
-// kVersaoShellMinimaManifesto em shell/atualizacao_comum.h);
-// só sobe quando os dados exigirem o atualizador novo, e
-// aí os jogos antigos pedem a etapa manual do zip. save/
+// e os executáveis da raiz em "executaveis": o Jogo.exe
+// sempre, e o update.exe também quando a publicação usa
+// --incluir-update-exe. O update.exe baixa os dois p/ a
+// pasta de espera, confere tamanho + SHA-256, troca o
+// Jogo.exe com o jogo fechado e deixa o update novo na
+// espera; quem move p/ a raiz removendo o antigo é o Jogo,
+// ao abrir (o update nunca troca a si mesmo rodando).
+// BOOTSTRAP v0.17.3: o update da v0.17.2 rejeita
+// "update.exe" no manifesto, então esta publicação gera SEM
+// --incluir-update-exe (só Jogo.exe) e o update novo vai
+// embutido como recurso no Jogo.exe novo. A partir da
+// versão seguinte, gerar COM --incluir-update-exe.
+// "executaveis" vem ANTES de "arquivos" no JSON. O campo
+// shellVersao é o mínimo p/ aplicar a publicação: sem
+// update.exe, kVersaoShellMinimaManifesto (2.1.0 na
+// v0.17.3, p/ o shell 2.0.0 não pular o bootstrap); com
+// update.exe, kVersaoShellMinimaComUpdateExe (2.2.0). Os
+// dois lidos de shell/atualizacao_comum.h. save/
 // NUNCA entra (progresso do jogador não é atualizado), o
 // próprio atualizacao.json também não (não dá p/ listar o
 // próprio hash; o update.exe grava a cópia baixada após
@@ -34,14 +39,20 @@
 //
 // Uso (na raiz do projeto, depois de fechar a versão nos
 // arquivos do jogo e, se o shell mudou, recompilar
-// Jogo.exe/update.exe ANTES de gerar — o hash do Jogo.exe
-// novo entra no manifesto — e subir kVersaoShell/
-// kVersaoShellMinimaManifesto se preciso):
+// update.exe e depois Jogo.exe ANTES de gerar — os hashes
+// dos executáveis novos entram no manifesto — e subir
+// kVersaoShell/kVersaoShellMinimaManifesto se preciso):
 //   node tools/gerar-manifest-atualizacao.mjs
+//   node tools/gerar-manifest-atualizacao.mjs --incluir-update-exe
 //   node tools/gerar-manifest-atualizacao.mjs --versao 0.18.0
 //   node tools/gerar-manifest-atualizacao.mjs --check
-// --check não grava: falha se o atualizacao.json atual não
-// bate com os arquivos em disco (esqueceu de regenerar).
+// --incluir-update-exe: lista também o update.exe em
+// "executaveis" e declara shellVersao mínima 2.2.0 (só a
+// partir da versão seguinte à v0.17.3; nela o update novo
+// vai embutido no Jogo.exe). --check não grava: falha se o
+// atualizacao.json atual não bate com os arquivos em disco
+// (esqueceu de regenerar); ele reconhece sozinho se o
+// manifesto atual inclui o update.exe.
 // --raiz/--saida existem p/ teste com pasta temporária.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync,
@@ -58,12 +69,19 @@ const raiz = resolve(opcao('--raiz') ||
   join(dirname(fileURLToPath(import.meta.url)), '..'));
 const saida = resolve(opcao('--saida') || join(raiz, 'atualizacao.json'));
 const somenteConferir = args.includes('--check');
+let incluirUpdateExe = args.includes('--incluir-update-exe');
 
 // Versão: --versao manda; senão lê do selo em jogo/index.html
 // (a mesma que o jogador vê), sem depender de outro arquivo.
 function lerVersao() {
   const forcada = opcao('--versao');
-  if (forcada) return forcada.replace(/^v/, '');
+  if (forcada) {
+    const v = forcada.replace(/^v/, '');
+    if (!/^\d+\.\d+\.\d+$/.test(v)) {
+      throw new Error(`--versao invalida: ${forcada} (use x.y.z)`);
+    }
+    return v;
+  }
   const index = readFileSync(join(raiz, 'jogo', 'index.html'), 'utf8');
   const m = index.match(/class="versao">v?(\d+\.\d+\.\d+)</);
   if (!m) {
@@ -96,20 +114,30 @@ function entrada(caminhoAbsoluto) {
 }
 
 // Versão mínima do shell exigida p/ aplicar a publicação:
-// fonte única em shell/atualizacao_comum.h
-// (kVersaoShellMinimaManifesto — NÃO é kVersaoShell, a
-// versão do shell compilado: o manifesto precisa continuar
-// aplicável pelo update.exe antigo). Em pasta de teste sem
-// shell/, --shell-versao informa o valor.
+// fonte única em shell/atualizacao_comum.h. Sem update.exe
+// no manifesto é kVersaoShellMinimaManifesto; com
+// update.exe (--incluir-update-exe) é
+// kVersaoShellMinimaComUpdateExe — só o shell 2.2.0 em
+// diante sabe baixar o update novo p/ a espera. Em pasta
+// de teste sem shell/, --shell-versao informa o valor.
 function lerShellVersao() {
   const forcada = opcao('--shell-versao');
-  if (forcada) return forcada.replace(/^v/, '');
+  if (forcada) {
+    const v = forcada.replace(/^v/, '');
+    if (!/^\d+\.\d+\.\d+$/.test(v)) {
+      throw new Error(`--shell-versao invalida: ${forcada} (use x.y.z)`);
+    }
+    return v;
+  }
+  const constante = incluirUpdateExe
+    ? 'kVersaoShellMinimaComUpdateExe'
+    : 'kVersaoShellMinimaManifesto';
   const header = readFileSync(
     join(raiz, 'shell', 'atualizacao_comum.h'), 'utf8');
-  const m = header.match(
-    /kVersaoShellMinimaManifesto\s*=\s*"(\d+\.\d+\.\d+)"/);
+  const m = header.match(new RegExp(
+    constante + '\\s*=\\s*"(\\d+\\.\\d+\\.\\d+)"'));
   if (!m) {
-    throw new Error('não achei kVersaoShellMinimaManifesto em ' +
+    throw new Error(`não achei ${constante} em ` +
       'shell/atualizacao_comum.h (use --shell-versao x.y.z)');
   }
   return m[1];
@@ -126,7 +154,14 @@ const EXTENSOES = new Set(['.html', '.css', '.js', '.json',
   '.woff', '.woff2', '.txt', '.webmanifest']);
 for (const { caminho } of arquivos) {
   const ext = caminho.slice(caminho.lastIndexOf('.')).toLowerCase();
-  if (!caminho.startsWith('jogo/') || caminho.includes('..') ||
+  // Mesmo charset de segmento do caminhoPermitido do shell
+  // ([A-Za-z0-9._-]): nome com espaco/acento geraria manifesto
+  // que o update.exe recusa inteiro — falhar aqui, na geracao.
+  const segmentoInvalido = caminho.split('/')
+    .some((seg) => !/^[A-Za-z0-9._-]+$/.test(seg) ||
+      seg === '.' || seg === '..');
+  if (segmentoInvalido ||
+      !caminho.startsWith('jogo/') || caminho.includes('..') ||
       caminho === 'jogo/beta test' ||
       caminho.startsWith('jogo/beta test/') ||
       !EXTENSOES.has(ext)) {
@@ -138,20 +173,43 @@ if (!arquivos.some((a) => a.caminho === 'jogo/index.html') ||
   throw new Error('manifesto sem jogo/index.html ou jogo/js/main.js');
 }
 
-// "executaveis": só o Jogo.exe da raiz (hash/tamanho dele).
-// O update.exe nunca entra — ele não troca a si mesmo.
+// "executaveis": o Jogo.exe da raiz sempre; o update.exe
+// também, só com --incluir-update-exe (bootstrap da
+// v0.17.3 gera sem, porque o update da v0.17.2 rejeita
+// "update.exe" no manifesto). No --check sem a flag, um
+// manifesto atual que já inclui o update.exe é reconhecido
+// e conferido do mesmo jeito.
+if (somenteConferir && !incluirUpdateExe && existsSync(saida)) {
+  try {
+    const atualCheck = JSON.parse(readFileSync(saida, 'utf8'));
+    if ((atualCheck.executaveis || [])
+        .some((a) => a.caminho === 'update.exe')) {
+      incluirUpdateExe = true;
+    }
+  } catch { /* o --check abaixo reporta o manifesto ruim */ }
+}
 const jogoExePath = join(raiz, 'Jogo.exe');
 if (!existsSync(jogoExePath)) {
   throw new Error('Jogo.exe não encontrado na raiz: ' + jogoExePath);
 }
 const executaveis = [entrada(jogoExePath)];
+if (incluirUpdateExe) {
+  const updateExePath = join(raiz, 'update.exe');
+  if (!existsSync(updateExePath)) {
+    throw new Error('update.exe não encontrado na raiz: ' +
+      updateExePath);
+  }
+  executaveis.push(entrada(updateExePath));
+}
 if (executaveis[0].caminho !== 'Jogo.exe' ||
-    executaveis.some((a) => a.caminho === 'update.exe')) {
-  throw new Error('executaveis fora do escopo: só Jogo.exe');
+    executaveis.some((a) => a.caminho !== 'Jogo.exe' &&
+      a.caminho !== 'update.exe')) {
+  throw new Error('executaveis fora do escopo: ' +
+    'só Jogo.exe e update.exe');
 }
 
 // Ordem das chaves importa: "executaveis" ANTES de
-// "arquivos" p/ o update.exe antigo ignorar a lista nova.
+// "arquivos" (formato que os shells antigos também leem).
 const manifest = {
   versao: lerVersao(),
   shellVersao: lerShellVersao(),
@@ -179,16 +237,25 @@ if (somenteConferir) {
     problemas.push(`shellVersao do manifesto ` +
       `${atual.shellVersao} != ${manifest.shellVersao}`);
   }
-  const exeAtual = (atual.executaveis || [])
-    .find((a) => a.caminho === 'Jogo.exe');
-  if (!exeAtual) {
-    problemas.push('falta Jogo.exe em executaveis');
-  } else if (exeAtual.sha256 !== executaveis[0].sha256 ||
-      exeAtual.tamanho !== executaveis[0].tamanho) {
-    problemas.push('mudou desde o manifesto: Jogo.exe');
+  for (const esperadoExe of executaveis) {
+    const exeAtual = (atual.executaveis || [])
+      .find((a) => a.caminho === esperadoExe.caminho);
+    if (!exeAtual) {
+      problemas.push(`falta ${esperadoExe.caminho} em executaveis`);
+    } else if (exeAtual.sha256 !== esperadoExe.sha256 ||
+        exeAtual.tamanho !== esperadoExe.tamanho) {
+      problemas.push(`mudou desde o manifesto: ` +
+        esperadoExe.caminho);
+    }
+  }
+  if ((atual.executaveis || []).length !== executaveis.length) {
+    problemas.push('executaveis precisa ter ' +
+      `${executaveis.length} item(ns) ` +
+      `(${executaveis.map((a) => a.caminho).join(' + ')}); ` +
+      `tem ${(atual.executaveis || []).length}`);
   }
   for (const a of atual.executaveis || []) {
-    if (a.caminho !== 'Jogo.exe') {
+    if (a.caminho !== 'Jogo.exe' && a.caminho !== 'update.exe') {
       problemas.push(`executável fora do escopo: ${a.caminho}`);
     }
   }

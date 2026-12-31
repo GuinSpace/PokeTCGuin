@@ -96,7 +96,7 @@ test('pacotes: sem tag Especial, botões alinhados embaixo naturalmente', () => 
 test('versão v0.8.2 nas 6 línguas, mesmo número de chaves', () => {
   const n = Object.keys(STRINGS['pt-BR']).length;
   for (const lang of LINGUAS) {
-    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.3', lang);
     assert.equal(Object.keys(STRINGS[lang]).length, n, lang);
   }
 });

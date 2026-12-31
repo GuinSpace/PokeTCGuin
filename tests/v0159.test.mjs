@@ -397,7 +397,7 @@ test('interface: contadores por grupo, Pular, tipos de modal', () => {
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   assert.equal(SCHEMA_VERSION, 5);
   for (const l of LINGUAS) {
-    assert.equal(STRINGS[l].version, 'v0.17.2', l);
+    assert.equal(STRINGS[l].version, 'v0.17.3', l);
     assert.equal(Object.keys(STRINGS[l]).length,
       Object.keys(STRINGS['pt-BR']).length, l);
     for (const chave of ['escolhaGruposTitulo',
@@ -406,9 +406,9 @@ test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
       assert.ok(STRINGS[l][chave], `${l}:${chave}`);
     }
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.17.2<'));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.3<'));
   assert.ok(texto('../jogo/sw.js')
-    .includes("const CACHE = 'poketcguin-v0.17.2';"));
+    .includes("const CACHE = 'poketcguin-v0.17.3';"));
   const coroa = readFileSync(
     new URL('../jogo/img/moeda-coroa.png', import.meta.url));
   assert.equal(createHash('md5').update(coroa).digest('hex'),

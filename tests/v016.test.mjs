@@ -359,10 +359,10 @@ test('geometria: nome não cobre Prêmios/Banco/mão/pilhas', () => {
 
 test('versão v0.16.3 nas 6 línguas, schema 5, coroa intocada', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.3', lingua);
   }
-  assert.ok(texto('../jogo/index.html').includes('>v0.17.2<'));
-  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.17.2';"));
+  assert.ok(texto('../jogo/index.html').includes('>v0.17.3<'));
+  assert.ok(sw.includes("const CACHE = 'poketcguin-v0.17.3';"));
   const coroa = createHash('md5')
     .update(readFileSync(new URL('../jogo/img/moeda-coroa.png',
       import.meta.url))).digest('hex');

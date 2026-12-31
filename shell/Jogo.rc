@@ -9,13 +9,25 @@
 // tools/gerar-icone-executavel.py (16 a 256, PNG).
 1 ICON "Jogo.ico"
 
+// Bootstrap da troca do atualizador (v0.17.3): cópia do
+// update.exe novo embutida como recurso. O update da
+// v0.17.2 rejeita "update.exe" no manifesto, então o
+// manifesto desta publicação lista só o Jogo.exe; ao abrir,
+// se .atualizacao/espera/update.exe estiver ausente e o
+// update.exe da raiz for mais antigo, o Jogo grava este
+// recurso na espera e move p/ a raiz removendo o antigo
+// (shell/Jogo.cpp). shell/update-novo.exe é o update.exe
+// compilado ANTES do Jogo.exe (copiar p/ lá antes do
+// windres; ver ordem de compilação em shell/Jogo.cpp).
+201 RCDATA "update-novo.exe"
+
 // Manifesto: asInvoker (sem pedir administrador) e Windows
 // suportados (shell/Jogo.manifest).
 1 24 "Jogo.manifest"
 
-#define VER_FILEVERSION 0,17,2,0
-#define VER_FILEVERSION_STR "0.17.2.0"
-#define VER_PRODUCTVERSION_STR "0.17.2"
+#define VER_FILEVERSION 0,17,3,0
+#define VER_FILEVERSION_STR "0.17.3.0"
+#define VER_PRODUCTVERSION_STR "0.17.3"
 
 1 VERSIONINFO
 FILEVERSION VER_FILEVERSION

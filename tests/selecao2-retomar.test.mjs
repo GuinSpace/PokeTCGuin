@@ -1,4 +1,4 @@
-// Seleção 2 do Guilherme (2026-12-28): r1 oferta na faixa da
+// Seleção 2 do Guinsilva (2026-12-28): r1 oferta na faixa da
 // tela Batalhar, r2 um slot (envelope) por carreira e r5
 // batalha salva de versão anterior é DESCARTADA ao detectar —
 // apaga o envelope daquela carreira, sem faixa, sem aviso de

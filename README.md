@@ -12,7 +12,7 @@ Funciona direto no navegador, inclusive no celular deitado. Onde o navegador per
 
 ### No Windows (executável portátil)
 
-**[⬇ Baixar o jogo em zip (v0.17.2)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.17.2-jogo.zip)**
+**[⬇ Baixar o jogo em zip (v0.17.3)](https://github.com/GuinSpace/PokeTCGuin/releases/latest/download/PokemonTCG-v0.17.3-jogo.zip)**
 
 O zip vem com o necessário para jogar: `Jogo.exe`, `update.exe`, a pasta `jogo/` e a pasta `save/` vazia. Não precisa instalar nada:
 

@@ -18,14 +18,31 @@
 // Atualização: o Jogo.exe só VERIFICA e chama o update.exe
 // separado (shell/Update.cpp, básico e isolado ao lado do
 // jogo); quem baixa e aplica é só ele, e
-// no fim ele reabre o jogo. Rotas /api/atualizacao (estado),
+// no fim ele reabre o jogo. Única troca que o Jogo faz ao
+// abrir é a do próprio atualizador: move
+// .atualizacao/espera/update.exe p/ a raiz removendo o
+// antigo e limpa a espera (o update nunca troca a si mesmo
+// rodando). Bootstrap da v0.17.3: o update da v0.17.2
+// rejeita "update.exe" no manifesto, então esta versão traz
+// uma cópia do update.exe novo EMBUTIDA como recurso
+// (shell/Jogo.rc, recurso 201, arquivo shell/update-novo.exe
+// = o update.exe compilado antes do Jogo); ao abrir, se a
+// espera estiver vazia e o update.exe da raiz for mais
+// antigo que o embutido, o Jogo grava o recurso na espera e
+// faz a mesma troca. Idempotente: update da raiz igual ou
+// mais novo que o embutido não é tocado (sem rebaixar nem
+// trocar a cada abertura), sem update.exe na raiz nada é
+// recriado (a trava de desligar o sistema continua valendo)
+// e qualquer falha mantém o antigo e não impede jogar — a
+// próxima abertura tenta de novo. Rotas /api/atualizacao (estado),
 // /api/atualizacao/check (verifica no GitHub: baixa o
 // manifesto e compara hashes) e /api/atualizacao/start
 // (chama o update.exe e fecha o jogo). O Jogo.exe nunca
 // baixa nem aplica arquivo do jogo; quem troca os dados e
 // o próprio Jogo.exe (baixando o novo p/ a pasta de espera,
 // conferindo tamanho + SHA-256 e trocando com o jogo
-// fechado) é o update.exe, que nunca troca a si mesmo. Se
+// fechado) é o update.exe, que nunca troca a si mesmo
+// rodando (o novo fica na espera e o Jogo move ao abrir). Se
 // a versão nova exige um atualizador mais novo
 // ("shellVersao" do manifesto maior que a compilada), o
 // estado vira "manual" e o jogo pede a etapa
@@ -49,14 +66,19 @@
 // pergunta antes. O save/ nunca faz parte da atualização.
 // Recompilar (cross-compile mingw, sem packer; o .rc vira
 // objeto com windres antes, porque o clang do llvm-mingw
-// não compila .rc direto):
+// não compila .rc direto). ORDEM IMPORTA: compilar o
+// update.exe PRIMEIRO (comandos em shell/Update.cpp), copiar
+// p/ shell/update-novo.exe e só então compilar o Jogo.exe —
+// é essa cópia que vai embutida como recurso 201 p/ o
+// bootstrap da troca do atualizador:
+//   cp update.exe shell/update-novo.exe
 //   x86_64-w64-mingw32-windres shell/Jogo.rc -O coff \
 //     -o /tmp/Jogo-rc.o
 //   x86_64-w64-mingw32-g++ -std=c++17 -O2 -municode \
 //     -Wl,--subsystem,windows -static -s -o Jogo.exe \
 //     shell/Jogo.cpp /tmp/Jogo-rc.o \
 //     -lws2_32 -lshell32 -luser32 -lgdi32 -ladvapi32 \
-//     -lwinhttp -lole32 -lbcrypt -luuid
+//     -lwinhttp -lole32 -lbcrypt -luuid -lversion
 #define WIN32_LEAN_AND_MEAN
 #include <winsock2.h>
 #include <ws2tcpip.h>
@@ -398,6 +420,171 @@ static bool atualizacaoDesbloqueada() {
         !(attrs & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+// ---------- Troca do update.exe ao abrir (espera + bootstrap) ----------
+// Caminho permanente: o update.exe baixa o update novo p/
+// .atualizacao/espera/update.exe (hash conferido), troca o
+// Jogo.exe, deixa o update novo na espera e abre o jogo;
+// aqui, ao abrir, o Jogo move a espera p/ a raiz removendo
+// o antigo e limpa a pasta de espera. Bootstrap da v0.17.3:
+// o update da v0.17.2 rejeita "update.exe" no manifesto,
+// então o update novo também vai embutido como recurso 201
+// neste executável; se a espera estiver vazia e o
+// update.exe da raiz for mais antigo que o embutido, grava
+// o recurso na espera e faz a mesma troca. Se a espera já
+// existe, só move (não regrava o recurso por cima).
+// Idempotente e sem loop: raiz igual/mais nova que o
+// embutido não é tocada (nunca rebaixa um update futuro),
+// espera igual/mais velha que a raiz é só limpa, sem
+// update.exe na raiz nada é recriado (trava de desligar o
+// sistema) e falha mantém o antigo sem impedir jogar —
+// tenta de novo na próxima abertura. save/ não é tocado.
+static const char* kVersaoUpdateEmbutido = "0.17.3";
+static volatile LONG g_trocaUpdatePendente = 0;
+
+static bool arquivoRegular(const std::wstring& caminho) {
+    DWORD attrs = GetFileAttributesW(caminho.c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES &&
+        !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+// Versão de arquivo (FileVersion dos metadados) de um .exe,
+// "x.y.z"; vazia se não der p/ ler.
+static std::string versaoDoExe(const std::wstring& caminho) {
+    DWORD ignorado = 0;
+    DWORD tamanho = GetFileVersionInfoSizeW(caminho.c_str(),
+                                            &ignorado);
+    if (!tamanho) return "";
+    std::vector<char> dados(tamanho);
+    if (!GetFileVersionInfoW(caminho.c_str(), 0, tamanho,
+                             dados.data()))
+        return "";
+    VS_FIXEDFILEINFO* info = nullptr;
+    UINT len = 0;
+    if (!VerQueryValueW(dados.data(), L"\\",
+                        (LPVOID*)&info, &len) ||
+        !info || len < sizeof(VS_FIXEDFILEINFO) ||
+        info->dwSignature != 0xFEEF04BD)
+        return "";
+    return std::to_string(HIWORD(info->dwFileVersionMS)) + "." +
+        std::to_string(LOWORD(info->dwFileVersionMS)) + "." +
+        std::to_string(HIWORD(info->dwFileVersionLS));
+}
+
+// Espera só vale se parecer um executável de verdade (MZ e
+// tamanho plausível); o hash já foi conferido por quem
+// baixou (update) ou é o recurso embutido (bootstrap).
+static bool esperaUpdateValida(const std::wstring& espera) {
+    HANDLE h = CreateFileW(espera.c_str(), GENERIC_READ,
+                           FILE_SHARE_READ, nullptr,
+                           OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    LARGE_INTEGER tamanho{};
+    char cabeca[2] = {0, 0};
+    DWORD lidos = 0;
+    bool ok = GetFileSizeEx(h, &tamanho) &&
+        tamanho.QuadPart >= 1024 &&
+        ReadFile(h, cabeca, 2, &lidos, nullptr) && lidos == 2 &&
+        cabeca[0] == 'M' && cabeca[1] == 'Z';
+    CloseHandle(h);
+    return ok;
+}
+
+// Grava o update.exe embutido (recurso 201) na espera.
+static bool gravarUpdateEmbutidoNaEspera(
+        const std::wstring& espera) {
+    HRSRC recurso = FindResourceW(nullptr,
+                                  MAKEINTRESOURCEW(201),
+                                  RT_RCDATA);
+    if (!recurso) return false;
+    HGLOBAL bloco = LoadResource(nullptr, recurso);
+    DWORD tamanho = SizeofResource(nullptr, recurso);
+    const char* dados = bloco
+        ? (const char*)LockResource(bloco) : nullptr;
+    if (!dados || tamanho < 1024 || dados[0] != 'M' ||
+        dados[1] != 'Z')
+        return false;
+    atualizacao::criarPastasPai(espera);
+    return writeFileAtomic(espera,
+                           std::string(dados, tamanho));
+}
+
+// Uma tentativa de troca. true = resolvido (trocou, limpou
+// ou nada a fazer); false = tentar de novo daqui a pouco
+// (o update antigo ainda está rodando/travado — ele abre o
+// jogo e fecha em seguida, então a trava é breve).
+static bool tentarTrocarUpdate() {
+    std::wstring espera = g_exeDir +
+        L"\\.atualizacao\\espera\\update.exe";
+    std::wstring raiz = g_exeDir + L"\\" +
+        atualizacao::kNomeUpdateExe;
+    for (int passada = 0; passada < 2; ++passada) {
+        if (arquivoRegular(espera)) {
+            std::string versaoEspera = esperaUpdateValida(espera)
+                ? versaoDoExe(espera) : "";
+            if (versaoEspera.empty()) {
+                // Espera inválida/corrompida: limpa e cai p/ o
+                // bootstrap abaixo (se a raiz for antiga).
+                DeleteFileW(espera.c_str());
+            } else {
+                std::string versaoRaiz = arquivoRegular(raiz)
+                    ? versaoDoExe(raiz) : "";
+                if (!versaoRaiz.empty() &&
+                    atualizacao::compararVersoes(
+                        versaoEspera, versaoRaiz) <= 0) {
+                    // Já é esse (ou um mais novo) na raiz: só
+                    // limpa a espera, nunca rebaixa.
+                    DeleteFileW(espera.c_str());
+                    RemoveDirectoryW((g_exeDir +
+                        L"\\.atualizacao\\espera").c_str());
+                    return true;
+                }
+                if (MoveFileExW(espera.c_str(), raiz.c_str(),
+                                MOVEFILE_REPLACE_EXISTING |
+                                MOVEFILE_WRITE_THROUGH)) {
+                    RemoveDirectoryW((g_exeDir +
+                        L"\\.atualizacao\\espera").c_str());
+                    return true;
+                }
+                return false;  // antigo rodando: mantém os dois
+            }
+        }
+        // Espera vazia: bootstrap só se houver update antigo
+        // na raiz (sem update.exe, o sistema está desligado
+        // de propósito e nada é recriado).
+        if (!atualizacaoDesbloqueada()) return true;
+        std::string versaoRaiz = versaoDoExe(raiz);
+        if (!versaoRaiz.empty() &&
+            atualizacao::compararVersoes(
+                versaoRaiz, kVersaoUpdateEmbutido) >= 0)
+            return true;  // igual/mais novo: nada a fazer
+        if (passada == 1) return true;  // já gravou uma vez
+        if (!gravarUpdateEmbutidoNaEspera(espera))
+            return true;  // falha não impede jogar
+        // Volta p/ mover o que acabou de gravar na espera.
+    }
+    return true;
+}
+
+static DWORD WINAPI threadTrocaUpdate(LPVOID) {
+    // O update antigo pode ainda estar fechando (ele abre o
+    // jogo no fim da atualização): tenta por até ~60 s em
+    // segundo plano, sem travar a abertura do jogo.
+    for (int i = 0; i < 120 && !tentarTrocarUpdate(); ++i)
+        Sleep(500);
+    InterlockedExchange(&g_trocaUpdatePendente, 0);
+    return 0;
+}
+
+static void iniciarTrocaUpdateAoAbrir() {
+    if (tentarTrocarUpdate()) return;
+    InterlockedExchange(&g_trocaUpdatePendente, 1);
+    HANDLE t = CreateThread(nullptr, 0, threadTrocaUpdate,
+                            nullptr, 0, nullptr);
+    if (t) CloseHandle(t);
+    else InterlockedExchange(&g_trocaUpdatePendente, 0);
+}
+
 // Modo em save/perfil.json -> configuracoes.atualizacao, nos
 // nomes do shell: "manual" | "avisar" (padrão) | "automatico".
 // O perfil grava os nomes da interface (save.js): "nunca" =
@@ -489,6 +676,10 @@ static DWORD WINAPI threadFecharParaAtualizar(LPVOID) {
 static std::string iniciarAtualizacao() {
     if (!atualizacaoDesbloqueada())
         return "atualizacao indisponivel sem update.exe";
+    if (InterlockedCompareExchange(&g_trocaUpdatePendente,
+                                   0, 0) == 1)
+        return "trocando o atualizador; tente de novo em "
+               "instantes";
     if (lerEstadoAtualizacao().estado == "manual")
         return "esta versao precisa de um atualizador novo: "
                "baixe o zip da release no GitHub e extraia "
@@ -626,6 +817,12 @@ static DWORD WINAPI threadVerificacaoInicial(LPVOID) {
     if (!atualizacaoDesbloqueada()) return 0;
     if (lerModoAtualizacao() == "manual") return 0;
     if (lerEstadoAtualizacao().estado != "desconhecido") return 0;
+    // Não verifica (nem chama o update antigo no automático)
+    // enquanto a troca do atualizador ao abrir não termina.
+    for (int i = 0; i < 120 &&
+         InterlockedCompareExchange(&g_trocaUpdatePendente,
+                                    0, 0) == 1; ++i)
+        Sleep(250);
     executarVerificacaoAtualizacao(true);
     return 0;
 }
@@ -1448,6 +1645,13 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
         }
         return 0;
     }
+
+    // Troca do atualizador ao abrir: move o update novo da
+    // espera p/ a raiz (ou grava o embutido na espera no
+    // bootstrap da v0.17.3 e move). Best effort em segundo
+    // plano se o antigo ainda estiver fechando; falha não
+    // impede jogar.
+    iniciarTrocaUpdateAoAbrir();
 
     CreateDirectoryW((g_exeDir + L"\\save").c_str(), nullptr);
     g_token = makeToken();

@@ -33,7 +33,7 @@ test('botão vira só "Abrir (x)" nas 6 línguas, Comprar (x) mantido', () => {
   assert.equal(STRINGS.it.abrirPacoteX, 'Apri ({n})');
   for (const lang of LINGUAS) {
     assert.ok(STRINGS[lang].comprarX.includes('({n})'), lang);
-    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.3', lang);
   }
 });
 

@@ -2,7 +2,7 @@
 // só lógica/dados de competitivos.js — import/export de decklist,
 // faltantes/%/núcleo/deck-base, biblioteca guardada e atualização
 // online com dados malformados sem derrubar nem trocar carta em
-// silêncio. Visual/grade fora (discussão segurada por Guilherme).
+// silêncio. Visual/grade fora (discussão segurada por Guinsilva).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

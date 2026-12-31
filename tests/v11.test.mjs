@@ -180,7 +180,7 @@ test('telas v0.11 ligadas e textos nas 6 línguas', () => {
   assert.match(mainJs, /recompensaEspecialista\(/);
   assert.match(mainJs, /desejadasDaCarreira\(/); // v0.13: manual ♥ + automática
   for (const lang of Object.keys(STRINGS)) {
-    assert.equal(STRINGS[lang].version, 'v0.17.2', lang);
+    assert.equal(STRINGS[lang].version, 'v0.17.3', lang);
     for (const chave of ['batalhaContraIA', 'dificuldade_nivelado',
       'historicoBatalhas', 'revanche', 'copiarDeck', 'deckNaoJogavel',
       'cartaDesejada', 'tipo_Dragon']) {

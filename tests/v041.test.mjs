@@ -117,7 +117,7 @@ test('strings nas 6 línguas, mesmo número de chaves', () => {
   const total = Object.keys(linguas[0][1]).length;
   for (const [lingua, strings] of linguas) {
     assert.equal(Object.keys(strings).length, total, lingua);
-    assert.equal(strings.version, 'v0.17.2', lingua);
+    assert.equal(strings.version, 'v0.17.3', lingua);
     assert.ok(strings.apoiadorJaUsadoTurno && strings.semAtacarCondicao, lingua);
   }
 });

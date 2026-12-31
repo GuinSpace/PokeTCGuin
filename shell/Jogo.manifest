@@ -3,7 +3,7 @@
      (asInvoker, sem pedir administrador) e declara os
      Windows suportados. Sem elevação, sem uiAccess. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity version="0.17.2.0" name="Guinsilva.PokeTCGuin.Jogo"/>
+  <assemblyIdentity version="0.17.3.0" name="Guinsilva.PokeTCGuin.Jogo"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3">
     <security>
       <requestedPrivileges>

@@ -9,17 +9,21 @@
 // seguida; quem baixa e aplica é só o update.exe. Clicado
 // direto, ele faz o mesmo caminho sozinho: verifica no
 // GitHub, baixa só os arquivos de dados de jogo/ que
-// mudaram e o Jogo.exe novo p/ a pasta de espera
-// (.atualizacao/espera/), confere tamanho + SHA-256 antes
-// de trocar, troca com o jogo fechado (backup/rollback em
-// .atualizacao/), preserva save/, ignora jogo/beta test/ e,
-// ao fim, abre o Jogo.exe. Não lê save/perfil.json nem
-// decide modo: isso é do jogo.
+// mudaram e os executáveis novos (Jogo.exe e update.exe)
+// p/ a pasta de espera (.atualizacao/espera/), confere
+// tamanho + SHA-256 antes de trocar, troca o Jogo.exe com
+// o jogo fechado (backup/rollback em .atualizacao/),
+// deixa o update.exe novo na espera — quem move p/ a raiz
+// removendo o antigo é o Jogo, ao abrir —, preserva save/,
+// ignora jogo/beta test/ e, ao fim, abre o Jogo.exe. Não lê
+// save/perfil.json nem decide modo: isso é do jogo.
 //
-// O que ele NÃO faz, de propósito: não se copia p/ %TEMP%,
-// não baixa nem substitui a si mesmo (update.exe roda do
-// lugar onde está, ao lado do jogo; trocar o próprio
-// atualizador é etapa futura) e não aplica nada com o jogo
+// O que ele NÃO faz, de propósito: não se copia p/ %TEMP% e
+// nunca substitui a si mesmo rodando (o update novo fica em
+// .atualizacao/espera/update.exe e o Jogo move p/ a raiz ao
+// abrir; na v0.17.3, bootstrap, o update novo vai embutido
+// no Jogo.exe porque o update da v0.17.2 rejeita
+// "update.exe" no manifesto). Também não aplica nada com o jogo
 // aberto. Se a versão nova exige um atualizador mais novo
 // ("shellVersao" do manifesto maior que a compilada), ele
 // explica a etapa manual segura (zip da release no GitHub,
@@ -232,6 +236,10 @@ static DWORD WINAPI threadTrabalho(LPVOID) {
                 (info.jogoExeAtualizado
                      ? L", incluindo o Jogo.exe novo"
                      : L"") +
+                (info.updateExePendente
+                     ? L". O atualizador novo entra ao abrir "
+                       L"o jogo"
+                     : L"") +
                 L". Seu save/ não foi tocado. Abrindo o jogo…",
             L"Abrir o jogo", true));
         break;
@@ -264,8 +272,11 @@ static DWORD WINAPI threadTrabalho(LPVOID) {
         postarEstado(estadoFinal(
             L"Não consegui atualizar",
             atualizacao::utf8ToWide(info.erro) +
-                L"\nNada foi alterado; a versão atual continua "
-                L"funcionando.",
+                (info.erro.find("INCOMPLETA") == std::string::npos
+                    ? L"\nNada foi alterado; a versão atual "
+                      L"continua funcionando."
+                    : L"\nFeche o jogo e abra o update.exe "
+                      L"de novo para ele se corrigir."),
             L"Abrir o jogo"));
         break;
     }

@@ -356,11 +356,11 @@ test('item 6: telas sem botão Todas; catálogo nasce em Padrão', () => {
 // ---------- Versão, línguas, save, coroa ----------
 test('v0.11.7: versão, textos nas 6 línguas, schema 5, coroa intacta', () => {
   assert.equal(SCHEMA_VERSION, 5);
-  assert.ok(indexHtml.includes('v0.17.2'));
+  assert.ok(indexHtml.includes('v0.17.3'));
   const chaves = LINGUAS.map((l) => Object.keys(STRINGS[l]).length);
   assert.ok(chaves.every((n) => n === chaves[0]), chaves.join(','));
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.3', lingua);
     for (const chave of ['semRecompensa', 'semRecompensaEspectador',
       'escolherDeckBatalhas']) {
       assert.ok(STRINGS[lingua][chave], `${lingua}:${chave}`);

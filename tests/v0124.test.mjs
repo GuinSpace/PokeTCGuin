@@ -193,7 +193,7 @@ test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
   assert.match(platformJs, /export function shellAntigo/);
   assert.match(mainJs, /shellAntigoAviso/);
   assert.match(indexHtml, /id="aviso-shell"/);
-  assert.ok(indexHtml.includes('>v0.17.2<'));
+  assert.ok(indexHtml.includes('>v0.17.3<'));
   // Direta primeiro (CORS liberado), shell como reserva, erro
   // classificado com detalhe — nunca só "sem internet".
   assert.match(platformJs, /fetchLimitlessDireto/);
@@ -205,7 +205,7 @@ test('shell antigo: ping anuncia rotas e o jogo detecta/avisa', () => {
   // PUT 404 (rota desconhecida) não passa por sucesso.
   assert.match(platformJs, /r\.status === 404 && \(!resto\.method/);
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.3', lingua);
     for (const chave of ['atualizacaoFalhouRede', 'atualizacaoFalhouFonte',
       'atualizacaoFalhouResposta', 'atualizacaoShellAntigo',
       'atualizacaoNaoSalvou', 'shellAntigoAviso']) {

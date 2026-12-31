@@ -573,7 +573,7 @@ test('item 10: seleção do oponente sem Fada e dinâmica por formato', () => {
 // ---------- Versão e textos ----------
 test('v0.11.3: versão e textos novos nas 6 línguas', () => {
   for (const lingua of LINGUAS) {
-    assert.equal(STRINGS[lingua].version, 'v0.17.2', lingua);
+    assert.equal(STRINGS[lingua].version, 'v0.17.3', lingua);
     for (const chave of ['energiaAuto', 'energiaAutoDesc',
       'deckInvalidoRegras', 'tirarDeckDeUso', 'salvarDeckAtivoInvalido',
       'testarIAIncompleto', 'testeDeckMenor', 'voltarConstrutor',

@@ -1551,6 +1551,10 @@ function acaoTreinadorSemEfeito(state, i, acao) {
         !tiposDe(state, x).includes(acao.tipoPokemon) &&
         !x.condicoes?.[acao.condicao] &&
         !condicaoPrevenida(state, dono, x, acao.condicao, i, 'item'));
+    case 'recuperarEnergiaBasicaTipoDescarteMao': // Levincia
+      return !temEnergiaBasicaDescarte(acao.tipoEnergia);
+    case 'colocarCartaMaoTopoDeck': // Academy at Night
+      return !p.mao.length;
     case 'anexarEnergiaDescarteBanco': {
       const alvos = (acao.incluirAtivo ? meus : p.banco)
         .filter((x) => !acao.tipoPokemon ||
@@ -15013,8 +15017,10 @@ function afterAction(state, i, ctx = {}) {
     if (eraAtivo && dono !== i && ctx.deAtaque && p.banco.length) {
       for (const fid of ferramentasDe(inst)) {
         const ferr = effectDef(state, fid)?.ferramenta;
+        // Custo modificado (Rescue Board/Gravity Gemstone etc.),
+        // nao o impresso: ruling considera modificadores.
         if (!ferr?.moverEnergiaBasicaBancoAoNocauteSeRecuo ||
-            cardDef(state, inst.id)?.retreat !==
+            retreatCost(state, inst) !==
               ferr.moverEnergiaBasicaBancoAoNocauteSeRecuo) continue;
         const basicas = energiasRestantes
           .filter((e) => isBasicEnergyId(e.id));
@@ -15765,8 +15771,11 @@ function finishTurn(state, i) {
     for (const inst of allPokemon(p)) {
       for (const campo of ['ferramenta', 'ferramenta2']) {
         const fid = inst[campo];
+        // <= (nao ==): sob Jamming Tower no turno em que anexou,
+        // descarta no primeiro fim de turno com o efeito ativo,
+        // em vez de nunca descartar.
         if (fid && effectDef(state, fid)?.ferramenta?.descartaFimTurno &&
-            inst[campo + 'Turno'] === state.contagemTurnos) {
+            inst[campo + 'Turno'] <= state.contagemTurnos) {
           pushAnim(state, p, 'descarte', [fid], null, 'campo', inst.uid);
           inst[campo] = null;
         }

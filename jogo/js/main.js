@@ -110,6 +110,7 @@ import {
   posseListaCompetitiva, cartasPrincipaisArquetipo,
   faltantesListaCompetitiva, cartasListaComArtesPossuidas,
   posseNucleoArquetipo, deckBaseDoNucleo,
+  sortearListaCompetitivaLendario,
 } from './core/competitivos.js';
 import {
   NOMES_IA_PADRAO, listaNomesIA, sortearNomeIA, nomeParaRevanche,
@@ -4727,6 +4728,28 @@ function iniciarBatalha(tipoBatalha, opcoes = {}) {
     const dificuldade = opcoes.dificuldade || selecaoIA.dificuldade;
     const tipoPedido = opcoes.tipo || selecaoIA.tipo;
     const chaveArquetipo = `${dificuldade}:${tipoPedido}`;
+    // Lendário = deck competitivo real aleatório, qualquer
+    // arquétipo, nome real do dono (decisão 2026-12-30). Nivelado
+    // idem quando a faixa medida do deck do jogador é lendario.
+    // Rival não passa por aqui e fica preservado.
+    const faixaNivelado = dificuldade === 'nivelado'
+      ? avaliarDeck(meuDeck, { cardsById: catalogs.en, efeitos }).faixa
+      : null;
+    const listaLendario = (dificuldade === 'lendario' ||
+        faixaNivelado === 'lendario')
+      ? sortearListaCompetitivaLendario(listasCompetitivasJogaveis())
+      : null;
+    if (listaLendario) {
+      deckOponente = listaLendario.cartas;
+      nomeOponente = listaLendario.jogador;
+      meta.tipoPedido = tipoPedido;
+      meta.dificuldade = dificuldade;
+      meta.faixa = 'lendario';
+      meta.tipoOponente = null;
+      meta.arquetipo = listaLendario.arquetipoId || listaLendario.arquetipo;
+      meta.competitivoId = listaLendario.id;
+      if (!meta.semRecompensa) persistirCarreira();
+    } else {
     const gerado = gerarDeckEspecialista({
       cardsById: catalogs.en, efeitos, dificuldade,
       tipo: tipoPedido, formato: formatoDoDeck(meuDeck),
@@ -4749,6 +4772,7 @@ function iniciarBatalha(tipoBatalha, opcoes = {}) {
       dados.carreira.ultimoNomeIA = nomeOponente;
     }
     if (!meta.semRecompensa) persistirCarreira();
+    }
   }
   // Faixa da promo (v0.12.2): dificuldade/faixa da partida; na
   // Espelho (moedas da tabela antiga, sem meta.faixa) é a faixa

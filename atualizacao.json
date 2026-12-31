@@ -1,12 +1,12 @@
 {
-  "versao": "0.17.2",
-  "shellVersao": "2.0.0",
-  "geradoEm": "2026-12-30T20:58:45.231Z",
+  "versao": "0.17.3",
+  "shellVersao": "2.1.0",
+  "geradoEm": "2026-12-31T00:35:02.853Z",
   "executaveis": [
     {
       "caminho": "Jogo.exe",
-      "sha256": "ee15f0350604b865d7bffc58797f21e6176aa4730e21bbfc36194af6d8f1a925",
-      "tamanho": 1131520
+      "sha256": "a8a0a7dbe4797b54d417ba9bcf588a5322a3a688da7d75b50b74e1e2e9dcab8f",
+      "tamanho": 1595904
     }
   ],
   "arquivos": [
@@ -2582,7 +2582,7 @@
     },
     {
       "caminho": "jogo/index.html",
-      "sha256": "7a7149d14404adf1da3b23824e9a3c7738e2fe0de112612cb9644b6ee63d03c8",
+      "sha256": "12f3386e300691d868b39472f6547537945d228dc24e4f54e5bd12ce3f8c34da",
       "tamanho": 1948
     },
     {
@@ -2607,8 +2607,8 @@
     },
     {
       "caminho": "jogo/js/core/battle.js",
-      "sha256": "1a00794eea1065c3cf42f65aa934d452e75bb196704c5333120a82765ae591cb",
-      "tamanho": 721715
+      "sha256": "b52e32bfeed09fdf4f4e734521e901d0b7a109059f88ebb84560951c66ccb151",
+      "tamanho": 722204
     },
     {
       "caminho": "jogo/js/core/coin.js",
@@ -2617,8 +2617,8 @@
     },
     {
       "caminho": "jogo/js/core/competitivos.js",
-      "sha256": "60b8ab40cee47d5d69c45b5c70aac5b4e2a2da2a3929447a50c4bb2921ce0e32",
-      "tamanho": 63241
+      "sha256": "8309168d1a7c03893295c95d049ee86bf5e58f0e96704250c9986c007c7fb493",
+      "tamanho": 63845
     },
     {
       "caminho": "jogo/js/core/deckbuilder.js",
@@ -2707,7 +2707,7 @@
     },
     {
       "caminho": "jogo/js/core/strings.js",
-      "sha256": "f1c3dbca7d377cc1bafcc9a5486233a39551d471b490eefcd95846915e801705",
+      "sha256": "cedeef9e32716103f8e8a0e57269a686a4ad6a6b321252c3bca574bc6de6c7bf",
       "tamanho": 310465
     },
     {
@@ -2722,8 +2722,8 @@
     },
     {
       "caminho": "jogo/js/main.js",
-      "sha256": "6a794394876a750a63b2e37c7b6f89ca319e6a2b88b326d650d9956837fc70ff",
-      "tamanho": 520894
+      "sha256": "fef484878e0d50d2bb20f2f5cada5559e410036d197fd526f0ff9889a96a016d",
+      "tamanho": 521938
     },
     {
       "caminho": "jogo/js/platform.js",
@@ -2742,7 +2742,7 @@
     },
     {
       "caminho": "jogo/sw.js",
-      "sha256": "b921cc8db8208337ace952389c867a6f74febb71360004029a96178a67154008",
+      "sha256": "e4652fa958b52a1af3dfdd0d42b86c36576f88c25dbf8f61d3e3123152eba2a7",
       "tamanho": 6768
     }
   ]
