@@ -1,0 +1,224 @@
+{
+  "grama": {
+    "nome": "Deck inicial de Grama",
+    "tipo": "grama",
+    "cartas": [
+      {
+        "id": "me06-001",
+        "quantidade": 4
+      },
+      {
+        "id": "me06-009",
+        "quantidade": 3
+      },
+      {
+        "id": "sv10-026",
+        "quantidade": 3
+      },
+      {
+        "id": "30th-005",
+        "quantidade": 3
+      },
+      {
+        "id": "me02-008",
+        "quantidade": 3
+      },
+      {
+        "id": "me06-008",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-119",
+        "quantidade": 4
+      },
+      {
+        "id": "me01-114",
+        "quantidade": 2
+      },
+      {
+        "id": "me02.5-190",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-131",
+        "quantidade": 3
+      },
+      {
+        "id": "me02.5-198",
+        "quantidade": 4
+      },
+      {
+        "id": "me01-130",
+        "quantidade": 3
+      },
+      {
+        "id": "me03-072",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-166",
+        "quantidade": 2
+      },
+      {
+        "id": "me02-085",
+        "quantidade": 2
+      },
+      {
+        "id": "me03-082",
+        "quantidade": 2
+      },
+      {
+        "id": "mee-001",
+        "quantidade": 16
+      }
+    ]
+  },
+  "fogo": {
+    "nome": "Deck inicial de Fogo",
+    "tipo": "fogo",
+    "cartas": [
+      {
+        "id": "me02-017",
+        "quantidade": 3
+      },
+      {
+        "id": "me05-007",
+        "quantidade": 3
+      },
+      {
+        "id": "me01-025",
+        "quantidade": 3
+      },
+      {
+        "id": "me06-022",
+        "quantidade": 4
+      },
+      {
+        "id": "sv10-044",
+        "quantidade": 3
+      },
+      {
+        "id": "me06-024",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-119",
+        "quantidade": 4
+      },
+      {
+        "id": "me01-114",
+        "quantidade": 2
+      },
+      {
+        "id": "me02.5-190",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-131",
+        "quantidade": 3
+      },
+      {
+        "id": "me02.5-198",
+        "quantidade": 4
+      },
+      {
+        "id": "me01-130",
+        "quantidade": 3
+      },
+      {
+        "id": "me03-072",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-166",
+        "quantidade": 2
+      },
+      {
+        "id": "me02-089",
+        "quantidade": 2
+      },
+      {
+        "id": "me04-108",
+        "quantidade": 2
+      },
+      {
+        "id": "mee-002",
+        "quantidade": 16
+      }
+    ]
+  },
+  "agua": {
+    "nome": "Deck inicial de Água",
+    "tipo": "água",
+    "cartas": [
+      {
+        "id": "me06-026",
+        "quantidade": 3
+      },
+      {
+        "id": "30th-020",
+        "quantidade": 3
+      },
+      {
+        "id": "me02-026",
+        "quantidade": 3
+      },
+      {
+        "id": "sv10-067",
+        "quantidade": 3
+      },
+      {
+        "id": "30th-017",
+        "quantidade": 3
+      },
+      {
+        "id": "me04-019",
+        "quantidade": 3
+      },
+      {
+        "id": "me01-119",
+        "quantidade": 4
+      },
+      {
+        "id": "me01-114",
+        "quantidade": 2
+      },
+      {
+        "id": "me02.5-190",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-131",
+        "quantidade": 3
+      },
+      {
+        "id": "me02.5-198",
+        "quantidade": 4
+      },
+      {
+        "id": "me01-130",
+        "quantidade": 3
+      },
+      {
+        "id": "me03-072",
+        "quantidade": 2
+      },
+      {
+        "id": "me01-166",
+        "quantidade": 2
+      },
+      {
+        "id": "me05-080",
+        "quantidade": 2
+      },
+      {
+        "id": "me04-078",
+        "quantidade": 2
+      },
+      {
+        "id": "mee-003",
+        "quantidade": 16
+      }
+    ]
+  }
+}

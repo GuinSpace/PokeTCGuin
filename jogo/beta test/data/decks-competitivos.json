@@ -1,0 +1,5634 @@
+{
+ "fonte": "Limitless TCG (API pública e páginas públicas de torneios)",
+ "atualizadoEm": "2026-12-23",
+ "listas": [
+  {
+   "id": "lim-1l0t3jr",
+   "arquetipo": "Absol Audino",
+   "jogador": "Vladimir Semyanko",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 14,
+   "cartas": [
+    {
+     "id": "sv06-095",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-086",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-172",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-112",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-088",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-039",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-039",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06.5-064",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-178",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-115",
+     "quantidade": 3
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 3
+    },
+    {
+     "id": "me02-091",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-072",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-185",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-082",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 8
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-1pewpck",
+   "arquetipo": "Alakazam Dudunsparce",
+   "jogador": "Nadamoor",
+   "torneio": "TOURNAMENT OF DOOM! GRILLED!",
+   "data": "2026-12-19",
+   "colocacao": 6,
+   "cartas": [
+    {
+     "id": "me01-054",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-055",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-056",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-120",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-040",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 3
+    },
+    {
+     "id": "me02-094",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-168",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-151",
+     "quantidade": 3
+    },
+    {
+     "id": "me02-085",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-191",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-161",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b17887310f9412be58b870f/standings"
+  },
+  {
+   "id": "lim-r5mgyx",
+   "arquetipo": "Alakazam Dudunsparce",
+   "jogador": "Daniel Powell",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 6,
+   "cartas": [
+    {
+     "id": "me01-054",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-080",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-055",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-056",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-120",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5b-040",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-040",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 2
+    },
+    {
+     "id": "me02-094",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-168",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-151",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-150",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-197",
+     "quantidade": 3
+    },
+    {
+     "id": "me02-085",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-191",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-161",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-snvbiz",
+   "arquetipo": "Alakazam Dusknoir",
+   "jogador": "Zachintheback83",
+   "torneio": "TOURNAMENT OF DOOM! LOST ALL MY MONEY!",
+   "data": "2026-12-12",
+   "colocacao": 3,
+   "cartas": [
+    {
+     "id": "sv08.5-035",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08.5-036",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08.5-037",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-080",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-054",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-055",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-056",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-078",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-128",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-157",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-168",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6affe6e5e0b5cca158bb96c0/standings"
+  },
+  {
+   "id": "lim-12jcens",
+   "arquetipo": "Alakazam Dusknoir",
+   "jogador": "Hunter Hufstutler",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 12,
+   "cartas": [
+    {
+     "id": "sv08.5-035",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08.5-036",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08.5-037",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-054",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-080",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-055",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-056",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-078",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-128",
+     "quantidade": 3
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-168",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-157",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-12jwrzd",
+   "arquetipo": "Basic Box",
+   "jogador": "Evan Kirkpatrick",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 1,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-025",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-025",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-111",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-056",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-064",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-123",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-115",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv07-135",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-151",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-131",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 6
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-004",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-003",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-d39y21",
+   "arquetipo": "Basic Box",
+   "jogador": "James Kowalski",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 4,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-121",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-064",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-141",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-111",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-056",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-038",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-014",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-087",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-175",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-094",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-157",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-151",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-131",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-216",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-003",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-11pmoem",
+   "arquetipo": "Basic Box",
+   "jogador": "Fabio Battistella",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 9,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-025",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-064",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-025",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-056",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-111",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-014",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-115",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-151",
+     "quantidade": 2
+    },
+    {
+     "id": "sv07-131",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 5
+    },
+    {
+     "id": "me02.5-216",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-003",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-f75pe3",
+   "arquetipo": "Crustle",
+   "jogador": "digidonuts",
+   "torneio": "Rare Candy Club Showdown #56 (50 CODES)",
+   "data": "2026-12-14",
+   "colocacao": 9,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-011",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-012",
+     "quantidade": 3
+    },
+    {
+     "id": "me06-080",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-146",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-064",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-101",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-091",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-152",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-149",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-080",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-077",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-086",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-159",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-161",
+     "quantidade": 4
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b163dc213afd1a674545dbd/standings"
+  },
+  {
+   "id": "lim-1xnszox",
+   "arquetipo": "Crustle",
+   "jogador": "Marco Cifuentes Meta",
+   "torneio": "LAIC 2026–27, São Paulo",
+   "data": "2026-11-20",
+   "colocacao": 11,
+   "cartas": [
+    {
+     "id": "sv10-011",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-012",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 3
+    },
+    {
+     "id": "me06-080",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-112",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-146",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-057",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-179",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-064",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-091",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-137",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-152",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-149",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-080",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-077",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-086",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-161",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-159",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/574"
+  },
+  {
+   "id": "lim-o8vwgl",
+   "arquetipo": "Dhelmise",
+   "jogador": "higdiggins",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 2,
+   "cartas": [
+    {
+     "id": "me05-005",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-006",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-039",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-033",
+     "quantidade": 3
+    },
+    {
+     "id": "me05-034",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-120",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-141",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-078",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-147",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-080",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-167",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-4y2m94",
+   "arquetipo": "Dhelmise",
+   "jogador": "ImarTuba",
+   "torneio": "TOURNAMENT OF DOOM! GRILLED!",
+   "data": "2026-12-19",
+   "colocacao": 11,
+   "cartas": [
+    {
+     "id": "me05-005",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-006",
+     "quantidade": 3
+    },
+    {
+     "id": "me05-039",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-033",
+     "quantidade": 3
+    },
+    {
+     "id": "me05-034",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-120",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-141",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-147",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "me05-078",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me04-080",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-167",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b17887310f9412be58b870f/standings"
+  },
+  {
+   "id": "lim-1vwhml7",
+   "arquetipo": "Dragapult",
+   "jogador": "Shoichi Saito",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 7,
+   "cartas": [
+    {
+     "id": "sv06-128",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-129",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-130",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-071",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-127",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 3
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-1n6vbtw",
+   "arquetipo": "Dragapult",
+   "jogador": "Ye Wang Chen",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 2,
+   "cartas": [
+    {
+     "id": "sv06-128",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-129",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-130",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-071",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-127",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 2
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-1yhcht4",
+   "arquetipo": "Dragapult",
+   "jogador": "Owyn Kamerman",
+   "torneio": "LAIC 2026–27, São Paulo",
+   "data": "2026-11-20",
+   "colocacao": 3,
+   "cartas": [
+    {
+     "id": "sv06-128",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-129",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-130",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-071",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-127",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 3
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/574"
+  },
+  {
+   "id": "lim-174vajn",
+   "arquetipo": "Dragapult Blaziken",
+   "jogador": "Fabien Pujol",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 8,
+   "cartas": [
+    {
+     "id": "sv06-128",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-129",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-130",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-040",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-041",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-024",
+     "quantidade": 2
+    },
+    {
+     "id": "svp-149",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-070",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 4
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-075",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-131",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 2
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-1h8thkt",
+   "arquetipo": "Dragapult Dudunsparce",
+   "jogador": "CornDog_XX",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 8,
+   "cartas": [
+    {
+     "id": "sv06-128",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-129",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-130",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-014",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-127",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 3
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-4gv65e",
+   "arquetipo": "Dragapult Dudunsparce",
+   "jogador": "Tord Reklev",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 5,
+   "cartas": [
+    {
+     "id": "sv06-128",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-129",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-130",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-127",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 3
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-c8sbyx",
+   "arquetipo": "Festival Lead",
+   "jogador": "Dalten Cross",
+   "torneio": "TOURNAMENT OF DOOM! GRILLED!",
+   "data": "2026-12-19",
+   "colocacao": 3,
+   "cartas": [
+    {
+     "id": "sv06-014",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-015",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-017",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-126",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-018",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-044",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-021",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-023",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-024",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-077",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-154",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-143",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-212",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5w-080",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-149",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-086",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b17887310f9412be58b870f/standings"
+  },
+  {
+   "id": "lim-1s9ib3w",
+   "arquetipo": "Festival Lead",
+   "jogador": "Murilo Mercadante",
+   "torneio": "LAIC 2026–27, São Paulo",
+   "data": "2026-11-20",
+   "colocacao": 5,
+   "cartas": [
+    {
+     "id": "sv06-126",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-017",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-018",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-014",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-015",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-044",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08.5-021",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-023",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-024",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-077",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-154",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-168",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5w-080",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-149",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-117",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-086",
+     "quantidade": 2
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/574"
+  },
+  {
+   "id": "lim-1ueoy51",
+   "arquetipo": "Grimmsnarl Froslass",
+   "jogador": "nicollas",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 6,
+   "cartas": [
+    {
+     "id": "sv06-095",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-134",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-135",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-136",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-046",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-053",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-131",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-088",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-039",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 3
+    },
+    {
+     "id": "me05-078",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-115",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-169",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 9
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-1qkof7a",
+   "arquetipo": "Hydrapple",
+   "jogador": "Sebastian Lashmet",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 16,
+   "cartas": [
+    {
+     "id": "sv06-025",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-017",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-018",
+     "quantidade": 2
+    },
+    {
+     "id": "sv07-014",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-008",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-009",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-010",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-012",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-149",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-143",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-189",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-117",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 16
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-oh6p95",
+   "arquetipo": "Hydrapple",
+   "jogador": "Achille Poupard",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 14,
+   "cartas": [
+    {
+     "id": "sv06-025",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-008",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-009",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-010",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-017",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-018",
+     "quantidade": 2
+    },
+    {
+     "id": "sv07-014",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-006",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-012",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-155",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-132",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-143",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-108",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-117",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 13
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-ct4j5v",
+   "arquetipo": "Lopunny Dudunsparce",
+   "jogador": "Dumdum399",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 7,
+   "cartas": [
+    {
+     "id": "sv09-120",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-083",
+     "quantidade": 2
+    },
+    {
+     "id": "me02-084",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-004",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-005",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-118",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-040",
+     "quantidade": 1
+    },
+    {
+     "id": "30th-066",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 3
+    },
+    {
+     "id": "me02-085",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-161",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-191",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-n7ffn3",
+   "arquetipo": "Lucario Hariyama",
+   "jogador": "lufcjake",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 5,
+   "cartas": [
+    {
+     "id": "me01-076",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-077",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-075",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-072",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-073",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-074",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-040",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-116",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-124",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 11
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-1jdtpa8",
+   "arquetipo": "Lucario Hariyama",
+   "jogador": "Julian Patz",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 3,
+   "cartas": [
+    {
+     "id": "me01-076",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-077",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-075",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-072",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-073",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-074",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-132",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-116",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-124",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 11
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-1hmr6cr",
+   "arquetipo": "Mega Camerupt",
+   "jogador": "Cachilupi",
+   "torneio": "Rare Candy Club Showdown #56 (50 CODES)",
+   "data": "2026-12-14",
+   "colocacao": 13,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-021",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-027",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-022",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-028",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-031",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "30th-066",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-141",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-154",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-175",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-157",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5w-086",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 4
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b163dc213afd1a674545dbd/standings"
+  },
+  {
+   "id": "lim-tncusj",
+   "arquetipo": "Mega Chandelure",
+   "jogador": "Tristan V",
+   "torneio": "TOURNAMENT OF DOOM! GRILLED!",
+   "data": "2026-12-19",
+   "colocacao": 8,
+   "cartas": [
+    {
+     "id": "me05-036",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-037",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-038",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-038",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "sv07-063",
+     "quantidade": 1
+    },
+    {
+     "id": "30th-066",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5b-040",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-160",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-155",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-187",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-064",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-162",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b17887310f9412be58b870f/standings"
+  },
+  {
+   "id": "lim-1nb8152",
+   "arquetipo": "Mega Excadrill",
+   "jogador": "Super_bobby21",
+   "torneio": "Rare Candy Club Showdown #56 (50 CODES)",
+   "data": "2026-12-14",
+   "colocacao": 14,
+   "cartas": [
+    {
+     "id": "sv05-113",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-114",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-061",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-046",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-065",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5b-067",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-055",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-146",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-178",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-185",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-164",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-008",
+     "quantidade": 16
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b163dc213afd1a674545dbd/standings"
+  },
+  {
+   "id": "lim-kt4r7w",
+   "arquetipo": "Mega Excadrill",
+   "jogador": "Shashi Naraine",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 5,
+   "cartas": [
+    {
+     "id": "sv05-113",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-114",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-061",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-046",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-065",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5b-067",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-146",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-178",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-185",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-164",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-153",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-008",
+     "quantidade": 16
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-1hiltg3",
+   "arquetipo": "Mega Excadrill",
+   "jogador": "Dennis Glath",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 7,
+   "cartas": [
+    {
+     "id": "sv05-113",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-114",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-061",
+     "quantidade": 1
+    },
+    {
+     "id": "me05-046",
+     "quantidade": 3
+    },
+    {
+     "id": "me05-065",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5b-067",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-055",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-146",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-154",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5b-084",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-164",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-185",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-091",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-008",
+     "quantidade": 16
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-1932n5q",
+   "arquetipo": "Mega Greninja",
+   "jogador": "TimDanklin",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 4,
+   "cartas": [
+    {
+     "id": "me04-020",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-021",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-022",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-106",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-097",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-098",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-131",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-070",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-108",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-129",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-003",
+     "quantidade": 6
+    },
+    {
+     "id": "sv05-162",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-1rdygaa",
+   "arquetipo": "Mega Greninja",
+   "jogador": "LucasM7911",
+   "torneio": "TOURNAMENT OF DOOM! LOST ALL MY MONEY!",
+   "data": "2026-12-12",
+   "colocacao": 4,
+   "cartas": [
+    {
+     "id": "me04-020",
+     "quantidade": 4
+    },
+    {
+     "id": "me04-021",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-022",
+     "quantidade": 3
+    },
+    {
+     "id": "sv06-106",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-097",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-098",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-070",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-131",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-108",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-129",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-003",
+     "quantidade": 6
+    },
+    {
+     "id": "sv05-162",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6affe6e5e0b5cca158bb96c0/standings"
+  },
+  {
+   "id": "lim-14iwoib",
+   "arquetipo": "Mega Lucario",
+   "jogador": "APackOfAlpacas",
+   "torneio": "Rare Candy Club Showdown #56 (50 CODES)",
+   "data": "2026-12-14",
+   "colocacao": 1,
+   "cartas": [
+    {
+     "id": "sv08.5-050",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-077",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-120",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-075",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-074",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-122",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-040",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-093",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-116",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-124",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-121",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 11
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b163dc213afd1a674545dbd/standings"
+  },
+  {
+   "id": "lim-rfrspn",
+   "arquetipo": "Mega Lucario",
+   "jogador": "SlothTheHero",
+   "torneio": "TOURNAMENT OF DOOM! LOST ALL MY MONEY!",
+   "data": "2026-12-12",
+   "colocacao": 8,
+   "cartas": [
+    {
+     "id": "sv09-120",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-128",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-129",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-121",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-050",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-077",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-075",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-074",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-116",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-124",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 2
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-152",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-006",
+     "quantidade": 8
+    },
+    {
+     "id": "me03-087",
+     "quantidade": 3
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6affe6e5e0b5cca158bb96c0/standings"
+  },
+  {
+   "id": "lim-1yt2k48",
+   "arquetipo": "Mega Rayquaza",
+   "jogador": "Katcg",
+   "torneio": "TOURNAMENT OF DOOM! LOST ALL MY MONEY!",
+   "data": "2026-12-12",
+   "colocacao": 2,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "me06-084",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-039",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-038",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-115",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-165",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-090",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-108",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-094",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 10
+    },
+    {
+     "id": "mee-004",
+     "quantidade": 5
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6affe6e5e0b5cca158bb96c0/standings"
+  },
+  {
+   "id": "lim-1w91ld0",
+   "arquetipo": "Mega Rayquaza",
+   "jogador": "Maxwell Wyatt",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 8,
+   "cartas": [
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "me06-084",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-039",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-077",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-115",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me06-090",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-086",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-152",
+     "quantidade": 1
+    },
+    {
+     "id": "me06-094",
+     "quantidade": 2
+    },
+    {
+     "id": "me06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-002",
+     "quantidade": 10
+    },
+    {
+     "id": "mee-004",
+     "quantidade": 5
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-ci71t7",
+   "arquetipo": "Mega Venusaur",
+   "jogador": "marioyobro",
+   "torneio": "Rare Candy Club Showdown #57 Invitationals Soon!",
+   "data": "2026-12-21",
+   "colocacao": 1,
+   "cartas": [
+    {
+     "id": "sv06-025",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-001",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-002",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-003",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-012",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-008",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-086",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-143",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-189",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-162",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-108",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-117",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 16
+    },
+    {
+     "id": "me03-086",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b1f67580b0fde77631dda52/standings"
+  },
+  {
+   "id": "lim-1tjd4pn",
+   "arquetipo": "Mega Venusaur",
+   "jogador": "Donovan Yarbrough",
+   "torneio": "TOURNAMENT OF DOOM! GRILLED!",
+   "data": "2026-12-19",
+   "colocacao": 2,
+   "cartas": [
+    {
+     "id": "sv06-025",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-001",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-002",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-003",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-012",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-008",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-086",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-143",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-189",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-108",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-162",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-117",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-001",
+     "quantidade": 16
+    },
+    {
+     "id": "me03-086",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b17887310f9412be58b870f/standings"
+  },
+  {
+   "id": "lim-6zuenk",
+   "arquetipo": "N's Zoroark",
+   "jogador": "Kurt Raymond",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 2,
+   "cartas": [
+    {
+     "id": "sv09-097",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-098",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-039",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-155",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08.5-112",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-143",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-153",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-095",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-152",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 8
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-uqyb3z",
+   "arquetipo": "N's Zoroark",
+   "jogador": "Noah Sakadjian",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 3,
+   "cartas": [
+    {
+     "id": "sv09-097",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-098",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-155",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-039",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-026",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-027",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-088",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-143",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-083",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-153",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-095",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-152",
+     "quantidade": 2
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 8
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-ru3n8v",
+   "arquetipo": "N's Zoroark",
+   "jogador": "Vinícius Fernandez",
+   "torneio": "LAIC 2026–27, São Paulo",
+   "data": "2026-11-20",
+   "colocacao": 1,
+   "cartas": [
+    {
+     "id": "sv09-097",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-098",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-155",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-039",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-016",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-170",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-143",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-153",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08.5-095",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-180",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-152",
+     "quantidade": 1
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 8
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/574"
+  },
+  {
+   "id": "lim-1jj9zv5",
+   "arquetipo": "Rocket's Honchkrow",
+   "jogador": "Gilbert V",
+   "torneio": "Sunny's Weekly #287 Jingle Beldums!",
+   "data": "2026-12-21",
+   "colocacao": 3,
+   "cartas": [
+    {
+     "id": "sv10-127",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-127",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-153",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-154",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-051",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-177",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-174",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-170",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-171",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08.5-127",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-178",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "sv08-183",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-158",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-173",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5w-086",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-182",
+     "quantidade": 4
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b2091d0d3a8bbad6366a014/standings"
+  },
+  {
+   "id": "lim-g6hd6h",
+   "arquetipo": "Rocket's Honchkrow",
+   "jogador": "Hiroyuki Iida",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 11,
+   "cartas": [
+    {
+     "id": "sv10-127",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-127",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-153",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-154",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-051",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-170",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-171",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-176",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-177",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-174",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10-178",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08.5-127",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-183",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5w-080",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-173",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10-182",
+     "quantidade": 4
+    },
+    {
+     "id": "sv10.5w-086",
+     "quantidade": 4
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-51mgs3",
+   "arquetipo": "Slowking",
+   "jogador": "Richard Anderson",
+   "torneio": "Regional Las Vegas, NV",
+   "data": "2026-12-03",
+   "colocacao": 6,
+   "cartas": [
+    {
+     "id": "sv07-057",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-058",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-047",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-061",
+     "quantidade": 1
+    },
+    {
+     "id": "me05-041",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-052",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-095",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-078",
+     "quantidade": 1
+    },
+    {
+     "id": "30th-066",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 3
+    },
+    {
+     "id": "sv07-133",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me02-094",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-063",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-054",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 3
+    },
+    {
+     "id": "mee-007",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06-166",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/587"
+  },
+  {
+   "id": "lim-1tvgie8",
+   "arquetipo": "Slowking",
+   "jogador": "Leander Andreichuk",
+   "torneio": "Regional Stuttgart",
+   "data": "2026-11-28",
+   "colocacao": 1,
+   "cartas": [
+    {
+     "id": "sv07-057",
+     "quantidade": 4
+    },
+    {
+     "id": "sv07-058",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-047",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-061",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-078",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-100",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-187",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-094",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-168",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-063",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-054",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-166",
+     "quantidade": 2
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/586"
+  },
+  {
+   "id": "lim-5orccp",
+   "arquetipo": "Slowking",
+   "jogador": "Alejandro Luciano Eijo",
+   "torneio": "LAIC 2026–27, São Paulo",
+   "data": "2026-11-20",
+   "colocacao": 9,
+   "cartas": [
+    {
+     "id": "sv07-057",
+     "quantidade": 4
+    },
+    {
+     "id": "sv07-058",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-061",
+     "quantidade": 2
+    },
+    {
+     "id": "sv06.5-047",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10-078",
+     "quantidade": 1
+    },
+    {
+     "id": "sv09-056",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 1
+    },
+    {
+     "id": "30th-066",
+     "quantidade": 1
+    },
+    {
+     "id": "sv05-145",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me02-094",
+     "quantidade": 3
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-163",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-158",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-054",
+     "quantidade": 4
+    },
+    {
+     "id": "mee-005",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-088",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-166",
+     "quantidade": 2
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/574"
+  },
+  {
+   "id": "lim-38g7pm",
+   "arquetipo": "Talonflame Dusknoir",
+   "jogador": "weii0505",
+   "torneio": "Sunny's Weekly #287 Jingle Beldums!",
+   "data": "2026-12-21",
+   "colocacao": 8,
+   "cartas": [
+    {
+     "id": "sv08.5-035",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08.5-036",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08.5-037",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 3
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 3
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-141",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 2
+    },
+    {
+     "id": "sv09-143",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-113",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 1
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08-175",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 2
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-177",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5w-086",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-162",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6b2091d0d3a8bbad6366a014/standings"
+  },
+  {
+   "id": "lim-10w085b",
+   "arquetipo": "Talonflame Dusknoir",
+   "jogador": "Damian Fernandez Urroz",
+   "torneio": "LAIC 2026–27, São Paulo",
+   "data": "2026-11-20",
+   "colocacao": 2,
+   "cartas": [
+    {
+     "id": "sv08.5-035",
+     "quantidade": 4
+    },
+    {
+     "id": "sv08.5-036",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08.5-037",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-104",
+     "quantidade": 4
+    },
+    {
+     "id": "me06-088",
+     "quantidade": 3
+    },
+    {
+     "id": "sv08-076",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-062",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-142",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-141",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 3
+    },
+    {
+     "id": "sv10.5w-084",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "sv09-143",
+     "quantidade": 2
+    },
+    {
+     "id": "me03-076",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-087",
+     "quantidade": 1
+    },
+    {
+     "id": "sv08-175",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-131",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 3
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 2
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 2
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 1
+    },
+    {
+     "id": "me01-130",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-153",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10.5w-086",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-162",
+     "quantidade": 1
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://limitlesstcg.com/tournaments/574"
+  },
+  {
+   "id": "lim-118fg5a",
+   "arquetipo": "Toucannon",
+   "jogador": "Daniel Sopko",
+   "torneio": "TOURNAMENT OF DOOM! LOST ALL MY MONEY!",
+   "data": "2026-12-12",
+   "colocacao": 6,
+   "cartas": [
+    {
+     "id": "me05-066",
+     "quantidade": 4
+    },
+    {
+     "id": "me05-067",
+     "quantidade": 2
+    },
+    {
+     "id": "me05-068",
+     "quantidade": 4
+    },
+    {
+     "id": "sv06-131",
+     "quantidade": 2
+    },
+    {
+     "id": "sv07-118",
+     "quantidade": 2
+    },
+    {
+     "id": "sv10-010",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06.5-040",
+     "quantidade": 1
+    },
+    {
+     "id": "sv06-151",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-119",
+     "quantidade": 4
+    },
+    {
+     "id": "me01-114",
+     "quantidade": 3
+    },
+    {
+     "id": "me01-125",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-144",
+     "quantidade": 4
+    },
+    {
+     "id": "me03-081",
+     "quantidade": 4
+    },
+    {
+     "id": "me02.5-196",
+     "quantidade": 3
+    },
+    {
+     "id": "me04-082",
+     "quantidade": 1
+    },
+    {
+     "id": "me02.5-181",
+     "quantidade": 4
+    },
+    {
+     "id": "sv07-134",
+     "quantidade": 1
+    },
+    {
+     "id": "me02-085",
+     "quantidade": 4
+    },
+    {
+     "id": "sv05-161",
+     "quantidade": 4
+    },
+    {
+     "id": "sv09-159",
+     "quantidade": 4
+    }
+   ],
+   "naoResolvidas": [],
+   "aguardando": false,
+   "fonte": "Limitless TCG",
+   "fonteUrl": "https://play.limitlesstcg.com/api/tournaments/6affe6e5e0b5cca158bb96c0/standings"
+  }
+ ]
+}
