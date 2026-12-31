@@ -1,0 +1,118 @@
+# Nomes dos oponentes das batalhas aleatórias do PokéTCGuin
+#
+# Um nome por linha. Edite à vontade: adicione, apague ou troque
+# os nomes abaixo e salve o arquivo. Linhas começando com # são
+# comentários e são ignoradas, assim como linhas vazias.
+#
+# O jogo lê este arquivo ao abrir e ao entrar na tela Batalhar.
+# Se o arquivo faltar, ficar vazio ou ilegível, o jogo usa a
+# lista embutida dele (a mesma daqui) e continua normal.
+#
+# Vale para as batalhas contra IA aleatória/especialista e no
+# nível Nivelado: cada partida sorteia um nome desta lista, sem
+# repetir o nome da partida anterior quando houver alternativa.
+# (No Modo Livre, IA vs IA e contra deck competitivo, o nome é
+# o do deck/lista escolhido; o Rival e a Batalha Espelho mantêm
+# os nomes deles.)
+Rafael
+Camila
+Thiago
+Beatriz
+Felipe
+Larissa
+Bruno
+Aline
+Vanessa
+André
+Patrícia
+Rodrigo
+Fernanda
+Gustavo
+Renata
+Caio
+Mariana
+Vinícius
+Tatiana
+Eduardo
+Alejandro
+Carmen
+Javier
+Lucía
+Miguel
+Isabel
+Fernando
+Sofía
+Ricardo
+Pilar
+Santiago
+Daniela
+Andrés
+Natalia
+Jorge
+Elena
+Mathieu
+Camille
+Antoine
+Léa
+Hugo
+Chloé
+Louis
+Manon
+Gabriel
+Emma
+Raphaël
+Jade
+Nathan
+Zoé
+Arthur
+Inès
+Jonas
+Hannah
+Fabian
+Mia
+Felix
+Lena
+Lukas
+Anna
+Tim
+Laura
+Jan
+Marie
+Niklas
+Sophie
+David
+Julia
+Simon
+Katharina
+Alessandro
+Francesca
+Lorenzo
+Giulia
+Matteo
+Chiara
+Francesco
+Alessia
+Marco
+Federica
+Andrea
+Valentina
+Simone
+Martina
+Davide
+Sara
+Oliver
+Amelia
+Jack
+Charlotte
+Henry
+Evelyn
+Benjamin
+Harper
+Samuel
+Abigail
+Daniel
+Ella
+Matthew
+Scarlett
+Joseph
+Grace

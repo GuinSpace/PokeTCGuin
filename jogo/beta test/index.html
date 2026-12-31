@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PokéTCGuin — beta test</title>
+<meta name="theme-color" content="#0b2a6b">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="PokéTCGuin">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="barra-jogo">
+  <h1 id="titulo-jogo" class="logo-jogo">
+    <button type="button" class="logo-botao" id="logo-carreira"
+      aria-label="Carreira" title="Carreira">
+      <img class="logo-img" src="img/logo-poketcguin.svg" alt="PokéTCGuin">
+      <span class="versao">v0.17.4-beta</span>
+    </button>
+  </h1>
+  <nav id="menu" aria-label="PokéTCGuin"></nav>
+  <span id="moedas-topo" class="moedas-topo"></span>
+  <button type="button" id="botao-configuracoes" class="botao-engrenagem"
+    aria-label="Configurações" title="Configurações"></button>
+</header>
+<p id="aviso-shell" class="aviso aviso-shell oculto" role="alert"></p>
+<main id="app"><p>Carregando…</p></main>
+<div id="modal" class="modal oculto"><div class="modal-caixa" id="modal-caixa"></div></div>
+<div id="vire-celular" class="vire-celular oculto" role="alertdialog"
+  aria-labelledby="vire-celular-titulo">
+  <div class="vire-celular-caixa">
+    <span class="vire-celular-icone" aria-hidden="true"></span>
+    <h2 id="vire-celular-titulo">Vire seu celular</h2>
+    <button type="button" id="vire-celular-botao" class="botao destaque">
+      Tela cheia</button>
+  </div>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
