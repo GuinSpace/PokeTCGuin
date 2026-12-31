@@ -732,7 +732,7 @@ function renderChrome() {
         id="logo-carreira" aria-label="${esc(tr('navCareer'))}"
         title="${esc(tr('navCareer'))}"${telaAtual === 'carreira'
           ? ' aria-current="page"' : ''}>
-        <img class="logo-img" src="img/logo-poketcguin.svg"
+        <img class="logo-img" src="../img/logo-poketcguin.svg"
           alt="${esc(tr('appTitle'))}"><span class="versao">${esc(tr('version'))}</span>
       </button>`;
     // Logo = Carreira/home (v0.16.0): botão de verdade (teclado e
@@ -1006,7 +1006,7 @@ function opcoesRaridadeHtml(valores, atual) {
   return opcoesFiltroHtml(valores, atual, rotuloRaridadeFiltro);
 }
 const versoCartaHtml = (classe = '') =>
-  `<img class="verso-carta ${classe}" src="img/verso-carta.jpg" alt="">`;
+  `<img class="verso-carta ${classe}" src="../img/verso-carta.jpg" alt="">`;
 
 // Brilho foil animado (v0.4.2, referência aprovada): glitter esparso
 // como animação principal + feixe diagonal lento ocasional
@@ -5584,7 +5584,7 @@ function pokemonHtml(state, inst, { virada = false, destacado = false, alvoValid
   if (virada) {
     // Preparação: o Pokémon do oponente fica virado até a revelação.
     return `<div class="${classe} virada" data-uid="${inst.uid}" title="${esc(tr('cartaVirada'))}">
-      <img class="poke-img" src="img/verso-carta.jpg" alt="${esc(tr('cartaVirada'))}" draggable="false">
+      <img class="poke-img" src="../img/verso-carta.jpg" alt="${esc(tr('cartaVirada'))}" draggable="false">
     </div>`;
   }
   const def = cardDef(state, inst.id);
@@ -7295,7 +7295,7 @@ let moedaOverlayAtiva = false;
 function moedaFaceHtml(cara, face) {
   if (!cara) {
     // Coroa: desenho aprovado original, sem alteração.
-    return '<img class="moeda-face-img" src="img/moeda-coroa.png" alt="">';
+    return '<img class="moeda-face-img" src="../img/moeda-coroa.png" alt="">';
   }
   const imagem = face?.imagem || '';
   return `<span class="moeda-cara-fundo">${imagem
@@ -8219,7 +8219,7 @@ function animarViagemCarta(ev, geracao, reivindicados = new Set(), duracaoGrupo 
       const img = revela ? imagemCarta(cartaLocalizada(id)?.card, 'low') : '';
       const el = document.createElement('div');
       el.className = 'carta-viajante';
-      el.innerHTML = `<img class="viajante-verso" src="img/verso-carta.jpg" alt="">
+      el.innerHTML = `<img class="viajante-verso" src="../img/verso-carta.jpg" alt="">
         ${img ? `<img class="viajante-frente" src="${esc(img)}" alt="">` : ''}`;
       // Tamanho/posição iniciais já no primeiro quadro (sem flash
       // da imagem em tamanho natural).
@@ -8314,7 +8314,7 @@ function animarEmbaralhar(ev, geracao) {
     const montes = [-1, 0, 1].map((k) => {
       const el = document.createElement('img');
       el.className = 'carta-viajante monte-embaralhar';
-      el.src = 'img/verso-carta.jpg';
+      el.src = '../img/verso-carta.jpg';
       el.alt = '';
       el.style.left = `${rect.left}px`;
       el.style.top = `${rect.top}px`;

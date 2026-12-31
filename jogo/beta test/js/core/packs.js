@@ -105,8 +105,8 @@ export const PACK_ART_LANGS = {
 };
 export function packArtUrl(setId, lang) {
   return (PACK_ART_LANGS[setId] || []).includes(lang)
-    ? `img/pacotes/${setId}.${lang}.jpg`
-    : `img/pacotes/${setId}.jpg`;
+    ? `../img/pacotes/${setId}.${lang}.jpg`
+    : `../img/pacotes/${setId}.jpg`;
 }
 // Coleções com foto de pacote empacotada: as da loja + a 30th-c
 // (foto antiga continua no jogo p/ pacote guardado dela). Promo

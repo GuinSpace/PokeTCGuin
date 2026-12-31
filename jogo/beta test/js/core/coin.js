@@ -133,7 +133,7 @@ export function removerMoedaPersonalizada(cfg, chave) {
 }
 
 export function iconeMoedaUrl(id) {
-  return `img/moeda-icones/${id}.png`;
+  return `../img/moeda-icones/${id}.png`;
 }
 
 // Barra de vida estilo jogos: fração restante e faixa de cor
