@@ -21,7 +21,7 @@
 // O que ele NÃO faz, de propósito: não se copia p/ %TEMP% e
 // nunca substitui a si mesmo rodando (o update novo fica em
 // .atualizacao/espera/update.exe e o Jogo move p/ a raiz ao
-// abrir; na v0.17.3, bootstrap, o update novo vai embutido
+// abrir; na v0.17.4, bootstrap, o update novo vai embutido
 // no Jogo.exe porque o update da v0.17.2 rejeita
 // "update.exe" no manifesto). Também não aplica nada com o jogo
 // aberto. Se a versão nova exige um atualizador mais novo

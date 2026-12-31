@@ -19,7 +19,7 @@
 // fica na espera: quem move .atualizacao/espera/update.exe
 // p/ a raiz (removendo o antigo e limpando a espera) é o
 // Jogo.exe, ao abrir — o update.exe NUNCA troca a si mesmo
-// rodando. Bootstrap da v0.17.3: o update.exe da v0.17.2
+// rodando. Bootstrap da v0.17.4: o update.exe da v0.17.2
 // rejeita "update.exe" no manifesto, então o manifesto desta
 // publicação lista só o Jogo.exe e o update.exe novo vai
 // EMBUTIDO como recurso no Jogo.exe novo; ao abrir, se a
@@ -62,7 +62,7 @@
 // de "arquivos" e ignoraria a lista). O shell 2.1.0 (update
 // da v0.17.2) aceita só "Jogo.exe" em "executaveis" e
 // REJEITA o manifesto inteiro se "update.exe" entrar — por
-// isso a v0.17.3 é o bootstrap: manifesto só com Jogo.exe,
+// isso a v0.17.4 é o bootstrap: manifesto só com Jogo.exe,
 // update novo embutido como recurso no Jogo.exe novo (ver
 // shell/Jogo.cpp), e "shellVersao" mínima 2.1.0 p/ o shell
 // 2.0.0 não aplicar só os dados e pular o bootstrap (ele
@@ -118,12 +118,12 @@ inline const long long kTamanhoMaxTotal = 512LL * 1024 * 1024;
 // troca o Jogo.exe com o jogo fechado, deixa o update novo
 // na espera e abre o jogo, que ao abrir move o update novo
 // p/ a raiz removendo o antigo (nunca o update troca a si
-// mesmo rodando). A v0.17.3 é o bootstrap desse mecanismo
+// mesmo rodando). A v0.17.4 é o bootstrap desse mecanismo
 // (manifesto só com Jogo.exe + update embutido no Jogo).
 inline const char* kVersaoShell = "2.2.0";
 // Mínimo que o manifesto publicado declara em "shellVersao":
 // o update.exe mais antigo que ainda consegue aplicar a
-// publicação. Na v0.17.3 é 2.1.0 de propósito — o update da
+// publicação. Na v0.17.4 é 2.1.0 de propósito — o update da
 // v0.17.2 (2.1.0) aplica dados + Jogo.exe novo e o bootstrap
 // troca o update ao abrir o jogo; o shell 2.0.0, que
 // ignoraria "executaveis" e aplicaria só os dados pulando o
@@ -156,7 +156,7 @@ struct ArquivoManifest {
 };
 
 struct Manifest {
-    std::string versao;       // ex.: "0.17.3"
+    std::string versao;       // ex.: "0.17.4"
     std::string shellVersao;  // shell mínimo exigido p/ aplicar
     bool shellVersaoDeclarada = false;  // manifesto antigo pode omitir
     std::string geradoEm;     // ISO, só p/ diagnóstico

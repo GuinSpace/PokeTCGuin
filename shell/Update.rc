@@ -16,9 +16,9 @@
 // suportados (shell/Update.manifest).
 1 24 "Update.manifest"
 
-#define VER_FILEVERSION 0,17,3,0
-#define VER_FILEVERSION_STR "0.17.3.0"
-#define VER_PRODUCTVERSION_STR "0.17.3"
+#define VER_FILEVERSION 0,17,4,0
+#define VER_FILEVERSION_STR "0.17.4.0"
+#define VER_PRODUCTVERSION_STR "0.17.4"
 
 1 VERSIONINFO
 FILEVERSION VER_FILEVERSION

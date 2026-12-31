@@ -1,12 +1,17 @@
 {
-  "versao": "0.17.3",
-  "shellVersao": "2.1.0",
-  "geradoEm": "2026-12-31T00:35:02.853Z",
+  "versao": "0.17.4",
+  "shellVersao": "2.2.0",
+  "geradoEm": "2026-12-31T04:34:29.660Z",
   "executaveis": [
     {
       "caminho": "Jogo.exe",
-      "sha256": "a8a0a7dbe4797b54d417ba9bcf588a5322a3a688da7d75b50b74e1e2e9dcab8f",
+      "sha256": "e5c5cec6c93a412f897979742fb6b4ce9b121a8bca48d3104f1580214d7468d3",
       "tamanho": 1595904
+    },
+    {
+      "caminho": "update.exe",
+      "sha256": "11c65234611346079cf7039f508eba191fb7cd4f39e7eeafbc58bd471fd61eda",
+      "tamanho": 458240
     }
   ],
   "arquivos": [
@@ -2582,7 +2587,7 @@
     },
     {
       "caminho": "jogo/index.html",
-      "sha256": "12f3386e300691d868b39472f6547537945d228dc24e4f54e5bd12ce3f8c34da",
+      "sha256": "03603f158ae0419a573576d07e565e6044022d4a8b03c300bd4a8a181d353dcf",
       "tamanho": 1948
     },
     {
@@ -2707,7 +2712,7 @@
     },
     {
       "caminho": "jogo/js/core/strings.js",
-      "sha256": "cedeef9e32716103f8e8a0e57269a686a4ad6a6b321252c3bca574bc6de6c7bf",
+      "sha256": "b3268346e89958d3cc07bb1b469bccf929b700a3ea81d0e58b345f7a0c1f94a7",
       "tamanho": 310465
     },
     {
@@ -2722,8 +2727,8 @@
     },
     {
       "caminho": "jogo/js/main.js",
-      "sha256": "fef484878e0d50d2bb20f2f5cada5559e410036d197fd526f0ff9889a96a016d",
-      "tamanho": 521938
+      "sha256": "c0b24cd2c03f7e27fbd44585443e3d4d5f88ebbf56a395c609f82b32170da83e",
+      "tamanho": 521980
     },
     {
       "caminho": "jogo/js/platform.js",
@@ -2742,7 +2747,7 @@
     },
     {
       "caminho": "jogo/sw.js",
-      "sha256": "e4652fa958b52a1af3dfdd0d42b86c36576f88c25dbf8f61d3e3123152eba2a7",
+      "sha256": "eacc3ce5e7f740af5be0d7bdb8938c5cbe8a926186b9628b7f3bc880d8c907a4",
       "tamanho": 6768
     }
   ]

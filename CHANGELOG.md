@@ -1,5 +1,15 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.17.4 traz
+
+- Correção: sair de uma batalha Lendária aleatória volta para
+  Batalhar, sem mostrar o seletor de lista competitiva. Só volta
+  para Decks Competitivos quem começou a batalha por lá.
+- Teste da troca automática dos dois executáveis: o manifesto
+  lista `Jogo.exe` e `update.exe`; o atualizador baixa os dois
+  para a espera, troca o jogo fechado, deixa o update novo na
+  espera e o jogo move ele para a raiz removendo o antigo.
+
 ## O que a v0.17.3 traz
 
 - **O `update.exe` passa a se atualizar também — sem nunca

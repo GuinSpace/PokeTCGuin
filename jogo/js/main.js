@@ -8528,7 +8528,7 @@ function ligarEventosBatalha(meuTurno) {
     if (batalha !== alvo) return;
     clearTimeout(alvo.timerRevisao);
     batalha = null;
-    if (meta.tipoBatalha === 'competitivo' || meta.competitivoId) {
+    if (meta.tipoBatalha === 'competitivo') { // Lendário aleatório tem competitivoId mas volta p/ Batalhar
       selecaoIA.modo = 'competitivo';
       if (meta.competitivoId) selecaoIA.listaCompetitiva = meta.competitivoId;
       competitivoAberto = null;

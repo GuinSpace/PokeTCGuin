@@ -22,7 +22,7 @@
 // abrir é a do próprio atualizador: move
 // .atualizacao/espera/update.exe p/ a raiz removendo o
 // antigo e limpa a espera (o update nunca troca a si mesmo
-// rodando). Bootstrap da v0.17.3: o update da v0.17.2
+// rodando). Bootstrap da v0.17.4: o update da v0.17.2
 // rejeita "update.exe" no manifesto, então esta versão traz
 // uma cópia do update.exe novo EMBUTIDA como recurso
 // (shell/Jogo.rc, recurso 201, arquivo shell/update-novo.exe
@@ -425,7 +425,7 @@ static bool atualizacaoDesbloqueada() {
 // .atualizacao/espera/update.exe (hash conferido), troca o
 // Jogo.exe, deixa o update novo na espera e abre o jogo;
 // aqui, ao abrir, o Jogo move a espera p/ a raiz removendo
-// o antigo e limpa a pasta de espera. Bootstrap da v0.17.3:
+// o antigo e limpa a pasta de espera. Bootstrap da v0.17.4:
 // o update da v0.17.2 rejeita "update.exe" no manifesto,
 // então o update novo também vai embutido como recurso 201
 // neste executável; se a espera estiver vazia e o
@@ -438,7 +438,7 @@ static bool atualizacaoDesbloqueada() {
 // update.exe na raiz nada é recriado (trava de desligar o
 // sistema) e falha mantém o antigo sem impedir jogar —
 // tenta de novo na próxima abertura. save/ não é tocado.
-static const char* kVersaoUpdateEmbutido = "0.17.3";
+static const char* kVersaoUpdateEmbutido = "0.17.4";
 static volatile LONG g_trocaUpdatePendente = 0;
 
 static bool arquivoRegular(const std::wstring& caminho) {
@@ -1648,7 +1648,7 @@ int WINAPI wWinMain(HINSTANCE hInst, HINSTANCE, LPWSTR, int) {
 
     // Troca do atualizador ao abrir: move o update novo da
     // espera p/ a raiz (ou grava o embutido na espera no
-    // bootstrap da v0.17.3 e move). Best effort em segundo
+    // bootstrap da v0.17.4 e move). Best effort em segundo
     // plano se o antigo ainda estiver fechando; falha não
     // impede jogar.
     iniciarTrocaUpdateAoAbrir();

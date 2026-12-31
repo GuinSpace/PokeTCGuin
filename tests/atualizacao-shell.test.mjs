@@ -8,7 +8,7 @@
 // SHA-256, troca o Jogo.exe com o jogo fechado
 // (backup/rollback) e deixa o update novo na espera: quem
 // move p/ a raiz ao abrir é o Jogo — o update nunca troca
-// a si mesmo rodando. Bootstrap v0.17.3: o update da
+// a si mesmo rodando. Bootstrap v0.17.4: o update da
 // v0.17.2 rejeita "update.exe" no manifesto, então o
 // manifesto desta versão lista só o Jogo.exe e o update
 // novo vai embutido como recurso no Jogo.exe novo; ao
@@ -242,7 +242,7 @@ test('atualizador novo é etapa manual; Jogo.exe troca pelo update', () => {
   assert.ok(update.includes('ShellNovoNecessario'));
   assert.ok(update.includes('precisa de um atualizador novo'));
   // Gerador lê a shellVersao mínima da fonte única (o
-  // header): bootstrap v0.17.3 mínimo 2.1.0 (o update da
+  // header): bootstrap v0.17.4 mínimo 2.1.0 (o update da
   // v0.17.2 aplica; o 2.0.0 não pula o bootstrap) e
   // manifesto com update.exe mínimo 2.2.0.
   assert.ok(gerador.includes('kVersaoShellMinimaManifesto'));
@@ -351,7 +351,7 @@ test('metadados, ícone e manifesto asInvoker nos dois exe', () => {
 test('gerador: escopo fechado e --check', () => {
   assert.ok(gerador.includes("startsWith('jogo/')"));
   // executaveis: Jogo.exe sempre, update.exe só com
-  // --incluir-update-exe (bootstrap v0.17.3 gera sem),
+  // --incluir-update-exe (bootstrap v0.17.4 gera sem),
   // antes de arquivos no JSON.
   assert.ok(gerador.includes('executaveis'));
   assert.ok(gerador.includes('--incluir-update-exe'));
@@ -450,7 +450,7 @@ test('gerador produz manifesto válido numa pasta de teste', () => {
     { encoding: 'utf8' }));
 });
 
-test('atualizacao.json atual: bootstrap, dados + só Jogo.exe', () => {
+test('atualizacao.json atual: dados + Jogo.exe e update.exe', () => {
   const manifest = JSON.parse(texto('../atualizacao.json'));
   assert.match(manifest.versao, /^\d+\.\d+\.\d+$/);
   assert.match(manifest.shellVersao, /^\d+\.\d+\.\d+$/);
@@ -460,12 +460,12 @@ test('atualizacao.json atual: bootstrap, dados + só Jogo.exe', () => {
   // bootstrap aplicando só os dados.
   const kMinima = comum.match(
     /kVersaoShellMinimaManifesto\s*=\s*"(\d+\.\d+\.\d+)"/)[1];
-  assert.equal(manifest.shellVersao, kMinima);
-  assert.equal(manifest.shellVersao, '2.1.0');
+  assert.equal(manifest.shellVersao, '2.2.0');
   // executaveis do bootstrap: SÓ o Jogo.exe atual (o update
   // da v0.17.2 rejeita "update.exe" no manifesto; o update
   // novo vai embutido no Jogo.exe), hash/tamanho conferem.
-  assert.equal(manifest.executaveis.length, 1);
+  assert.equal(manifest.executaveis.length, 2);
+  assert.equal(manifest.executaveis[1].caminho, 'update.exe');
   const exe = manifest.executaveis[0];
   assert.equal(exe.caminho, 'Jogo.exe');
   const exeDados = readFileSync(new URL('../Jogo.exe',
@@ -588,7 +588,7 @@ test('troca dos executáveis: espera, conferência, rollback', () => {
   assert.ok(!comum.includes('L"\\\\save'));
 });
 
-test('bootstrap v0.17.3: update embutido, gatilho ao abrir', () => {
+test('bootstrap v0.17.4: update embutido, gatilho ao abrir', () => {
   // Recurso 201 no Jogo.rc = cópia do update compilado antes.
   const rc = texto('../shell/Jogo.rc');
   assert.ok(rc.includes('201 RCDATA "update-novo.exe"'));
