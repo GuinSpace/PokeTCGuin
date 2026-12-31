@@ -8884,27 +8884,12 @@ function telaBatalha() {
     + (batalha.iaJogando ? ` • ${tr('iaJogando')}` : '');
   const pillTurno = esc(pillTurnoTexto);
 
-  // Cenário beta: objetivo informado na tela — faixa sobre o
-  // campo (some quando um banner de escolha/fim ocupa o topo)
-  // e bloco fixo no Registro. Reiniciar/Sair descartam a cópia
-  // jogada; o snapshot inicial fica p/ retestar.
+  // Cenário beta: sem faixa/pop-up sobre o campo ao entrar
+  // (pedido de Guilherme 2026-12-31: cobre o jogo; ele já leu
+  // o objetivo antes de entrar). Objetivo fica só no Registro;
+  // Desistir leva ao fim com Sair/Retestar cenário.
   const cenarioBeta = metaBatalha.cenarioBeta || null;
-  const faixaCenario = cenarioBeta && !banner && !popupFim
-    ? `<div class="cenario-objetivo" role="status">
-        <div class="cenario-objetivo-texto">
-          <strong>Cenário de teste: ${esc(cenarioBeta.titulo)}</strong>
-          <span><strong>Objetivo:</strong>
-            ${esc(cenarioBeta.objetivo)}</span>
-          <span class="meta">Sem recompensa/save — sair ou
-            acabar mantém o estado inicial p/ retestar.</span>
-        </div>
-        <div class="cenario-objetivo-acoes">
-          <button type="button" class="botao mini"
-            data-cenario-retestar>Reiniciar cenário</button>
-          <button type="button" class="botao mini"
-            data-cenario-sair>Sair do cenário</button>
-        </div>
-      </div>` : '';
+  const faixaCenario = '';
   const objetivoRegistro = cenarioBeta
     ? `<div class="cenario-objetivo-registro">
         <strong>Cenário de teste: ${esc(cenarioBeta.titulo)}</strong>
