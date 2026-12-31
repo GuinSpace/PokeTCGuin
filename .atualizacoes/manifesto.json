@@ -1,0 +1,223 @@
+{
+  "mensagem": "Beta test líderes lote 12/13",
+  "arquivos": [
+    {
+      "destino": "jogo/beta test/img/pacotes/sv08.it.jpg",
+      "partes": [
+        "0001-0001.b64",
+        "0001-0002.b64",
+        "0001-0003.b64"
+      ],
+      "sha256": "e5f2a78df22079d223e7e58f7c1f255a1c041043f5fece8f7be76091fa2b974f"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv08.jpg",
+      "partes": [
+        "0002-0001.b64",
+        "0002-0002.b64",
+        "0002-0003.b64"
+      ],
+      "sha256": "ceec21a710d6058a1d222ea6356d914845936fad4bc5bd72ac17fa9292b520e5"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv08.pt-BR.jpg",
+      "partes": [
+        "0003-0001.b64",
+        "0003-0002.b64",
+        "0003-0003.b64"
+      ],
+      "sha256": "15bb4aefa439a00cbf4ec9eb9857af87612201174cbe57b6aa6b40840e937174"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv09.de.jpg",
+      "partes": [
+        "0004-0001.b64",
+        "0004-0002.b64",
+        "0004-0003.b64"
+      ],
+      "sha256": "861111e0b3afb876126e9a51f415c7fe6d0716029519b1a5fd879b7e3cd30c37"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv09.es.jpg",
+      "partes": [
+        "0005-0001.b64"
+      ],
+      "sha256": "01f65fb29b30b8da7c0488215837b8754dd4d08c57655521f3e85b6442bda79a"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv09.fr.jpg",
+      "partes": [
+        "0006-0001.b64",
+        "0006-0002.b64",
+        "0006-0003.b64"
+      ],
+      "sha256": "a002f3188d2e3816618ea635149e0301e4ca82b90d443ec72a2f32fd907dec5c"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv09.it.jpg",
+      "partes": [
+        "0007-0001.b64",
+        "0007-0002.b64",
+        "0007-0003.b64"
+      ],
+      "sha256": "01a789695fff9e224cea488ddfc9e3296ce900cb72d3299be425238e242c5d15"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv09.jpg",
+      "partes": [
+        "0008-0001.b64",
+        "0008-0002.b64",
+        "0008-0003.b64"
+      ],
+      "sha256": "416020864df5df869cdc56eb2a03a3e98d07b51458dae81d75b971db5c75cdc6"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv09.pt-BR.jpg",
+      "partes": [
+        "0009-0001.b64",
+        "0009-0002.b64",
+        "0009-0003.b64"
+      ],
+      "sha256": "f822cbed7d5bda07e2719928f51aa82488e7a3963e577355efb10fc315b2a6f3"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5b.de.jpg",
+      "partes": [
+        "0010-0001.b64",
+        "0010-0002.b64",
+        "0010-0003.b64"
+      ],
+      "sha256": "fb6f8a6bfa7187dae4580902e8042fa7b03a4065015381ddbe8f129480d6ce3e"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5b.es.jpg",
+      "partes": [
+        "0011-0001.b64",
+        "0011-0002.b64",
+        "0011-0003.b64"
+      ],
+      "sha256": "70fd7e846e10e45aadae15026a4d44c059e756d5e0f3234ac4229cf9a03c682b"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5b.fr.jpg",
+      "partes": [
+        "0012-0001.b64",
+        "0012-0002.b64",
+        "0012-0003.b64"
+      ],
+      "sha256": "fc47250623b01547828fc9f35a6ddfaf6fbbd597464aacb0a246a60e1615ad99"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5b.it.jpg",
+      "partes": [
+        "0013-0001.b64",
+        "0013-0002.b64",
+        "0013-0003.b64"
+      ],
+      "sha256": "333968bbd040a94362e396d3fe0e21731240c494103a4b805295243ed3da3059"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5b.jpg",
+      "partes": [
+        "0014-0001.b64",
+        "0014-0002.b64",
+        "0014-0003.b64"
+      ],
+      "sha256": "4ff4c3dc58e5ce4ed86336c3e7352e9651d8b5f9789cd2fba0bf7cadddbde2b6"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5b.pt-BR.jpg",
+      "partes": [
+        "0015-0001.b64",
+        "0015-0002.b64",
+        "0015-0003.b64"
+      ],
+      "sha256": "5b1678855c0bc44e7bc9c22f34e0aea55f92d950d75489bcc5716ecb5257911f"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5w.de.jpg",
+      "partes": [
+        "0016-0001.b64",
+        "0016-0002.b64",
+        "0016-0003.b64"
+      ],
+      "sha256": "5a82ae4aa85261a5979c6175135ad2abdefcc36123fc3d94719ba59113461ebf"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5w.es.jpg",
+      "partes": [
+        "0017-0001.b64",
+        "0017-0002.b64",
+        "0017-0003.b64"
+      ],
+      "sha256": "455492d30c965b1c793a32ca6ed4eb60b018b73f9ee557a73f49ca86738e58a9"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5w.fr.jpg",
+      "partes": [
+        "0018-0001.b64",
+        "0018-0002.b64"
+      ],
+      "sha256": "180bf92178a97c535107258c353c90fe926a5f52aec1da6564ed8a4ecb62a09a"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5w.it.jpg",
+      "partes": [
+        "0019-0001.b64",
+        "0019-0002.b64",
+        "0019-0003.b64"
+      ],
+      "sha256": "f11d01a3811c98e2bcb9eee6362af570817ddbc33cf48f6ef226bd435598dd73"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5w.jpg",
+      "partes": [
+        "0020-0001.b64",
+        "0020-0002.b64"
+      ],
+      "sha256": "84b805f27e3aafb6f48f2e84c6fbb3596edf0c154ce4b276d3209a14a4dfe5ec"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.5w.pt-BR.jpg",
+      "partes": [
+        "0021-0001.b64",
+        "0021-0002.b64",
+        "0021-0003.b64"
+      ],
+      "sha256": "1682d04c7e095b822c5dc54ecd111aea75b79db2333e9741d15a2e9895735349"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.de.jpg",
+      "partes": [
+        "0022-0001.b64",
+        "0022-0002.b64"
+      ],
+      "sha256": "8ad1f80b129698d5bad3af8adc2f78ea8154fd30b0fc55337e24426b8bfbfb02"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.es.jpg",
+      "partes": [
+        "0023-0001.b64",
+        "0023-0002.b64"
+      ],
+      "sha256": "9a00cf3ace3736ec9aa431e75faa39975689cb34acd3a9c1237bc3dfd6e9fd04"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.fr.jpg",
+      "partes": [
+        "0024-0001.b64",
+        "0024-0002.b64"
+      ],
+      "sha256": "dd01dfbbcce12e2aebf18ca9cdcc184dc8b47cf45675b87db5723790096932aa"
+    },
+    {
+      "destino": "jogo/beta test/img/pacotes/sv10.it.jpg",
+      "partes": [
+        "0025-0001.b64",
+        "0025-0002.b64",
+        "0025-0003.b64"
+      ],
+      "sha256": "75d38e7f3483945ffd8d2c93267acbb3db2881241648a88c0bd0e2be661e5c74"
+    }
+  ]
+}
