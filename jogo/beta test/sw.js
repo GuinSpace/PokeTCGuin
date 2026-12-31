@@ -36,6 +36,8 @@ const APP_SHELL = [
   'js/core/ai.js',
   'js/core/autodeck.js',
   'js/core/battle.js',
+  'js/core/beta-test.js',
+  'js/core/beta-cenarios.js',
   'js/core/coin.js',
   'js/core/competitivos.js',
   'js/core/deckbuilder.js',
