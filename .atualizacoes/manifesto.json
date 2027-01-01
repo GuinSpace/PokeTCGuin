@@ -1,0 +1,68 @@
+{
+  "mensagem": "PokéTCGuin v0.17.5",
+  "arquivos": [
+    {
+      "destino": "atualizacao.json",
+      "partes": [
+        "0001-0001.b64"
+      ],
+      "sha256": "67b94bb809461290720db4dd9d9323dd2ede0b0a392ca5a1b0b3ff7d9961e4b9"
+    },
+    {
+      "destino": "CHANGELOG.md",
+      "partes": [
+        "0002-0001.b64"
+      ],
+      "sha256": "c9e8b43b0143fc5f94fd3cd6ab02c2cc2ff1666c5bd318c3ad4fad7c88fed276"
+    },
+    {
+      "destino": "jogo/index.html",
+      "partes": [
+        "0003-0001.b64"
+      ],
+      "sha256": "c4d3ababad58d1ea462895d8752d68f58d1c8c68b639c1c1f021db8eec18fc63"
+    },
+    {
+      "destino": "jogo/sw.js",
+      "partes": [
+        "0004-0001.b64"
+      ],
+      "sha256": "984c786fa839ca070ad1c6df2e326ea72234ad54e29e5921ccac72cdd2b9ef4d"
+    },
+    {
+      "destino": "jogo/js/core/strings.js",
+      "partes": [
+        "0005-0001.b64",
+        "0005-0002.b64"
+      ],
+      "sha256": "b99d29535ec2c88cc3844c9135152589bdc11bac4315be28a7d1769b71358b4a"
+    },
+    {
+      "destino": "jogo/js/core/battle.js",
+      "partes": [
+        "0006-0001.b64",
+        "0006-0002.b64",
+        "0006-0003.b64"
+      ],
+      "sha256": "14f7cc101ce4b5a908bc1be78aee0dfc1dc306921adca87469eab489ad091377"
+    },
+    {
+      "destino": "jogo/js/main.js",
+      "partes": [
+        "0007-0001.b64",
+        "0007-0002.b64"
+      ],
+      "sha256": "ff0d74a5fc900c3258edd23ef305643963a0a42c607edf87dccb37683e92f0d5"
+    },
+    {
+      "destino": "jogo/js/core/ai.js",
+      "partes": [
+        "0008-0001.b64"
+      ],
+      "sha256": "0af5f8ff4a634b26095dc3c9a3b8a9e2ba58f5af0822d2b355c01ea128d13198"
+    }
+  ],
+  "release": {
+    "tag": "v0.17.5"
+  }
+}
