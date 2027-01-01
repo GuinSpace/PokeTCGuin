@@ -13,7 +13,7 @@ import {
   canEvolveOnto, isFirstPlayerFirstTurn,
   cardDef, isBasicPokemon, isBasicEnergyId, attackCost,
   attackPartialInfo, trainerSupported, remainingHp, resolvePending, canPayCostInst,
-  custoDescartarMaoTreinador,
+  custoDescartarMaoTreinador, condicaoUsoTreinadorSatisfeita,
   effectDef, searchCandidates, energyTypeOf, useAbility, abilityUsable,
   useAbilityFromHand, useStadium, stadiumUsable, estimarDanoAtaque,
   danoEstimadoContraAlvo,
@@ -226,11 +226,10 @@ function danoEstimado(state, i, inst, idx) {
     for (const acao of acoesDoAtaque(state, inst, idx)) {
       if (acao.tipo === 'danoExtraPor' &&
           acao.fonte === 'energiaAtivosAmbos') {
-        // Cartas, não unidades: é assim que o motor conta essa
-        // fonte hoje (contagemDano); prever diferente faria a IA
-        // esperar dano que o motor não entrega. Decisão aberta
-        // do motor: dano que escala contar unidades.
-        dano += (inst.energias.length - p.ativo.energias.length) * acao.n;
+        // Unidades (motor desde 2026-12-31): carta que vale 2/3
+        // e Basica dobrada contam pelo que fornecem.
+        dano += (unidadesEnergiaAnexadas(state, inst) -
+          unidadesEnergiaAnexadas(state, p.ativo)) * acao.n;
       }
     }
   }
@@ -461,12 +460,12 @@ function attackScore(state, i, inst, ataqueIndex) {
         const melhor = Math.max(0, ...lista
           .filter((c) => !opp.ativo?.condicoes?.[c])
           .map((c) => valores[c] ?? 10));
-        // Moedas por carta anexada: é o que o motor joga hoje
-        // (decisão aberta contar unidades); prever o motor.
+        // Moedas por unidade anexada (motor desde 2026-12-31).
+        const moedasDefensor = opp.ativo
+          ? unidadesEnergiaAnexadas(state, opp.ativo) : 0;
         const chance = acao.tipo ===
             'moedasEnergiaDefensorEscolherCondicao'
-          ? (opp.ativo?.energias.length
-            ? 1 - 0.5 ** opp.ativo.energias.length : 0)
+          ? (moedasDefensor ? 1 - 0.5 ** moedasDefensor : 0)
           : 0.5;
         valor += melhor * chance;
         break;
@@ -511,13 +510,20 @@ function attackScore(state, i, inst, ataqueIndex) {
         const unidadesDe = (e) => (e.quantidade || 1) *
           (dobroSi && isBasicEnergyId(e.id) && e.tipo === dobroSi
             ? 2 : 1);
-        const unidades = acao.todos
-          ? unidadesEnergiaAnexadas(state, inst)
-          : [...inst.energias]
-            .sort((a, b) => unidadesDe(a) - unidadesDe(b) ||
-              (isBasicEnergyId(b.id) ? 1 : 0) - (isBasicEnergyId(a.id) ? 1 : 0))
-            .slice(0, acao.n || 1)
-            .reduce((soma, e) => soma + unidadesDe(e), 0);
+        // Descartar N Energy e em unidades: as mais baratas que
+        // cobrem N (uma dupla sozinha cobre N=2).
+        let unidades = 0;
+        if (acao.todos) {
+          unidades = unidadesEnergiaAnexadas(state, inst);
+        } else {
+          for (const e of [...inst.energias].sort((a, b) =>
+              unidadesDe(a) - unidadesDe(b) ||
+              (isBasicEnergyId(b.id) ? 1 : 0) -
+                (isBasicEnergyId(a.id) ? 1 : 0))) {
+            if (unidades >= (acao.n || 1)) break;
+            unidades += unidadesDe(e);
+          }
+        }
         valor -= unidades * 14; break;
       }
       case 'descartarEnergiaDefensor':
@@ -904,31 +910,42 @@ function planoEnergia(state, i) {
           if (!atk.pagavel) continue;
           let ganhoDano = 0;
           for (const acao of acoesDoAtaque(state, inst, atk.idx)) {
+            // Unidades que esta carta soma neste Pokemon (motor
+            // conta unidades/flexivel desde 2026-12-31).
+            const qExtra = extraAqui.quantidade *
+              (energia.basica &&
+                extraAqui.tipo === tipoDobroEnergia(state, i) ? 2 : 1);
+            let tiposExtraAqui = extraAqui.tiposFlexiveis ||
+              [extraAqui.tipo];
+            if (effEnergia?.tiposFlexiveisSeSemOutraEspecial &&
+                inst.energias.some((e) => !isBasicEnergyId(e.id))) {
+              tiposExtraAqui = ['Colorless'];
+            }
             if (acao.tipo === 'danoExtraEnergiaExtra') {
-              // Motor conta cartas p/ esse limiar: só cruzar de
-              // custo+extra-1 p/ custo+extra ganha o bônus; já
-              // acima dele, anexar não ganha nada.
-              if (inst.energias.length ===
-                  atk.custo.length + (acao.extra || 0) - 1) {
+              const antes = unidadesEnergiaAnexadas(state, inst);
+              const limiar = atk.custo.length + (acao.extra || 0);
+              if (antes < limiar && antes + qExtra >= limiar) {
                 ganhoDano += acao.n || 0;
               }
             } else if (acao.tipo === 'danoExtraPor') {
-              // Fontes do motor contam cartas (e.tipo), não
-              // unidades: anexar qualquer carta soma 1 na fonte,
-              // mas Especial não soma em fonte de Básica e Prism
-              // (tipo Incolor) não soma em fonte de tipo específico.
               const f = acao.fonte || '';
               const tipoFonte = f.includes(':') ? f.split(':')[1] : null;
-              const conta = f === 'energiaSi' ||
-                (f === 'energiaBasicaSi' && energia.basica) ||
-                (f === 'energiaEspecialSi' && !energia.basica) ||
-                f === 'energiaAtivosAmbos' ||
-                ((f.startsWith('energiaTipoSi:') ||
-                  f.startsWith('energiaTipoTodosSeus:')) &&
-                  tipoFonte === energia.tipo) ||
-                (f === 'energiaFogoEletricoSeus' &&
-                  ['Fire', 'Lightning'].includes(energia.tipo));
-              if (conta) ganhoDano += acao.n || 0;
+              // energiaEspecialSi e "Special Energy CARD"
+              // (Cinccino): soma 1 carta, nao unidades.
+              const soma = f === 'energiaSi' ||
+                  f === 'energiaAtivosAmbos' ? qExtra
+                : f === 'energiaBasicaSi'
+                  ? (energia.basica ? qExtra : 0)
+                : f === 'energiaEspecialSi'
+                  ? (energia.basica ? 0 : 1)
+                : ((f.startsWith('energiaTipoSi:') ||
+                    f.startsWith('energiaTipoTodosSeus:')) &&
+                    tiposExtraAqui.includes(tipoFonte)) ? qExtra
+                : (f === 'energiaFogoEletricoSeus' &&
+                    ['Fire', 'Lightning'].some((t) =>
+                      tiposExtraAqui.includes(t))) ? qExtra
+                : 0;
+              ganhoDano += (acao.n || 0) * soma;
             }
           }
           if (!ganhoDano) continue;
@@ -1304,7 +1321,7 @@ function avaliarTreinador(state, i, id) {
     // Os vetos de Estádio prejudicial acima continuam valendo.
     return { util: state.estadio !== id, prioridade: 45 };
   }
-  if (eff?.treinador?.condicaoUso === 'ultimaCartaMao' && p.mao.length !== 1) {
+  if (!condicaoUsoTreinadorSatisfeita(state, i, p.mao.indexOf(id), eff)) {
     return { util: false };
   }
   // Custo de descarte (Ultra Bola 2, Iris/Canari/Morty 1, Caixa
@@ -1339,19 +1356,6 @@ function avaliarTreinador(state, i, id) {
   if ((eff?.treinador?.acoes || [])
       .some((a) => a.tipo === 'descartarQualquerComprarAte') &&
       !p.deck.length) {
-    return { util: false };
-  }
-  if (eff?.treinador?.condicaoUso === 'koUltimoTurnoOponente' &&
-      !p.koNoUltimoTurnoOponente) return { util: false };
-  const mCondMarc = /^marcadorEmJogo:(.+)$/
-    .exec(eff?.treinador?.condicaoUso || '');
-  if (mCondMarc && !allPokemon(p)
-      .some((x) => temMarcador(state, x, mCondMarc[1]))) {
-    return { util: false };
-  }
-  const mCondPremios = /^premiosOponenteExatamente(\d+)$/
-    .exec(eff?.treinador?.condicaoUso || '');
-  if (mCondPremios && opp.premios.length !== Number(mCondPremios[1])) {
     return { util: false };
   }
   if (eff?.treinador?.terminaTurno && p.ativo &&
@@ -1969,6 +1973,49 @@ function energiaReservadaOutroAlvo(state, i, tipo, alvos, alvo, copias) {
 // alvo útil vai p/ quem tem mais espaço, não p/ o padrão ops[0].
 function filaAnexarEnergiaMao(state, i, acao) {
   const p = state.jogadores[i];
+  // Ho-Oh ex do Ethan/Bellibolt da Iono (anexarEnergiaMaoNome): o
+  // motor pede primeiro quantas cartas da mão (até max) e depois
+  // 1 alvo só p/ todas. A fila semeada segue essa ordem —
+  // [índices da mão, alvo] — e a quantidade é a que ajuda naquele
+  // alvo (a 2ª não vai de enchimento p/ outro Pokémon, nem
+  // consome a última cópia reservada p/ a anexação manual).
+  // Com 1 carta possível o motor pula o modal da mão, então a
+  // fila leva só o alvo.
+  if (acao.tipo === 'anexarEnergiaMaoNome') {
+    let alvosNome = allPokemon(p).filter((x) => !acao.nomeContem ||
+      (cardDef(state, x.id)?.name || '').includes(acao.nomeContem));
+    if (acao.banco) alvosNome = alvosNome.filter((x) => p.banco.includes(x));
+    const indices = p.mao.map((id, idx) => ({ id, idx }))
+      .filter(({ id }) => isBasicEnergyId(id) &&
+        energyTypeOf(state, id) === acao.tipoEnergia)
+      .map(({ idx }) => idx);
+    const maximo = Math.min(acao.max || 1, indices.length);
+    if (!alvosNome.length || !maximo) return null;
+    let melhor = null;
+    for (const alvo of alvosNome) {
+      let soma = 0;
+      for (let qtd = 1; qtd <= maximo; qtd++) {
+        const valor = valorAnexarEnergiaEm(state, i, alvo,
+          acao.tipoEnergia, Array(qtd - 1).fill(acao.tipoEnergia));
+        if (valor === null) break;
+        soma += valor;
+        // Consumir a última cópia que destrava outro Pokémon:
+        // reduz a quantidade (sobra 1 p/ a manual) ou desiste
+        // deste alvo, em vez de comer a reservada.
+        if (qtd >= indices.length &&
+            energiaReservadaOutroAlvo(state, i, acao.tipoEnergia,
+              alvosNome, alvo, 1)) break;
+        if (soma > 0 && (!melhor || soma > melhor.soma)) {
+          melhor = { alvo, qtd, soma };
+        }
+      }
+    }
+    if (!melhor) return null;
+    const fila = maximo > 1
+      ? [indices.slice(0, melhor.qtd), [melhor.alvo.uid]]
+      : [[melhor.alvo.uid]];
+    return { fila };
+  }
   const doTipo = (x) => !acao.tipoPokemon ||
     (cardDef(state, x.id)?.types || []).includes(acao.tipoPokemon);
   let alvos; let slots; let opcional = false; let paraSemEnergia = true;
@@ -1977,12 +2024,6 @@ function filaAnexarEnergiaMao(state, i, acao) {
       alvos = p.banco.filter(doTipo); slots = [acao.tipoEnergia]; break;
     case 'anexarEnergiaMaoTipo':
       alvos = allPokemon(p).filter(doTipo); slots = [acao.tipoEnergia];
-      break;
-    case 'anexarEnergiaMaoNome':
-      alvos = allPokemon(p).filter((x) => !acao.nomeContem ||
-        (cardDef(state, x.id)?.name || '').includes(acao.nomeContem));
-      if (acao.banco) alvos = alvos.filter((x) => p.banco.includes(x));
-      slots = Array(acao.max || 1).fill(acao.tipoEnergia);
       break;
     case 'anexarEnergiaMaoTipoSeus':
       alvos = allPokemon(p).filter(doTipo);

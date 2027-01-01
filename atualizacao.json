@@ -1,7 +1,7 @@
 {
-  "versao": "0.17.4",
+  "versao": "0.17.5",
   "shellVersao": "2.2.0",
-  "geradoEm": "2026-12-31T04:34:29.660Z",
+  "geradoEm": "2026-12-31T23:31:27.684Z",
   "executaveis": [
     {
       "caminho": "Jogo.exe",
@@ -2587,13 +2587,13 @@
     },
     {
       "caminho": "jogo/index.html",
-      "sha256": "03603f158ae0419a573576d07e565e6044022d4a8b03c300bd4a8a181d353dcf",
+      "sha256": "c4d3ababad58d1ea462895d8752d68f58d1c8c68b639c1c1f021db8eec18fc63",
       "tamanho": 1948
     },
     {
       "caminho": "jogo/js/core/ai.js",
-      "sha256": "06c6861286625133650ce235f16c7bf5c7f99b4f4f7a4d43ec318fd8e6f0cb97",
-      "tamanho": 129727
+      "sha256": "0af5f8ff4a634b26095dc3c9a3b8a9e2ba58f5af0822d2b355c01ea128d13198",
+      "tamanho": 131472
     },
     {
       "caminho": "jogo/js/core/animacao-pilhas.js",
@@ -2612,8 +2612,8 @@
     },
     {
       "caminho": "jogo/js/core/battle.js",
-      "sha256": "b52e32bfeed09fdf4f4e734521e901d0b7a109059f88ebb84560951c66ccb151",
-      "tamanho": 722204
+      "sha256": "14f7cc101ce4b5a908bc1be78aee0dfc1dc306921adca87469eab489ad091377",
+      "tamanho": 730965
     },
     {
       "caminho": "jogo/js/core/coin.js",
@@ -2712,8 +2712,8 @@
     },
     {
       "caminho": "jogo/js/core/strings.js",
-      "sha256": "b3268346e89958d3cc07bb1b469bccf929b700a3ea81d0e58b345f7a0c1f94a7",
-      "tamanho": 310465
+      "sha256": "b99d29535ec2c88cc3844c9135152589bdc11bac4315be28a7d1769b71358b4a",
+      "tamanho": 311323
     },
     {
       "caminho": "jogo/js/core/text.js",
@@ -2727,8 +2727,8 @@
     },
     {
       "caminho": "jogo/js/main.js",
-      "sha256": "c0b24cd2c03f7e27fbd44585443e3d4d5f88ebbf56a395c609f82b32170da83e",
-      "tamanho": 521980
+      "sha256": "ff0d74a5fc900c3258edd23ef305643963a0a42c607edf87dccb37683e92f0d5",
+      "tamanho": 521645
     },
     {
       "caminho": "jogo/js/platform.js",
@@ -2747,7 +2747,7 @@
     },
     {
       "caminho": "jogo/sw.js",
-      "sha256": "eacc3ce5e7f740af5be0d7bdb8938c5cbe8a926186b9628b7f3bc880d8c907a4",
+      "sha256": "984c786fa839ca070ad1c6df2e326ea72234ad54e29e5921ccac72cdd2b9ef4d",
       "tamanho": 6768
     }
   ]

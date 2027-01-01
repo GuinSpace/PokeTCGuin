@@ -662,7 +662,8 @@ export function hpMax(state, inst) {
     .find((h) => /^hpExtraSeEnergiaTipo:/.test(h?.passiva || ''));
   if (hpEnergiaTipo && !habilidadesSuprimidas(state, inst)) {
     const [, tipo, n] = hpEnergiaTipo.passiva.split(':');
-    if (inst.energias.some((e) => e.tipo === tipo)) hp += Number(n);
+    if (inst.energias.some((e) =>
+        energiaForneceTipo(state, inst, e, tipo))) hp += Number(n);
   }
   const hpPremio = habilidadesDef(state, inst.id)
     .find((h) => /^hpExtraPorPremioTomado\d+$/.test(h?.passiva || ''));
@@ -677,7 +678,7 @@ export function hpMax(state, inst) {
     .find((h) => /^hpExtraSeEnergiaTipoMinimo:/.test(h?.passiva || ''));
   if (hpEnergiaMin && !habilidadesSuprimidas(state, inst)) {
     const [, tipo, minimo, n] = hpEnergiaMin.passiva.split(':');
-    if (inst.energias.filter((e) => e.tipo === tipo).length >= Number(minimo)) {
+    if (unidadesEnergiaTipo(state, inst, tipo) >= Number(minimo)) {
       hp += Number(n);
     }
   }
@@ -685,7 +686,7 @@ export function hpMax(state, inst) {
     .find((h) => /^hpExtraPorEnergiaTipo:/.test(h?.passiva || ''));
   if (hpPorEnergia && !habilidadesSuprimidas(state, inst)) {
     const [, tipo, n] = hpPorEnergia.passiva.split(':');
-    hp += Number(n) * inst.energias.filter((e) => e.tipo === tipo).length;
+    hp += Number(n) * unidadesEnergiaTipo(state, inst, tipo);
   }
   const donoHp = donoDe(state, inst);
   if (donoHp >= 0) {
@@ -1387,7 +1388,7 @@ export function acaoCuraTemAlvo(state, i, acao, origem = null) {
       return ferido(p.ativo);
     case 'curarAtivoSeEnergiaMinima':
       return ferido(p.ativo) &&
-        p.ativo.energias.length >= (acao.minimo || 0);
+        unidadesEnergiaAnexadas(state, p.ativo) >= (acao.minimo || 0);
     case 'curarCondicaoAtivo':
     case 'curarAtivoRecuperarCondicao':
       return ferido(p.ativo) || temCondicao(p.ativo);
@@ -1428,8 +1429,8 @@ export function acaoCuraTemAlvo(state, i, acao, origem = null) {
       return allPokemon(p).some((x) =>
         ferido(x) && isEvolution(state, x.id));
     case 'curarBancoPorEnergiaTipoSi':
-      return Boolean(origem?.energias
-        .some((e) => e.tipo === acao.tipoEnergia)) &&
+      return Boolean(origem?.energias.some((e) =>
+        energiaForneceTipo(state, origem, e, acao.tipoEnergia))) &&
         p.banco.some(ferido);
     default:
       return true; // ação fora da lista: não é só cura
@@ -1862,8 +1863,8 @@ export function retreatCost(state, inst) {
       const semRecuoTipo = habilidadesDef(state, holder.id)
         .find((h) => /^semRecuoSeEnergiaTipo:/.test(h?.passiva || ''));
       if (semRecuoTipo && !habilidadesSuprimidas(state, holder) &&
-          inst.energias.some((e) =>
-            e.tipo === semRecuoTipo.passiva.split(':')[1])) custo = 0;
+          inst.energias.some((e) => energiaForneceTipo(
+            state, inst, e, semRecuoTipo.passiva.split(':')[1]))) custo = 0;
     }
   }
   if (dono >= 0 && state.jogadores[dono].ativo === inst) {
@@ -2367,6 +2368,39 @@ export function unidadesEnergiaAnexadas(state, inst) {
   const dobro = tipoEnergiaBasicaDobrada(state, donoDe(state, inst));
   return inst.energias.reduce((soma, e) => soma + (e.quantidade || 1) *
     (dobro && isBasicEnergyId(e.id) && e.tipo === dobro ? 2 : 1), 0);
+}
+// Tipos que UMA Energia anexada fornece agora (2026-12-31):
+// flexivel (Prism/Legacy/Luminous/Neo Upper/Team Rocket's) vale
+// pelos tipos que ela pode pagar, nao pelo e.tipo impresso;
+// Luminous com outra Especial anexada so fornece Incolor (mesma
+// regra do canPayCostInst). Quantidade/tipos ja vem recalculados
+// pela forma (anexarEnergia/recalcularEnergiasAnexadas).
+function tiposQueEnergiaFornece(state, inst, e) {
+  const eff = effectDef(state, e.id)?.energia;
+  if (eff?.tiposFlexiveisSeSemOutraEspecial &&
+      inst.energias.some((x) => x !== e && !isBasicEnergyId(x.id))) {
+    return ['Colorless'];
+  }
+  return e.tiposFlexiveis || [e.tipo];
+}
+function energiaForneceTipo(state, inst, e, tipo) {
+  return tiposQueEnergiaFornece(state, inst, e).includes(tipo);
+}
+// Unidades de Energia anexadas que fornecem `tipo` (ou todas, sem
+// tipo), com filtro opcional sobre a carta (Basica/Especial).
+// E a conta de "for each {R} Energy attached" e afins: carta que
+// vale 2/3 conta 2/3, flexivel conta no tipo que ela fornece.
+// Texto "Energy CARD attached" continua contando cartas nos
+// sitios proprios (Cinccino/Lugia), nao aqui.
+function unidadesEnergiaTipo(state, inst, tipo = null, filtro = null) {
+  if (!inst?.energias?.length) return 0;
+  return inst.energias.reduce((soma, e) => soma +
+    ((!tipo || energiaForneceTipo(state, inst, e, tipo)) &&
+      (!filtro || filtro(e)) ? unidadesDaEnergia(state, inst, e) : 0), 0);
+}
+function unidadesEnergiaTodos(state, instancias, tipo = null, filtro = null) {
+  return instancias.reduce((soma, x) =>
+    soma + unidadesEnergiaTipo(state, x, tipo, filtro), 0);
 }
 
 export function canPayCostInst(state, inst, custo) {
@@ -2920,6 +2954,22 @@ function descartarEnergiaDe(state, dono, inst, indice, ctx) {
 // mostrar quanto o Ativo e cada Pokémon do Banco receberiam — com
 // Fraqueza, Resistência, prevenção e redução já calculados pelo
 // próprio motor. Na partida real o campo não existe e nada muda.
+// KO "by damage from an attack" (2026-12-31): contador de dano
+// NAO e dano. O ctx do ataque registra quais Pokemon receberam
+// dano de ataque de verdade (>0, ja com prevencao/reducao) nesta
+// resolucao; o afterAction so dispara a familia (Legacy, Heavy
+// Baton, Legendary Summit, Sandy Flapping etc.) p/ quem esta
+// nessa lista. Dano + contadores no mesmo ataque dispara (o dano
+// existiu); so contadores (ou dano prevenido a 0 + contadores),
+// nao. A lista vive no ctx (array compartilhado nos spreads) e
+// morre com ele: snapshot/replay de escolha nao vaza.
+function marcarDanoAtaque(ctx, defensor) {
+  if (!ctx?.deAtaque || !defensor?.uid) return;
+  ctx.danoAtaqueUids = ctx.danoAtaqueUids || [];
+  if (!ctx.danoAtaqueUids.includes(defensor.uid)) {
+    ctx.danoAtaqueUids.push(defensor.uid);
+  }
+}
 function registrarDanoPrevia(state, defensor, defensorDono, total,
   principal, contadores) {
   if (!Array.isArray(state._registroDano)) return;
@@ -2969,6 +3019,8 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
     return dano;
   }
   let total = dano;
+  const berriesDescartar = [];
+  let prevencaoAposBerry = false;
   const defAtacante = atacante ? cardDef(state, atacante.id) : null;
   const defDefensor = cardDef(state, defensor.id);
   // Modificadores antes de Fraqueza/Resistência (só dano ao Ativo).
@@ -3082,7 +3134,8 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       .find((h) => /^danoExtraSeEnergiaTipo:/.test(h?.passiva || ''));
     if (danoEnergiaTipo && !habilidadesSuprimidas(state, atacante)) {
       const [, tipo, n] = danoEnergiaTipo.passiva.split(':');
-      if (atacante.energias.some((e) => e.tipo === tipo)) total += Number(n);
+      if (atacante.energias.some((e) =>
+            energiaForneceTipo(state, atacante, e, tipo))) total += Number(n);
     }
     // Adrena-poder (Okidogi): HP extra E dano extra com Energia do
     // tipo ligada — passiva combinada hpExtraSeEnergiaTipo:Tipo:HP:Dano
@@ -3092,7 +3145,8 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
         .test(h?.passiva || ''));
     if (hpDanoEnergiaTipo && !habilidadesSuprimidas(state, atacante)) {
       const [, tipo, , n] = hpDanoEnergiaTipo.passiva.split(':');
-      if (atacante.energias.some((e) => e.tipo === tipo)) total += Number(n);
+      if (atacante.energias.some((e) =>
+            energiaForneceTipo(state, atacante, e, tipo))) total += Number(n);
     }
     // Victory Cheer (Victini) / Sunny Day (Lilligant): dano extra
     // dos seus de tipo(s)/evolução — antes danoExtraNomeSeus com
@@ -3313,8 +3367,8 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       .find((h) => /^previneDanoMoedaSeEnergiaTipo:/.test(h?.passiva || ''));
     if (total > 0 && previneEnergiaMoeda &&
         !habilidadesSuprimidas(state, defensor) &&
-        defensor.energias.some((e) =>
-          e.tipo === previneEnergiaMoeda.passiva.split(':')[1]) &&
+        defensor.energias.some((e) => energiaForneceTipo(
+          state, defensor, e, previneEnergiaMoeda.passiva.split(':')[1])) &&
         moeda(state, defensorDono, ctx)) total = 0;
     if (total > 0 && state.jogadores[defensorDono].banco.includes(defensor) &&
         !hasRuleBox(state, defensor.id) &&
@@ -3361,6 +3415,9 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       total = 0;
     }
     // Custom Vest: -60 de Mega ex se o portador não for Mega ex.
+    // Berry (Occa/Payapa/etc.): o descarte espera o total final —
+    // se prevencao/reducao posterior zera o dano, o Pokemon nao
+    // foi "damaged by an attack" e a Berry fica (2026-12-31).
     for (const fid of ferramentasDe(defensor)) {
       const red = effectDef(state, fid)?.ferramenta?.reducaoDano;
       if (total > 0 && deAtaque && red && (!red.contraMegaEx || isMegaEx(state, atacante.id)) &&
@@ -3369,12 +3426,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
           (!red.deComHabilidade ||
             (cardDef(state, atacante.id)?.abilities || []).length)) {
         total = Math.max(0, total - red.n);
-        if (red.descartar) {
-          pushAnim(state, state.jogadores[defensorDono], 'descarte',
-            [fid], null, 'campo', defensor.uid);
-          if (defensor.ferramenta === fid) defensor.ferramenta = null;
-          if (defensor.ferramenta2 === fid) defensor.ferramenta2 = null;
-        }
+        if (red.descartar) berriesDescartar.push(fid);
       }
     }
     for (const holder of state.jogadores[defensorDono].banco) {
@@ -3432,7 +3484,7 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
           .find((h) => /^paredeEnergiaTipo:/.test(h?.passiva || ''));
         if (parede && !habilidadesSuprimidas(state, holder)) {
           const [, tipo, n] = parede.passiva.split(':');
-          if (defensor.energias.some((e) => e.tipo === tipo)) {
+          if (defensor.energias.some((e) => energiaForneceTipo(state, defensor, e, tipo))) {
             total = Math.max(0, total - Number(n));
           }
           break;
@@ -3457,18 +3509,24 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
   if (ctx?.deApoiador && atacanteDono !== defensorDono &&
       state.jogadores[defensorDono].ativo &&
       temPassiva(state, state.jogadores[defensorDono].ativo,
-        'ativoPrevineEfeitosApoiadorTodos')) total = 0;
+        'ativoPrevineEfeitosApoiadorTodos')) {
+    total = 0; prevencaoAposBerry = true;
+  }
   // Dano direto (não contador) de Habilidade/Item/Apoiador é
   // efeito daquela fonte: prevenção da fonte o barra. Dano de
   // ataque NÃO é efeito ("Damage is not an effect").
   const fonteDano = fonteDeCtx(ctx);
   if (total > 0 && atacanteDono !== defensorDono &&
       ['habilidade', 'item', 'apoiador'].includes(fonteDano) &&
-      previneEfeitos(state, defensor, fonteDano, atacanteDono)) total = 0;
+      previneEfeitos(state, defensor, fonteDano, atacanteDono)) {
+    total = 0; prevencaoAposBerry = true;
+  }
   const previne200 = habilidadesDef(state, defensor.id)
     .find((h) => /^previneDanoSeMinimo\d+$/.test(h?.passiva || ''));
   if (previne200 && !habilidadesSuprimidas(state, defensor) &&
-      total >= Number(previne200.passiva.slice(19))) total = 0;
+      total >= Number(previne200.passiva.slice(19))) {
+    total = 0; prevencaoAposBerry = true;
+  }
   for (const holder of allPokemon(state.jogadores[defensorDono])) {
     const parede = habilidadesDef(state, holder.id)
       .find((h) => /^reduzDanoBasicoTipoSeOutroNome:/.test(h?.passiva || ''));
@@ -3496,12 +3554,26 @@ function aplicarDano(state, { atacante, atacanteDono, defensor, defensorDono, da
       (defensor.efeitos || []).some((e) => e.tipo === 'previneDano' &&
         e.de === 'danoAte' && e.expiraContagem >= state.contagemTurnos &&
         total <= (e.teto ?? e.n ?? 0))) {
-    total = 0;
+    total = 0; prevencaoAposBerry = true;
+  }
+  // Berry descarta se houve dano ou se foram as reducoes (ela
+  // incluida) que zeraram; prevencao completa posterior poupa a
+  // Berry (o Pokemon nao foi "damaged by an attack").
+  if (total > 0 || !prevencaoAposBerry) {
+    for (const fid of berriesDescartar) {
+      pushAnim(state, state.jogadores[defensorDono], 'descarte',
+        [fid], null, 'campo', defensor.uid);
+      if (defensor.ferramenta === fid) defensor.ferramenta = null;
+      if (defensor.ferramenta2 === fid) defensor.ferramenta2 = null;
+    }
   }
   if (total <= 0) {
     log(state, 'logDanoPrevenido', { jogador: defensorDono, carta: defensor.id });
     registrarDanoPrevia(state, defensor, defensorDono, 0, principal, contadores);
     return 0;
+  }
+  if (deAtaque && atacanteDono !== defensorDono) {
+    marcarDanoAtaque(ctx, defensor);
   }
   // HP cheio e seria nocauteado: sobra com 10 HP (passiva).
   const ferrSobrevive = ferramentasDe(defensor).find((fid) =>
@@ -3566,7 +3638,7 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
       .find((h) => /^contraAtaquePorEnergiaQualquerPosicao:/.test(h?.passiva || ''));
     if (contraQualquer && !habilidadesSuprimidas(state, defensor)) {
       const [, tipo, n] = contraQualquer.passiva.split(':');
-      const contadores = defensor.energias.filter((e) => e.tipo === tipo).length *
+      const contadores = unidadesEnergiaTipo(state, defensor, tipo) *
         Number(n) * 10;
       if (contadores > 0) aplicarDano(state, {
         atacante: defensor, atacanteDono: defensorDono,
@@ -3626,7 +3698,7 @@ function reagirAoDano(state, atacante, atacanteDono, defensor, defensorDono, dan
     .find((h) => /^contraAtaquePorEnergia:/.test(h?.passiva || ''));
   if (contraEnergia && !habilidadesSuprimidas(state, defensor)) {
     const [, tipo, n] = contraEnergia.passiva.split(':');
-    contadores += defensor.energias.filter((e) => e.tipo === tipo).length *
+    contadores += unidadesEnergiaTipo(state, defensor, tipo) *
       Number(n) * 10;
   }
   for (const holder of allPokemon(state.jogadores[defensorDono])) {
@@ -4247,48 +4319,60 @@ function identidadeEnergiaAnexada(e) {
 function pontosEnergiaAuto(state, cand, { modo, inst, destino }) {
   const tipo = cand.energia?.tipo || energyTypeOf(state, cand.carta);
   const basica = isBasicEnergyId(cand.carta);
-  // No recuo, a Básica dobrada pelo Wild Growth vale 2 (c12):
-  // descartá-la custa o dobro, como uma Especial dupla.
-  const quantidade = modo === 'recuo' && inst && cand.energia
+  // Unidades reais em qualquer modo (2026-12-31): carta que vale
+  // 2/3 e Basica dobrada pelo Wild Growth pesam pelo que
+  // fornecem; flexivel serve a todos os tipos que ela fornece.
+  const quantidade = inst && cand.energia
     ? unidadesDaEnergia(state, inst, cand.energia)
     : cand.energia?.quantidade || 1;
+  const fornecidos = inst && cand.energia
+    ? tiposQueEnergiaFornece(state, inst, cand.energia) : [tipo];
+  const flexivel = fornecidos.length > 1;
   const tiposInst = inst ? tiposDe(state, inst) : [];
   const tiposDestino = destino ? tiposDe(state, destino) : [];
+  const serveInst = fornecidos.some((t) => tiposInst.includes(t));
+  const serveDestino = fornecidos.some((t) => tiposDestino.includes(t));
   let pontos = 0;
   if (modo === 'descartarPropria' || modo === 'recuo') {
     if (basica) pontos += 30;
-    if (!tiposInst.includes(tipo)) pontos += 20;
+    if (!serveInst) pontos += 20;
     if (quantidade > 1) pontos -= 25;
+    if (flexivel) pontos -= 15;
     pontos += Math.min(cand.repetidas || 0, 3) * 4;
   } else if (modo === 'descartarOponente' || modo === 'paraMaoOponente') {
     if (!basica) pontos += 30;
-    if (tiposInst.includes(tipo)) pontos += 20;
+    if (serveInst) pontos += 20;
     if (quantidade > 1) pontos += 25;
+    if (flexivel) pontos += 15;
   } else if (modo === 'moverOponente') {
-    if (tiposInst.includes(tipo)) pontos += 20;
-    if (!tiposDestino.includes(tipo)) pontos += 20;
+    if (serveInst) pontos += 20;
+    if (!serveDestino) pontos += 20;
     if (!basica) pontos += 10;
   } else if (modo === 'paraMaoPropria') {
     if (!basica) pontos += 20;
-    if (tiposInst.includes(tipo)) pontos += 10;
+    if (serveInst) pontos += 10;
     if (quantidade > 1) pontos += 15;
+    if (flexivel) pontos += 10;
   } else if (modo === 'anexarOponente') {
-    if (!tiposDestino.includes(tipo)) pontos += 20;
+    if (!serveDestino) pontos += 20;
     if (basica) pontos += 10;
   } else { // moverPropria / anexar: serve ao destino
     if (destino) {
-      const atuais = destino.energias
-        .flatMap((e) => Array(e.quantidade || 1).fill(e.tipo));
+      const atuais = destino.energias.flatMap((e) =>
+        Array(unidadesDaEnergia(state, destino, e)).fill(e.tipo));
       const antes = menorFaltaAtaque(state, destino, atuais);
       if (antes && antes !== Infinity) {
+        const tipoUtil = fornecidos.find((t) =>
+          tiposDestino.includes(t)) || tipo;
         const depois = menorFaltaAtaque(state, destino,
-          [...atuais, ...Array(quantidade).fill(tipo)]);
+          [...atuais, ...Array(quantidade).fill(tipoUtil)]);
         pontos += Math.max(0, antes - depois) * 40;
       }
     }
-    if (tiposDestino.includes(tipo)) pontos += 20;
+    if (serveDestino) pontos += 20;
     if (!basica) pontos += 5;
     if (quantidade > 1) pontos += 10;
+    if (flexivel) pontos += 10;
   }
   return pontos;
 }
@@ -4296,18 +4380,30 @@ function pontosEnergiaAuto(state, cand, { modo, inst, destino }) {
 // Retorna os índices escolhidos (n deles, ou menos se não houver).
 function escolherEnergias(state, jogador, choices, ctx, candidatos, n,
   { textoChave = 'escolhaEnergiaDescartar', modo = 'descartarPropria',
-    inst = null, destino = null, ate = false } = {}) {
+    inst = null, destino = null, ate = false, unidades = false } = {}) {
   const total = Math.min(n, candidatos.length);
   if (total <= 0) return [];
+  // "Discard N Energy" e em UNIDADES (2026-12-31): uma carta que
+  // vale 2/3 cobre 2/3 do pedido sozinha. Sem `unidades`, N e
+  // cartas ("Energy cards", mover/recuperar carta a carta).
+  const unidadesDe = (c) => unidades && inst && c.energia
+    ? unidadesDaEnergia(state, inst, c.energia) : 1;
   const ordenados = [...candidatos].sort((a, b) =>
     pontosEnergiaAuto(state, b, { modo, inst, destino }) -
     pontosEnergiaAuto(state, a, { modo, inst, destino }) ||
     a.indice - b.indice);
-  const auto = ordenados.slice(0, total).map((c) => c.indice);
+  const auto = [];
+  let somaAuto = 0;
+  for (const c of ordenados) {
+    if (somaAuto >= n) break;
+    auto.push(c.indice);
+    somaAuto += unidadesDe(c);
+  }
+  const somaTodas = candidatos.reduce((soma, c) => soma + unidadesDe(c), 0);
   // Todas tomadas ou todas idênticas: não há o que perguntar.
   // Com ate ("up to N"), a quantidade é escolha: pergunta mesmo
   // com candidatas idênticas.
-  if (!ate && (total >= candidatos.length ||
+  if (!ate && (somaTodas <= n ||
       new Set(candidatos.map((c) => c.identidade)).size === 1)) {
     return auto;
   }
@@ -4325,13 +4421,21 @@ function escolherEnergias(state, jogador, choices, ctx, candidatos, n,
   const sel = pedirEscolha(state, jogador, choices, ctx,
     'descartarEnergiaSi',
     opcoes.map((c) => ({ indice: c.indice, carta: c.carta })),
-    { max: total, min: ate ? 1 : total, textoChave }, () => auto);
-  const validos = new Set(candidatos.map((c) => c.indice));
+    { max: total, min: ate || unidades ? 1 : total, textoChave },
+    () => auto);
+  const validos = new Map(candidatos.map((c) => [c.indice, c]));
   const escolhidos = [...new Set(Array.isArray(sel) ? sel : [sel])]
     .filter((idx) => validos.has(idx)).slice(0, total);
+  // Completa pelo auto so ate cobrir o pedido (unidades ou
+  // cartas): escolher a carta dupla p/ N=2 nao puxa outra junto.
+  let somaEscolhida = escolhidos.reduce((soma, idx) =>
+    soma + unidadesDe(validos.get(idx)), 0);
   for (const idx of auto) {
-    if (escolhidos.length >= (ate ? 1 : total)) break;
-    if (!escolhidos.includes(idx)) escolhidos.push(idx);
+    if (ate ? escolhidos.length >= 1 : somaEscolhida >= n) break;
+    if (!escolhidos.includes(idx)) {
+      escolhidos.push(idx);
+      somaEscolhida += unidadesDe(validos.get(idx));
+    }
   }
   return escolhidos;
 }
@@ -4438,13 +4542,14 @@ function condicaoVerdadeira(state, i, origem, condicao) {
     case 'ativoOponenteNaoQueimado':
       return !opp.ativo?.condicoes?.queimado;
     case 'energiaEmJogoMinimo3':
-      return allPokemon(p).reduce((acc, x) => acc + x.energias.length, 0) >= 3;
+      return unidadesEnergiaTodos(state, allPokemon(p)) >= 3;
     case 'bancoComEnergiaSombriaEspecial': return p.banco.some((b) =>
       b.energias.some((e) => e.id === 'me05-083'));
     case 'doisContadoresOuMais': return Boolean(origem && origem.dano >= 20);
     case 'siComDano': return Boolean(origem && origem.dano > 0);
     case 'defensorComDano': return Boolean(opp.ativo && opp.ativo.dano > 0);
-    case 'energiaExtra2': return Boolean(origem && origem.energias.length >= 5);
+    case 'energiaExtra2':
+      return Boolean(origem && unidadesEnergiaAnexadas(state, origem) >= 5);
     case 'hideSneakDescarte4': return contarHideSneakDescarte(state, i) >= 4;
     case 'hideSneakDescarte6': return contarHideSneakDescarte(state, i) >= 6;
     case 'hideSneakDescarte13': return contarHideSneakDescarte(state, i) >= 13;
@@ -4460,7 +4565,8 @@ function condicaoVerdadeira(state, i, origem, condicao) {
     case 'siSemEnergia': return Boolean(origem && origem.energias.length === 0);
     case 'estadioEmJogo': return Boolean(state.estadio);
     case 'semEstadio': return !state.estadio;
-    case 'koUltimoTurnoOponente': return Boolean(p.koNoUltimoTurnoOponente);
+    case 'koUltimoTurnoOponente':
+      return Boolean(p.koDanoAtaqueUltimoTurnoOponente);
     case 'ativoOponenteSemRecuo': return Boolean(opp.ativo && retreatCost(state, opp.ativo) === 0);
     case 'maoIgualOponente': return p.mao.length === opp.mao.length;
     case 'maisPremiosQueOponente': return p.premios.length > opp.premios.length;
@@ -4500,14 +4606,14 @@ function condicaoVerdadeira(state, i, origem, condicao) {
       m = condicao.match(/^ativoOponenteTipo:(.+)$/);
       if (m) return Boolean(opp.ativo && tiposDe(state, opp.ativo).includes(m[1]));
       m = condicao.match(/^koNomeUltimoTurno:(.+)$/);
-      if (m) return (p.koNomesUltimoTurnoOponente || [])
+      if (m) return (p.koNomesDanoAtaqueUltimoTurnoOponente || [])
         .some((nome) => nome.includes(m[1]));
       m = condicao.match(/^siComEnergiaNome:(.+)$/);
       if (m) return Boolean(origem?.energias.some((e) =>
         cardDef(state, e.id)?.name === m[1]));
       m = condicao.match(/^siEnergiaTipoMinimo:(.+):(\d+)$/);
-      if (m) return Boolean(origem && origem.energias
-        .filter((e) => e.tipo === m[1]).length >= Number(m[2]));
+      if (m) return Boolean(origem &&
+        unidadesEnergiaTipo(state, origem, m[1]) >= Number(m[2]));
       m = condicao.match(/^oponenteTipoEmJogo:(.+)$/);
       if (m) return allPokemon(opp).some((x) => tiposDe(state, x).includes(m[1]));
       m = condicao.match(/^nomeBanco:(.+)$/);
@@ -4515,7 +4621,8 @@ function condicaoVerdadeira(state, i, origem, condicao) {
         (cardDef(state, b.id)?.name || '').includes(m[1]));
       if (condicao === 'mesmaEnergiaAtivos') {
         return Boolean(p.ativo && opp.ativo &&
-          p.ativo.energias.length === opp.ativo.energias.length);
+          unidadesEnergiaAnexadas(state, p.ativo) ===
+            unidadesEnergiaAnexadas(state, opp.ativo));
       }
       m = condicao.match(/^nomesBanco:(.+)$/);
       if (m) return m[1].split('+').every((nome) =>
@@ -4553,7 +4660,8 @@ function condicaoVerdadeira(state, i, origem, condicao) {
         cardDef(state, b.id)?.name === m[1] && b.dano > 0);
       if (condicao === 'maisEnergiaQueAtivoOponente') {
         return Boolean(origem && opp.ativo &&
-          origem.energias.length > opp.ativo.energias.length);
+          unidadesEnergiaAnexadas(state, origem) >
+            unidadesEnergiaAnexadas(state, opp.ativo));
       }
       m = condicao.match(/^recuoAtivoOponenteMinimo(\d+)$/);
       if (m) return Boolean(opp.ativo &&
@@ -4575,8 +4683,8 @@ function condicaoVerdadeira(state, i, origem, condicao) {
         state.ultimoAtaque?.uid !== origem?.uid &&
         temMarcador(state, state.ultimoAtaque?.cartaId, m[1]);
       m = condicao.match(/^energiaTipoEmJogo(\d+):(.+)$/);
-      if (m) return allPokemon(p).reduce((soma, x) =>
-        soma + x.energias.filter((e) => e.tipo === m[2]).length, 0) >= Number(m[1]);
+      if (m) return unidadesEnergiaTodos(state, allPokemon(p), m[2]) >=
+        Number(m[1]);
       m = condicao.match(/^marcadorOponenteEmJogo:(.+)$/);
       if (m) return algumMarcadorEmJogo(state, 1 - i, m[1]);
       m = condicao.match(/^ativoOponenteMarcador:(.+)$/);
@@ -4604,7 +4712,8 @@ function condicaoVerdadeira(state, i, origem, condicao) {
       // Reshiram/Zekrom/Galvantula/Stunfisk: Energia do tipo ligada
       // em si (tipo EN da Energia anexada, não nome "{L} Energy").
       m = condicao.match(/^siComEnergiaTipo:(.+)$/);
-      if (m) return Boolean(origem?.energias.some((e) => e.tipo === m[1]));
+      if (m) return Boolean(origem?.energias.some((e) =>
+        energiaForneceTipo(state, origem, e, m[1])));
       // Team Rocket's Kangaskhan ex: jogou Apoiador com o trecho
       // no nome neste turno (ids jogados; nomes só como reserva
       // de estado antigo sem ids).
@@ -4636,12 +4745,11 @@ function contagemDano(state, i, origem, fonte) {
   const opp = state.jogadores[1 - i];
   if (fonte?.startsWith('energiaTipoSi:')) {
     const tipo = fonte.slice('energiaTipoSi:'.length);
-    return origem ? origem.energias.filter((e) => e.tipo === tipo).length : 0;
+    return origem ? unidadesEnergiaTipo(state, origem, tipo) : 0;
   }
   if (fonte?.startsWith('energiaTipoTodosSeus:')) {
     const tipo = fonte.slice('energiaTipoTodosSeus:'.length);
-    return allPokemon(p).reduce((s, x) =>
-      s + x.energias.filter((e) => e.tipo === tipo).length, 0);
+    return unidadesEnergiaTodos(state, allPokemon(p), tipo);
   }
   if (fonte?.startsWith('pokemonNomeSeus:')) {
     const nome = fonte.slice('pokemonNomeSeus:'.length);
@@ -4687,12 +4795,13 @@ function contagemDano(state, i, origem, fonte) {
   }
   if (!fonte) return 0;
   switch (fonte) {
-    case 'energiaOponenteAtivo': return opp.ativo ? opp.ativo.energias.length : 0;
+    case 'energiaOponenteAtivo':
+      return opp.ativo ? unidadesEnergiaAnexadas(state, opp.ativo) : 0;
     case 'oponenteComHabilidade':
       return allPokemon(opp).filter((x) => (cardDef(state, x.id)?.abilities || []).length &&
         !habilidadesSuprimidas(state, x)).length;
     case 'energiaOponenteTotal':
-      return allPokemon(opp).reduce((s, x) => s + x.energias.length, 0);
+      return unidadesEnergiaTodos(state, allPokemon(opp));
     case 'cartasMaoOponente': return opp.mao.length;
     case 'seusPokemon': return allPokemon(p).length;
     case 'bancoOponente': return opp.banco.length;
@@ -4700,18 +4809,25 @@ function contagemDano(state, i, origem, fonte) {
     case 'contadoresSi': return origem ? Math.floor(origem.dano / 10) : 0;
     case 'contadoresAtivoOponente': return opp.ativo ? Math.floor(opp.ativo.dano / 10) : 0;
     case 'energiaFogoEletricoSeus':
-      return allPokemon(p).reduce((s, x) =>
-        s + x.energias.filter((e) => ['Fire', 'Lightning'].includes(e.tipo)).length, 0);
+      // Cada unidade flexivel conta 1 (ela fornece Fogo OU
+      // Eletrico, nao os dois ao mesmo tempo).
+      return allPokemon(p).reduce((s, x) => s + x.energias.reduce(
+        (soma, e) => soma + (['Fire', 'Lightning'].some((t) =>
+          energiaForneceTipo(state, x, e, t))
+          ? unidadesDaEnergia(state, x, e) : 0), 0), 0);
     case 'bancoComEnergiaFogo':
-      return p.banco.filter((b) => b.energias.some((e) => e.tipo === 'Fire')).length;
+      return p.banco.filter((b) => b.energias.some((e) =>
+        energiaForneceTipo(state, b, e, 'Fire'))).length;
     case 'bancoAntique':
       return p.banco.filter((b) => /Antique/.test(cardDef(state, b.id)?.name || '')).length;
     case 'recuoAtivoOponente':
       return opp.ativo ? Math.min(retreatCost(state, opp.ativo), 10) : 0;
     // v0.9: fontes genéricas
-    case 'energiaSi': return origem ? origem.energias.length : 0;
-    case 'energiaTodos': return [...allPokemon(p), ...allPokemon(opp)]
-      .reduce((s, x) => s + x.energias.length, 0);
+    case 'energiaSi':
+      return origem ? unidadesEnergiaAnexadas(state, origem) : 0;
+    case 'energiaTodos':
+      return unidadesEnergiaTodos(state,
+        [...allPokemon(p), ...allPokemon(opp)]);
     case 'premiosTomados': return premiosTomadosDe(state, i);
     case 'premiosRestantesProprios': return p.premios.length;
     case 'ferramentasSeus': return allPokemon(p)
@@ -4726,9 +4842,11 @@ function contagemDano(state, i, origem, fonte) {
     case 'bancoSeu': return p.banco.length;
     case 'cartasMaoPropria': return p.mao.length;
     case 'pokemonOponente': return allPokemon(opp).length;
-    case 'energiaAtivoOponente': return opp.ativo?.energias.length || 0;
-    case 'energiaAtivosAmbos': return (p.ativo?.energias.length || 0) +
-      (opp.ativo?.energias.length || 0);
+    case 'energiaAtivoOponente':
+      return opp.ativo ? unidadesEnergiaAnexadas(state, opp.ativo) : 0;
+    case 'energiaAtivosAmbos':
+      return (p.ativo ? unidadesEnergiaAnexadas(state, p.ativo) : 0) +
+        (opp.ativo ? unidadesEnergiaAnexadas(state, opp.ativo) : 0);
     default: {
       let mm = fonte.match(/^contadoresBancoNome:(.+)$/);
       if (mm) return p.banco.filter((b) =>
@@ -4745,10 +4863,9 @@ function contagemDano(state, i, origem, fonte) {
         return opp.ativo ? (cardDef(state, opp.ativo.id)?.retreat || 0) : 0;
       }
       mm = fonte.match(/^energiaTipoNomeSeus:(.+):(.+)$/);
-      if (mm) return allPokemon(p)
-        .filter((x) => (cardDef(state, x.id)?.name || '').includes(mm[2]))
-        .reduce((soma, x) => soma + x.energias
-          .filter((e) => e.tipo === mm[1]).length, 0);
+      if (mm) return unidadesEnergiaTodos(state, allPokemon(p)
+        .filter((x) => (cardDef(state, x.id)?.name || '').includes(mm[2])),
+        mm[1]);
       mm = fonte.match(/^cartasNomeDescarte:(.+)$/);
       if (mm) return p.descarte.filter((id) =>
         cardDef(state, id)?.name === mm[1]).length;
@@ -4772,8 +4889,7 @@ function contagemDano(state, i, origem, fonte) {
       if (mm) return allPokemon(p).filter((x) =>
         (cardDef(state, x.id)?.name || '').includes(mm[1]) && x.dano > 0).length;
       mm = fonte.match(/^energiaTipoTodosOponente:(.+)$/);
-      if (mm) return allPokemon(opp).reduce((soma, x) =>
-        soma + x.energias.filter((e) => e.tipo === mm[1]).length, 0);
+      if (mm) return unidadesEnergiaTodos(state, allPokemon(opp), mm[1]);
       if (fonte === 'seusComDano') {
         return allPokemon(p).filter((x) => x.dano > 0).length;
       }
@@ -4790,15 +4906,15 @@ function contagemDano(state, i, origem, fonte) {
           nomes.includes(cardDef(state, x.id)?.name)).length;
       }
       if (fonte === 'energiaEspecialTodosOponente') {
-        return allPokemon(opp).reduce((soma, x) =>
-          soma + x.energias.filter((e) => !isBasicEnergyId(e.id)).length, 0);
+        return unidadesEnergiaTodos(state, allPokemon(opp), null,
+          (e) => !isBasicEnergyId(e.id));
       }
       if (fonte === 'premiosOponenteTomados') return premiosTomadosDe(state, 1 - i);
       if (fonte === 'premiosRestantesSeus') return p.premios.length;
+      // Lugia: "Energy cards attached" — cartas, nao unidades.
       if (fonte === 'energiaDefensor') return opp.ativo?.energias.length || 0;
       mm = fonte.match(/^energiaTipoTodosSeus:(.+)$/);
-      if (mm) return allPokemon(p).reduce((soma, x) =>
-        soma + x.energias.filter((e) => e.tipo === mm[1]).length, 0);
+      if (mm) return unidadesEnergiaTodos(state, allPokemon(p), mm[1]);
       if (fonte === 'tiposEnergiaBasicaTodosSeus') {
         const tipos = new Set();
         for (const x of allPokemon(p)) {
@@ -4815,14 +4931,14 @@ function contagemDano(state, i, origem, fonte) {
         return opp.premiosTomadosUltimoTurnoCompleto || 0;
       }
       if (fonte === 'energiaBasicaSi') {
-        return origem ? origem.energias.filter((e) => isBasicEnergyId(e.id)).length : 0;
+        return origem ? unidadesEnergiaTipo(state, origem, null,
+          (e) => isBasicEnergyId(e.id)) : 0;
       }
       if (fonte === 'energiaTodosOponente') {
-        return allPokemon(opp).reduce((soma, x) => soma + x.energias.length, 0);
+        return unidadesEnergiaTodos(state, allPokemon(opp));
       }
       mm = fonte.match(/^energiaTipoSi:(.+)$/);
-      if (mm) return origem ? origem.energias
-        .filter((e) => e.tipo === mm[1]).length : 0;
+      if (mm) return origem ? unidadesEnergiaTipo(state, origem, mm[1]) : 0;
       mm = fonte.match(/^pokemonDescarteComAtaqueNome:(.+)$/);
       if (mm) return p.descarte.filter((id) =>
         ehPokemonForaDeJogo(state, id) &&
@@ -5551,8 +5667,13 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         let qtd = acao.todos ? origem.energias.length : (acao.n || 1);
         if (acao.escolherQtd) {
           const basicas = candidatosEnergiasAnexadas(origem, (e) =>
-            (acao.qualquerEnergia || isBasicEnergyId(e.id)) &&
-            (!acao.tipoEnergia || e.tipo === acao.tipoEnergia));
+            (acao.qualquerEnergia || isBasicEnergyId(e.id) ||
+              // Flexivel que fornece o tipo tambem e "{R} Energy"
+              // (Magcargo/Scizor); dano continua por carta.
+              (acao.tipoEnergia &&
+                energiaForneceTipo(state, origem, e, acao.tipoEnergia))) &&
+            (!acao.tipoEnergia ||
+              energiaForneceTipo(state, origem, e, acao.tipoEnergia)));
           const maximo = Math.min(basicas.length, acao.max ?? basicas.length);
           const sel = pedirEscolha(state, i, choices, ctx, 'descartarEnergiaSi',
             basicas.map(({ indice, carta }) => ({ indice, carta })),
@@ -5571,9 +5692,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
           log(state, 'logDescartouEnergiaSi', { jogador: i, carta: origem.id, n: indices.length });
           break;
         }
-        qtd = Math.min(qtd, origem.energias.length);
         const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
-          origem, qtd);
+          origem, qtd, { unidades: !acao.todos });
         descartarEnergiasEscolhidas(state, i, origem, indices, ctx);
         if (indices.length) log(state, 'logDescartouEnergiaSi',
           { jogador: i, carta: origem.id, n: indices.length });
@@ -6394,8 +6514,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         break;
       case 'energiaParaMaoSi': {
         if (!origem?.energias.length || naoPodeVoltarMao(state, i)) break;
-        if (acao.tipoEnergia && !origem.energias
-            .some((e) => e.tipo === acao.tipoEnergia)) break;
+        if (acao.tipoEnergia && !origem.energias.some((e) =>
+            energiaForneceTipo(state, origem, e, acao.tipoEnergia))) break;
         if (acao.opcional && !p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
             [{ valor: 'sim' }, { valor: 'nao' }], { max: 1 }, () => ['sim']);
@@ -6403,7 +6523,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         }
         const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
           origem, 1,
-          { filtro: (e) => !acao.tipoEnergia || e.tipo === acao.tipoEnergia,
+          { filtro: (e) => !acao.tipoEnergia ||
+              energiaForneceTipo(state, origem, e, acao.tipoEnergia),
             modo: 'paraMaoPropria', textoChave: 'escolhaEnergiaParaMao' });
         const [movida] = origem.energias.splice(idx, 1);
         pushAnim(state, p, 'mao', [movida.id], null, 'campo', origem.uid);
@@ -6437,14 +6558,17 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         const qtd = acao.todos ? origem.energias.length : (acao.n || 1);
         descartarEnergiasEscolhidas(state, i, origem,
           escolherEnergiasAnexadas(state, i, choices, ctx, origem, qtd,
-            { filtro: (e) => !acao.tipoEnergia ||
-                e.tipo === acao.tipoEnergia }), ctx);
+            { unidades: !acao.todos,
+              filtro: (e) => !acao.tipoEnergia ||
+                energiaForneceTipo(state, origem, e, acao.tipoEnergia) }),
+          ctx);
         break;
       }
       case 'opcionalDescartarEnergiaDanoExtra': {
         if (!origem) break;
-        const disponiveis = origem.energias.filter((e) =>
-          !acao.tipoEnergia || e.tipo === acao.tipoEnergia).length;
+        const disponiveis = acao.tipoEnergia
+          ? unidadesEnergiaTipo(state, origem, acao.tipoEnergia)
+          : unidadesEnergiaAnexadas(state, origem);
         if (disponiveis < acao.n) break;
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
@@ -6545,29 +6669,41 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       }
       case 'moedasPorEnergiaSi': {
         let caras = 0;
-        const total = origem ? origem.energias.length : 0;
+        const total = origem ? unidadesEnergiaAnexadas(state, origem) : 0;
         for (let k = 0; k < total; k++) if (moeda(state, i, ctx)) caras++;
         ctx.danoExtra += caras * acao.n - (acao.subtraiBase ? ctx.danoBase : 0);
         break;
       }
       case 'anexarEnergiaMaoNome': {
-        // Anexa Energia Básica do tipo da mão a 1 dos seus Pokémon com
-        // o nome indicado (ex.: Iono's/Ethan's), até max vezes.
-        for (let k = 0; k < (acao.max || 1); k++) {
-          const idx = p.mao.findIndex((id) =>
-            BASIC_ENERGY[id] === acao.tipoEnergia);
-          if (idx < 0) break;
-          let alvos = allPokemon(p).filter((x) =>
-            !acao.nomeContem ||
-            (cardDef(state, x.id)?.name || '').includes(acao.nomeContem));
-          if (acao.banco) alvos = alvos.filter((x) => p.banco.includes(x));
-          if (!alvos.length) break;
-          const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
-            (ops) => [...ops].sort((a, b) =>
-              findPokemon(p, b.uid).energias.length -
-              findPokemon(p, a.uid).energias.length)[0]);
-          const alvo = op && findPokemon(p, op.uid);
-          if (!alvo) break;
+        // Anexa até max Energia(s) Básica(s) do tipo da mão a 1 dos
+        // seus Pokémon com o nome indicado (ex.: Ho-Oh ex do Ethan,
+        // sv10-039: até 2 {R} num Ethan's do Banco; Bellibolt ex da
+        // Iono: 1 {L} num Iono's). Ordem pedida pelo Guilherme:
+        // primeiro selecionar quantas cartas da mão vão, depois
+        // marcar o alvo que recebe — um alvo só p/ todas (antes o
+        // alvo era pedido por Energia, dava p/ dividir 1+1 entre
+        // dois Pokémon e a quantidade vinha forçada no máximo).
+        // Com 1 carta possível não há quantidade a decidir: o
+        // modal da mão é pulado (ate) e vai direto ao alvo.
+        let alvos = allPokemon(p).filter((x) =>
+          !acao.nomeContem ||
+          (cardDef(state, x.id)?.name || '').includes(acao.nomeContem));
+        if (acao.banco) alvos = alvos.filter((x) => p.banco.includes(x));
+        const temEnergia = p.mao.some((id) =>
+          BASIC_ENERGY[id] === acao.tipoEnergia);
+        if (!alvos.length || !temEnergia) break;
+        const indices = escolherEnergiasCartas(state, i, choices, ctx,
+          p.mao, acao.max || 1, { ate: true,
+            textoChave: 'escolhaEnergiaAnexarAte',
+            filtro: (id) => BASIC_ENERGY[id] === acao.tipoEnergia });
+        if (!indices.length) break;
+        const op = escolherAlvo(state, i, choices, ctx, opcoesDe(alvos, i),
+          (ops) => [...ops].sort((a, b) =>
+            findPokemon(p, b.uid).energias.length -
+            findPokemon(p, a.uid).energias.length)[0]);
+        const alvo = op && findPokemon(p, op.uid);
+        if (!alvo) break;
+        for (const idx of [...indices].sort((a, b) => b - a)) {
           const [id] = p.mao.splice(idx, 1);
           anexarEnergia(state, i, alvo, id);
           log(state, 'logAnexouEnergia', { jogador: i, carta: alvo.id, energia: acao.tipoEnergia });
@@ -6641,7 +6777,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       case 'danoExtraEnergiaExtra': {
         const custo = origem && ctx.ataqueIndex >= 0
           ? attackCost(state, origem, ctx.ataqueIndex).length : 0;
-        if (origem && origem.energias.length >= custo + acao.extra) {
+        if (origem &&
+            unidadesEnergiaAnexadas(state, origem) >= custo + acao.extra) {
           ctx.danoExtra += acao.n;
         }
         break;
@@ -6795,14 +6932,16 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       case 'danoBancoSeEnergiaExtra': {
         const custo = origem && ctx.ataqueIndex >= 0
           ? attackCost(state, origem, ctx.ataqueIndex).length : 0;
-        if (origem && origem.energias.length >= custo + acao.extra) {
+        if (origem &&
+            unidadesEnergiaAnexadas(state, origem) >= custo + acao.extra) {
           runActions(state, i, origem, [{ tipo: 'danoBanco', n: acao.n }],
             choices, ctx);
         }
         break;
       }
       case 'curarAtivoSeEnergiaMinima':
-        if (p.ativo && p.ativo.energias.length >= acao.minimo) {
+        if (p.ativo &&
+            unidadesEnergiaAnexadas(state, p.ativo) >= acao.minimo) {
           curar(state, i, p.ativo, acao.n);
         }
         break;
@@ -6882,7 +7021,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         for (const outro of allPokemon(p)) {
           if (outro === origem) continue;
           for (let k = outro.energias.length - 1; k >= 0; k--) {
-            if (outro.energias[k].tipo === acao.tipoEnergia) {
+            if (energiaForneceTipo(state, outro, outro.energias[k],
+                acao.tipoEnergia)) {
               const [movida] = outro.energias.splice(k, 1);
               anexarEnergia(state, i, origem, movida.id);
             }
@@ -7081,8 +7221,7 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'anexarDescarteAteEnergiaOponente': {
-        const limite = allPokemon(opp)
-          .reduce((soma, x) => soma + x.energias.length, 0);
+        const limite = unidadesEnergiaTodos(state, allPokemon(opp));
         for (let k = 0; k < limite; k++) {
           const idx = p.descarte.findIndex((id) =>
             BASIC_ENERGY[id] === acao.tipoEnergia);
@@ -7171,14 +7310,16 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       case 'moverEnergiaBancoAtivoTipo': {
         if (!p.ativo) break;
         const fontes = p.banco.filter((b) =>
-          b.energias.some((e) => e.tipo === acao.tipoEnergia));
+          b.energias.some((e) =>
+            energiaForneceTipo(state, b, e, acao.tipoEnergia)));
         if (!fontes.length) break;
         const op = escolherAlvo(state, i, choices, ctx, opcoesDe(fontes, i),
           (ops) => ops[0]);
         const fonte = op && findPokemon(p, op.uid);
         if (!fonte) break;
         const [k] = escolherEnergiasAnexadas(state, i, choices, ctx,
-          fonte, 1, { filtro: (e) => e.tipo === acao.tipoEnergia,
+          fonte, 1, { filtro: (e) =>
+              energiaForneceTipo(state, fonte, e, acao.tipoEnergia),
             modo: 'moverPropria', destino: p.ativo,
             textoChave: 'escolhaEnergiaMover' });
         const [movida] = fonte.energias.splice(k, 1);
@@ -7211,8 +7352,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       }
       case 'moedasPorEnergiaTipoSi': {
         let caras = 0;
-        const total = origem ? origem.energias
-          .filter((e) => e.tipo === acao.tipoEnergia).length : 0;
+        const total = origem
+          ? unidadesEnergiaTipo(state, origem, acao.tipoEnergia) : 0;
         for (let k = 0; k < total; k++) if (moeda(state, i, ctx)) caras++;
         ctx.danoExtra += caras * acao.n - ctx.danoBase;
         break;
@@ -7293,7 +7434,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         for (const x of allPokemon(p)) {
           x.energias.forEach((e, idx) => {
             if (acao.qualquerEnergia || (acao.tipoEnergia
-                ? e.tipo === acao.tipoEnergia : isBasicEnergyId(e.id))) {
+                ? energiaForneceTipo(state, x, e, acao.tipoEnergia)
+                : isBasicEnergyId(e.id))) {
               opcoes.push({ indice: `${x.uid}:${idx}`, carta: e.id });
             }
           });
@@ -7318,7 +7460,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
           if (!alvo) continue;
           for (const idx of indices.sort((a, b) => b - a)) {
             if (acao.qualquerEnergia || (acao.tipoEnergia
-                ? alvo.energias[idx]?.tipo === acao.tipoEnergia
+                ? alvo.energias[idx] && energiaForneceTipo(
+                    state, alvo, alvo.energias[idx], acao.tipoEnergia)
                 : isBasicEnergyId(alvo.energias[idx]?.id))) {
               descartarEnergiaDe(state, i, alvo, idx, ctx);
               descartadas++;
@@ -7353,7 +7496,7 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         if (origem) {
           descartarEnergiasEscolhidas(state, i, origem,
             escolherEnergiasAnexadas(state, i, choices, ctx, origem,
-              acao.descartar), ctx);
+              acao.descartar, { unidades: true }), ctx);
         }
         runActions(state, i, origem, [{ tipo: 'danoDoisOponente',
           n: acao.n, quantidade: acao.quantidade || 2 }], choices, ctx);
@@ -7454,8 +7597,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'danoUmOponentePorEnergiaTipoSi': {
-        const qtd = origem ? origem.energias
-          .filter((e) => e.tipo === acao.tipoEnergia).length : 0;
+        const qtd = origem
+          ? unidadesEnergiaTipo(state, origem, acao.tipoEnergia) : 0;
         if (qtd) runActions(state, i, origem,
           [{ tipo: 'danoUmOponente', n: qtd * acao.n }], choices, ctx);
         ctx.semDanoPrincipal = true;
@@ -7502,7 +7645,7 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         if (origem) {
           descartarEnergiasEscolhidas(state, i, origem,
             escolherEnergiasAnexadas(state, i, choices, ctx, origem,
-              acao.descartar), ctx);
+              acao.descartar, { unidades: true }), ctx);
         }
         runActions(state, i, origem,
           [{ tipo: 'danoUmOponente', n: acao.n }], choices, ctx);
@@ -7755,7 +7898,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         if (!origem || naoPodeVoltarMao(state, i)) break;
         const indices = escolherEnergiasAnexadas(state, i, choices, ctx,
           origem, acao.n,
-          { filtro: (e) => e.tipo === acao.tipoEnergia,
+          { filtro: (e) =>
+              energiaForneceTipo(state, origem, e, acao.tipoEnergia),
             modo: 'paraMaoPropria', textoChave: 'escolhaEnergiaParaMao' });
         for (const idx of indices.sort((a, b) => b - a)) {
           const [movida] = origem.energias.splice(idx, 1);
@@ -8411,7 +8555,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         for (const outro of alvos) {
           if (outro === destino) continue;
           for (let k = outro.energias.length - 1; k >= 0; k--) {
-            if (outro.energias[k].tipo === acao.tipoEnergia) {
+            if (energiaForneceTipo(state, outro, outro.energias[k],
+                acao.tipoEnergia)) {
               const [movida] = outro.energias.splice(k, 1);
               anexarEnergia(state, i, destino, movida.id);
             }
@@ -8531,11 +8676,15 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         }
         break;
       case 'recuperarEnergiaBasicaTipoDescarteMao': {
-        for (let k = 0; k < acao.max; k++) {
-          const idx = p.descarte.findIndex((id) =>
-            BASIC_ENERGY[id] === acao.tipoEnergia);
-          if (idx < 0) break;
+        // Levincia: "up to 2" e escolha de verdade (1 ou 2), nao
+        // sempre o maximo (2026-12-31). IA pega o maximo (auto).
+        const indices = escolherEnergiasCartas(state, i, choices, ctx,
+          p.descarte, acao.max, { ate: true,
+            textoChave: 'escolhaEnergiaParaMao',
+            filtro: (id) => BASIC_ENERGY[id] === acao.tipoEnergia });
+        for (const idx of [...indices].sort((a, b) => b - a)) {
           const [idRec] = p.descarte.splice(idx, 1);
+          if (!idRec) continue;
           pushAnim(state, p, 'mao', [idRec], null, 'descarte');
           log(state, 'logRecuperouDescarte', { jogador: i, carta: idRec });
         }
@@ -8556,8 +8705,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
             anexarEnergia(state, i, origem, id);
             log(state, 'logAnexouEnergia', { jogador: i, carta: origem.id, energia: acao.tipoEnergia });
           }
-          const qtd = origem.energias
-            .filter((e) => e.tipo === acao.tipoEnergia).length;
+          const qtd =
+            unidadesEnergiaTipo(state, origem, acao.tipoEnergia);
           ctx.danoExtra += qtd * acao.n - ctx.danoBase;
         }
         break;
@@ -9304,8 +9453,9 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'moedasEnergiaAmbosAtivosDano': {
-        const totalEnergia = (p.ativo?.energias.length || 0) +
-          (opp.ativo?.energias.length || 0);
+        const totalEnergia =
+          (p.ativo ? unidadesEnergiaAnexadas(state, p.ativo) : 0) +
+          (opp.ativo ? unidadesEnergiaAnexadas(state, opp.ativo) : 0);
         let caras = 0;
         for (let k = 0; k < totalEnergia; k++) if (moeda(state, i, ctx)) caras++;
         ctx.danoExtra += caras * acao.n - ctx.danoBase;
@@ -9344,7 +9494,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       case 'descartarEnergiaTipoSiDanoBanco': {
         if (origem) {
           for (let k = origem.energias.length - 1; k >= 0; k--) {
-            if (origem.energias[k].tipo === acao.tipoEnergia) {
+            if (energiaForneceTipo(state, origem, origem.energias[k],
+                acao.tipoEnergia)) {
               descartarEnergiaDe(state, i, origem, k, ctx);
             }
           }
@@ -10282,8 +10433,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         const atkDef = ataqueDef(state, origem, ctx.ataqueIndex);
         const custoTipo = (atkDef?.cost || [])
           .filter((c) => canonicalEnergyType(c) === acao.tipoEnergia).length;
-        const temTipo = origem.energias
-          .filter((e) => e.tipo === acao.tipoEnergia).length;
+        const temTipo =
+          unidadesEnergiaTipo(state, origem, acao.tipoEnergia);
         if (temTipo >= custoTipo + acao.minimoExtra && opp.banco.length) {
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(opp.banco, 1 - i), (ops) => ops[0]);
@@ -10388,8 +10539,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       }
       case 'olharMaoOponentePokemonZonaPerdida': {
         revelarMaoInteira(state, i, ctx);
-        const limite = origem ? origem.energias
-          .filter((e) => e.tipo === acao.tipoEnergia).length : 0;
+        const limite = origem
+          ? unidadesEnergiaTipo(state, origem, acao.tipoEnergia) : 0;
         for (let k = 0; k < limite; k++) {
           const candidatos = opp.mao.map((id, idx) => ({ id, idx }))
             .filter(({ id }) => ehPokemonForaDeJogo(state, id)).map(({ idx }) => idx);
@@ -10451,8 +10602,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       }
       case 'curarBancoPorEnergiaTipoSi': {
         if (!origem) break;
-        const qtd = origem.energias
-          .filter((e) => e.tipo === acao.tipoEnergia).length;
+        const qtd =
+          unidadesEnergiaTipo(state, origem, acao.tipoEnergia);
         const alvos = p.banco.filter((b) => b.dano > 0);
         if (!qtd || !alvos.length) break;
         const op = escolherAlvo(state, i, choices, ctx,
@@ -10463,7 +10614,9 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       }
       case 'moedasEnergiaDefensorEscolherCondicao': {
         let caras = 0;
-        for (let k = 0; k < (opp.ativo?.energias.length || 0); k++) {
+        const moedasDefensor = opp.ativo
+          ? unidadesEnergiaAnexadas(state, opp.ativo) : 0;
+        for (let k = 0; k < moedasDefensor; k++) {
           if (moeda(state, i, ctx)) caras++;
         }
         if (caras > 0 && opp.ativo) {
@@ -10576,7 +10729,9 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         if (!origem) break;
         descartarEnergiasEscolhidas(state, i, origem,
           escolherEnergiasAnexadas(state, i, choices, ctx, origem, acao.n,
-            { filtro: (e) => e.tipo === acao.tipoEnergia }), ctx);
+            { unidades: true,
+              filtro: (e) => energiaForneceTipo(
+                state, origem, e, acao.tipoEnergia) }), ctx);
         break;
       }
       case 'oponenteEmbaralharMaoComprar':
@@ -10675,7 +10830,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       case 'descartarEnergiaTipoSiDanoUmOponente': {
         if (origem) {
           for (let k = origem.energias.length - 1; k >= 0; k--) {
-            if (origem.energias[k].tipo === acao.tipoEnergia) {
+            if (energiaForneceTipo(state, origem, origem.energias[k],
+                acao.tipoEnergia)) {
               descartarEnergiaDe(state, i, origem, k, ctx);
             }
           }
@@ -10832,7 +10988,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         for (const tipo of acao.tipos) {
           descartarEnergiasEscolhidas(state, i, origem,
             escolherEnergiasAnexadas(state, i, choices, ctx, origem, 1,
-              { filtro: (e) => e.tipo === tipo }), ctx);
+              { filtro: (e) =>
+                  energiaForneceTipo(state, origem, e, tipo) }), ctx);
         }
         break;
       }
@@ -10854,8 +11011,8 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       }
       case 'opcionalDescartarEnergiaTipoSiCondicao': {
         if (!origem) break;
-        const disponiveis = origem.energias
-          .filter((e) => e.tipo === acao.tipoEnergia).length;
+        const disponiveis =
+          unidadesEnergiaTipo(state, origem, acao.tipoEnergia);
         if (disponiveis < acao.n) break;
         if (!p.ia) {
           const sel = pedirEscolha(state, i, choices, ctx, 'simNao',
@@ -10864,7 +11021,9 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         }
         descartarEnergiasEscolhidas(state, i, origem,
           escolherEnergiasAnexadas(state, i, choices, ctx, origem, acao.n,
-            { filtro: (e) => e.tipo === acao.tipoEnergia }), ctx);
+            { unidades: true,
+              filtro: (e) => energiaForneceTipo(
+                state, origem, e, acao.tipoEnergia) }), ctx);
         if (opp.ativo) aplicarCondicao(state, 1 - i, opp.ativo,
           acao.condicao, i);
         break;
@@ -10901,10 +11060,11 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         break;
       }
       case 'descartarEnergiasSiDanoBanco': {
-        if (!origem || origem.energias.length < acao.descartar) break;
+        if (!origem ||
+            unidadesEnergiaAnexadas(state, origem) < acao.descartar) break;
         descartarEnergiasEscolhidas(state, i, origem,
           escolherEnergiasAnexadas(state, i, choices, ctx, origem,
-            acao.descartar), ctx);
+            acao.descartar, { unidades: true }), ctx);
         if (opp.banco.length) {
           const op = escolherAlvo(state, i, choices, ctx,
             opcoesDe(opp.banco, 1 - i), (ops) => ops[0]);
@@ -10945,7 +11105,7 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         if (!origem) break;
         descartarEnergiasEscolhidas(state, i, origem,
           escolherEnergiasAnexadas(state, i, choices, ctx, origem,
-            acao.n), ctx);
+            acao.n, { unidades: true }), ctx);
         if (opp.ativo) aplicarCondicao(state, 1 - i, opp.ativo,
           acao.condicao, i);
         break;
@@ -10955,13 +11115,15 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
         break;
       case 'moverEnergiaTipoSiBanco': {
         if (!origem || !p.banco.length) break;
-        if (!origem.energias.some((e) => e.tipo === acao.tipoEnergia)) break;
+        if (!origem.energias.some((e) =>
+            energiaForneceTipo(state, origem, e, acao.tipoEnergia))) break;
         const op = escolherAlvo(state, i, choices, ctx,
           opcoesDe(p.banco, i), (ops) => ops[0]);
         const alvo = op && findPokemon(p, op.uid);
         if (!alvo) break;
         const [idx] = escolherEnergiasAnexadas(state, i, choices, ctx,
-          origem, 1, { filtro: (e) => e.tipo === acao.tipoEnergia,
+          origem, 1, { filtro: (e) =>
+              energiaForneceTipo(state, origem, e, acao.tipoEnergia),
             modo: 'moverPropria', destino: alvo,
             textoChave: 'escolhaEnergiaMover' });
         alvo.energias.push(origem.energias.splice(idx, 1)[0]);
@@ -12977,10 +13139,12 @@ function runActionsInterna(state, i, origem, acoes, choices, ctx) {
       case 'descartarEnergiaTipoDefensor': {
         // Ducklett Firefighting: descarta Energia {R} do Ativo dele.
         if (!opp.ativo || previneEfeitos(state, opp.ativo)) break;
-        if (opp.ativo.energias.some((e) => e.tipo === acao.tipoEnergia)) {
+        if (opp.ativo.energias.some((e) => energiaForneceTipo(
+            state, opp.ativo, e, acao.tipoEnergia))) {
           descartarEnergiasEscolhidas(state, 1 - i, opp.ativo,
             escolherEnergiasAnexadas(state, i, choices, ctx, opp.ativo, 1,
-              { filtro: (e) => e.tipo === acao.tipoEnergia,
+              { filtro: (e) => energiaForneceTipo(
+                  state, opp.ativo, e, acao.tipoEnergia),
                 modo: 'descartarOponente' }), ctx);
           log(state, 'logDescartouEnergiaOponente',
             { jogador: i, carta: opp.ativo.id });
@@ -13144,6 +13308,57 @@ export function custoDescartarMaoTreinador(eff) {
     a.tipo === 'descartarMaoBuscar');
   return acao?.descartar || 0;
 }
+// Condição de uso declarada do Treinador (condicaoUso) satisfeita
+// agora? Fonte única p/ motor (playTrainer), mão apagada na UI e IA:
+// antes cada um tinha sua lista parcial e a me04-082 (oponente com
+// até 3 Prêmios) aparecia ativa na mão com o oponente ainda com 6.
+export function condicaoUsoTreinadorSatisfeita(state, i, maoIndex, eff) {
+  const p = state.jogadores[i];
+  const opp = state.jogadores[1 - i];
+  const condicaoUso = eff?.treinador?.condicaoUso;
+  if (!condicaoUso) return true;
+  if (condicaoUso === 'ultimaCartaMao') return p.mao.length === 1;
+  if (condicaoUso === 'koUltimoTurnoOponente') {
+    return !!p.koNoUltimoTurnoOponente;
+  }
+  if (condicaoUso === 'ativoOponenteEnvenenado') {
+    return !!opp.ativo?.condicoes?.envenenado;
+  }
+  const mPremios = /^premiosOponenteAte(\d+)$/.exec(condicaoUso);
+  if (mPremios) return opp.premios.length <= Number(mPremios[1]);
+  if (condicaoUso === 'maisPremiosQueOponente') {
+    return p.premios.length > opp.premios.length;
+  }
+  if (condicaoUso === 'naoPrimeiroTurno') return !isOwnFirstTurn(state, i);
+  const mMaoMinima = /^maoMinima(\d+)$/.exec(condicaoUso);
+  if (mMaoMinima) return p.mao.length >= Number(mMaoMinima[1]);
+  const mPremiosExatos = /^premiosOponenteExatamente(\d+)$/.exec(condicaoUso);
+  if (mPremiosExatos) {
+    return opp.premios.length === Number(mPremiosExatos[1]);
+  }
+  if (condicaoUso === 'segundoPrimeiroTurno') {
+    return state.primeiroJogador !== i && isOwnFirstTurn(state, i);
+  }
+  const mMarcadorJogo = /^marcadorEmJogo:(.+)$/.exec(condicaoUso);
+  if (mMarcadorJogo) return algumMarcadorEmJogo(state, i, mMarcadorJogo[1]);
+  const mNomesJogo = /^nomesEmJogo:(.+)$/.exec(condicaoUso);
+  if (mNomesJogo) {
+    return mNomesJogo[1].split('|').every((nome) =>
+      allPokemon(p).some((x) => cardDef(state, x.id)?.name === nome));
+  }
+  const mKoNome = /^nomeNocauteadoUltimoTurno:(.+)$/.exec(condicaoUso);
+  if (mKoNome) {
+    return (p.koNomesUltimoTurnoOponente || [])
+      .some((nome) => nome.includes(mKoNome[1]));
+  }
+  const mDescEnergia = /^descartarEnergiaBasicaTipoMao:(.+)$/.exec(condicaoUso);
+  if (mDescEnergia) {
+    return p.mao.some((x, idx) => idx !== maoIndex &&
+      BASIC_ENERGY[x] === mDescEnergia[1]);
+  }
+  // descartarOutraCarta/descartarOutrasN: custo, tratado à parte.
+  return true;
+}
 export function playTrainer(state, i, maoIndex, choices = {}) {
   const erro = checkTurn(state, i); if (erro) return erro;
   const p = state.jogadores[i];
@@ -13160,55 +13375,10 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
     if (isFirstPlayerFirstTurn(state, i) &&
         !eff.treinador?.liberaPrimeiroTurno) return fail('apoiadorPrimeiroTurno');
   }
-  // Condições de uso (Gladion: última carta; Rust: KO no turno anterior).
   const condicaoUso = eff.treinador?.condicaoUso;
-  if (condicaoUso === 'ultimaCartaMao' && p.mao.length !== 1) return fail('condicaoUso');
-  if (condicaoUso === 'koUltimoTurnoOponente' && !p.koNoUltimoTurnoOponente) {
+  if (!condicaoUsoTreinadorSatisfeita(state, i, maoIndex, eff)) {
     return fail('condicaoUso');
   }
-  if (condicaoUso === 'ativoOponenteEnvenenado' &&
-      !state.jogadores[1 - i].ativo?.condicoes?.envenenado) {
-    return fail('condicaoUso');
-  }
-  const mPremios = /^premiosOponenteAte(\d+)$/.exec(condicaoUso || '');
-  if (mPremios && state.jogadores[1 - i].premios.length > Number(mPremios[1])) {
-    return fail('condicaoUso');
-  }
-  if (condicaoUso === 'maisPremiosQueOponente' &&
-      p.premios.length <= state.jogadores[1 - i].premios.length) {
-    return fail('condicaoUso');
-  }
-  if (condicaoUso === 'naoPrimeiroTurno' && isOwnFirstTurn(state, i)) {
-    return fail('condicaoUso');
-  }
-  const mMaoMinima = /^maoMinima(\d+)$/.exec(condicaoUso || '');
-  if (mMaoMinima && p.mao.length < Number(mMaoMinima[1])) {
-    return fail('condicaoUso');
-  }
-  const mPremiosExatos = /^premiosOponenteExatamente(\d+)$/.exec(condicaoUso || '');
-  if (mPremiosExatos &&
-      state.jogadores[1 - i].premios.length !== Number(mPremiosExatos[1])) {
-    return fail('condicaoUso');
-  }
-  if (condicaoUso === 'segundoPrimeiroTurno' &&
-      !(state.primeiroJogador !== i && isOwnFirstTurn(state, i))) {
-    return fail('condicaoUso');
-  }
-  const mMarcadorJogo = /^marcadorEmJogo:(.+)$/.exec(condicaoUso || '');
-  if (mMarcadorJogo && !algumMarcadorEmJogo(state, i, mMarcadorJogo[1])) {
-    return fail('condicaoUso');
-  }
-  const mNomesJogo = /^nomesEmJogo:(.+)$/.exec(condicaoUso || '');
-  if (mNomesJogo && !mNomesJogo[1].split('|').every((nome) =>
-      allPokemon(p).some((x) => cardDef(state, x.id)?.name === nome))) {
-    return fail('condicaoUso');
-  }
-  const mKoNome = /^nomeNocauteadoUltimoTurno:(.+)$/.exec(condicaoUso || '');
-  if (mKoNome && !(p.koNomesUltimoTurnoOponente || [])
-      .some((nome) => nome.includes(mKoNome[1]))) return fail('condicaoUso');
-  const mDescEnergia = /^descartarEnergiaBasicaTipoMao:(.+)$/.exec(condicaoUso || '');
-  if (mDescEnergia && !p.mao.some((x, idx) => idx !== maoIndex &&
-      BASIC_ENERGY[x] === mDescEnergia[1])) return fail('condicaoUso');
   // Custo de descarte: sem outras N cartas na mão, não pode usar
   // (Ultra Bola com menos de 2 outras cartas fica bloqueada aqui,
   // p/ jogador e IA, antes de qualquer escolha ou efeito).
@@ -13400,6 +13570,8 @@ export function playTrainer(state, i, maoIndex, choices = {}) {
       deItem: def.trainerType === 'Item' };
     const maoAntes = p.mao.length;
     p.mao.splice(maoIndex, 1);
+    const mDescEnergia = /^descartarEnergiaBasicaTipoMao:(.+)$/
+      .exec(eff.treinador?.condicaoUso || '');
     if (mDescEnergia) {
       // Blowtorch: "discard a Basic {R} Energy card from your
       // hand" — quem joga escolhe qual cópia quando há mais de uma.
@@ -13888,7 +14060,7 @@ export function attackBlockReason(state, i, inst, ataqueIndex) {
   if ((state.jogadores[i].efeitosJogador || []).some((e) =>
       e.tipo === 'energiaMaximaNaoAtaca' &&
       e.expiraContagem >= state.contagemTurnos &&
-      inst.energias.length <= e.n)) return 'ataqueBloqueado';
+      unidadesEnergiaAnexadas(state, inst) <= e.n)) return 'ataqueBloqueado';
   if (inst.naoPodeAtacarAte >= state.contagemTurnos) return 'ataqueBloqueado';
   if (inst.naoPodeUsarAteSairAtivo && atk.name === inst.naoPodeUsarAteSairAtivo) {
     return 'ataqueBloqueado';
@@ -14242,7 +14414,7 @@ export function danoEstimadoContraAlvo(state, atacanteDono, atacante,
       .find((h) => /^paredeEnergiaTipo:/.test(h?.passiva || ''));
     if (parede && !habilidadesSuprimidas(state, holder)) {
       const [, tipo, n] = parede.passiva.split(':');
-      if (defensor.energias.some((e) => e.tipo === tipo)) {
+      if (defensor.energias.some((e) => energiaForneceTipo(state, defensor, e, tipo))) {
         total = Math.max(0, total - Number(n));
       }
       break;
@@ -14947,6 +15119,11 @@ function afterAction(state, i, ctx = {}) {
     const p = state.jogadores[dono];
     const outro = state.jogadores[1 - dono];
     const eraAtivo = p.ativo === inst;
+    // "Knocked Out by damage from an attack": dano de ataque de
+    // verdade nesta resolucao (marcarDanoAtaque). Contador de
+    // ataque, Habilidade, Treinador e checkup nao disparam.
+    const koPorDanoAtaque = dono !== i && Boolean(ctx.deAtaque) &&
+      (ctx.danoAtaqueUids || []).includes(inst.uid);
     log(state, 'logNocaute', { jogador: dono, carta: inst.id });
     if (eraAtivo) {
       const habIdx = habilidadesDef(state, inst.id)
@@ -14963,7 +15140,7 @@ function afterAction(state, i, ctx = {}) {
       // não usa com o deck do oponente vazio (nada a descartar —
       // aí nem pergunta p/ humano). O mesmo critério está em
       // aiResolvePending p/ pendente retomado.
-      if (habIdx >= 0 && dono !== i && ctx.deAtaque &&
+      if (habIdx >= 0 && koPorDanoAtaque &&
           outro.deck.length &&
           !habilidadesSuprimidas(state, inst) && !dampEmJogo(state)) {
         if (p.ia) {
@@ -14986,10 +15163,19 @@ function afterAction(state, i, ctx = {}) {
       p.koNoUltimoTurnoOponente = true;
       p.koNomesUltimoTurnoOponente = [...(p.koNomesUltimoTurnoOponente || []),
         cardDef(state, inst.id)?.name || ''];
+      // Variante "by damage from an attack" (bonus de ataque do
+      // turno seguinte); a generica acima continua valendo p/
+      // Rust Syndicate/Hassel/Fezandipiti/Archer (qualquer KO).
+      if (koPorDanoAtaque) {
+        p.koDanoAtaqueUltimoTurnoOponente = true;
+        p.koNomesDanoAtaqueUltimoTurnoOponente = [
+          ...(p.koNomesDanoAtaqueUltimoTurnoOponente || []),
+          cardDef(state, inst.id)?.name || ''];
+      }
     }
     // Photon Cord: mover até 2 Energias Básicas Elétricas p/ 1 do Banco.
     let energiasRestantes = inst.energias;
-    if (eraAtivo && dono !== i && ctx.atacante &&
+    if (eraAtivo && koPorDanoAtaque && ctx.atacante &&
         temPassiva(state, inst, 'cordaFoton') && p.banco.length) {
       const eletricas = inst.energias.filter((e) => BASIC_ENERGY[e.id] === 'Lightning');
       if (eletricas.length) {
@@ -15014,7 +15200,7 @@ function afterAction(state, i, ctx = {}) {
     // energiasRestantes por identidade — antes as mesmas Energias
     // iam p/ o descarte E p/ o Banco (duplicadas), e o filtro por
     // id ainda removia cópias além do limite.
-    if (eraAtivo && dono !== i && ctx.deAtaque && p.banco.length) {
+    if (eraAtivo && koPorDanoAtaque && p.banco.length) {
       for (const fid of ferramentasDe(inst)) {
         const ferr = effectDef(state, fid)?.ferramenta;
         // Custo modificado (Rescue Board/Gravity Gemstone etc.),
@@ -15075,11 +15261,13 @@ function afterAction(state, i, ctx = {}) {
       }
       inst.ferramenta = null;
       inst.ferramenta2 = null;
-    } else if (temPassiva(state, inst, 'voltaParaMaoAoNocaute') &&
+    } else if (koPorDanoAtaque &&
+        temPassiva(state, inst, 'voltaParaMaoAoNocaute') &&
         !naoPodeVoltarMao(state, dono)) {
       pushAnim(state, p, 'mao', [inst.id], null, 'campo', inst.uid);
       pushAnim(state, p, 'descarte', [...inst.pilha, ...energiasRestantes.map((e) => e.id)], null, 'campo', inst.uid);
-    } else if (algumComPassiva(state, dono, 'energiaTipoVoltaMaoAoNocaute:Water')
+    } else if (koPorDanoAtaque &&
+        algumComPassiva(state, dono, 'energiaTipoVoltaMaoAoNocaute:Water')
         .some((x) => x !== inst || !dampEmJogo(state)) &&
         tiposDe(state, inst).includes('Water') &&
         !naoPodeVoltarMao(state, dono)) {
@@ -15097,29 +15285,31 @@ function afterAction(state, i, ctx = {}) {
     let valor = prizeValue(state, inst);
     // Legendary Summit: Pokémon Incolor nocauteado por dano de ataque
     // rende 1 Prêmio a menos.
-    if (dono !== i && ctx.deAtaque && state.estadio &&
+    if (koPorDanoAtaque && state.estadio &&
         effectDef(state, state.estadio)?.treinador?.passiva === 'premioMenosIncolor' &&
         tiposDe(state, inst).includes('Colorless')) {
       valor = Math.max(0, valor - 1);
     }
     const contraKO = habilidadesDef(state, inst.id)
       .find((h) => /^contraAoNocauteAtivo\d+$/.test(h?.passiva || ''));
-    if (eraAtivo && contraKO && ctx.atacante &&
+    if (eraAtivo && contraKO && koPorDanoAtaque && ctx.atacante &&
         !habilidadesSuprimidas(state, inst) && !dampEmJogo(state)) {
       ctx.atacante.dano += Number(contraKO.passiva.slice(20)) * 10;
     }
     for (const fid of ferramentasDe(inst)) {
       const ferr = effectDef(state, fid)?.ferramenta;
-      if (ferr?.premioMenosNome && dono !== i && ctx.deAtaque &&
+      if (ferr?.premioMenosNome && koPorDanoAtaque &&
           (cardDef(state, inst.id)?.name || '').includes(ferr.premioMenosNome)) {
         valor = Math.max(0, valor - 1);
       }
     }
-    if (temPassiva(state, inst, 'semPremioSeNocauteadoPorEx') &&
+    if (koPorDanoAtaque &&
+        temPassiva(state, inst, 'semPremioSeNocauteadoPorEx') &&
         ctx.atacante && isEx(state, ctx.atacante.id)) valor = 0;
     const premioMenos = [0, 1].some((d) =>
       algumComPassiva(state, dono, 'premioMenosTipoPorEx:Darkness').length);
-    if (premioMenos && tiposDe(state, inst).includes('Darkness') &&
+    if (koPorDanoAtaque && premioMenos &&
+        tiposDe(state, inst).includes('Darkness') &&
         ctx.atacante && isEx(state, ctx.atacante.id)) {
       valor = Math.max(0, valor - 1);
     }
@@ -15130,7 +15320,7 @@ function afterAction(state, i, ctx = {}) {
     }
     for (const fid of ferramentasDe(inst)) {
       const ferr = effectDef(state, fid)?.ferramenta;
-      if (ferr?.buscarAoNocaute && dono !== i && ctx.deAtaque) {
+      if (ferr?.buscarAoNocaute && koPorDanoAtaque) {
         if (p.ia) {
           runActions(state, dono, inst, [{
             tipo: 'buscarNoDeck', max: ferr.buscarAoNocaute,
@@ -15146,7 +15336,7 @@ function afterAction(state, i, ctx = {}) {
     // your opponent's Pokémon" (auditoria Energias E2; mesmo padrão
     // do F4) — nocaute por Habilidade/Treinador/checkup rende o
     // Prêmio normal e não gasta o 1x/jogo.
-    if (dono !== i && ctx.deAtaque && ctx.atacante &&
+    if (koPorDanoAtaque && ctx.atacante &&
         inst.energias.some((e) =>
           effectDef(state, e.id)?.energia?.premioMenosUmaVezJogo)) {
       state.legacyUsado = state.legacyUsado || [false, false];
@@ -15155,21 +15345,21 @@ function afterAction(state, i, ctx = {}) {
         valor = Math.max(0, valor - 1);
       }
     }
-    if (ctx.premioExtraSeKo && dono !== i) valor += ctx.premioExtraSeKo;
+    if (ctx.premioExtraSeKo && koPorDanoAtaque) valor += ctx.premioExtraSeKo;
     const premioNomeEf = (state.jogadores[1 - dono].efeitosJogador || [])
       .find((e) => e.tipo === 'premioExtraKoAtivoNome' &&
         e.expiraContagem >= state.contagemTurnos);
-    if (premioNomeEf && eraAtivo && dono !== i && ctx.atacante &&
+    if (premioNomeEf && eraAtivo && koPorDanoAtaque && ctx.atacante &&
         (premioNomeEf.marcador
           ? temMarcador(state, ctx.atacante, premioNomeEf.marcador)
           : (cardDef(state, ctx.atacante.id)?.name || '')
               .includes(premioNomeEf.nome))) valor += premioNomeEf.n;
     if (temPassiva(state, inst, 'moedaNocauteiaAtacanteAoNocaute') &&
-        dono !== i && ctx.atacante && moeda(state, dono, ctx)) {
+        koPorDanoAtaque && ctx.atacante && moeda(state, dono, ctx)) {
       ctx.atacante.dano = hpMax(state, ctx.atacante);
     }
     if (temPassiva(state, inst, 'buscarAoNocauteDanoAtaque') &&
-        dono !== i && ctx.atacante) {
+        koPorDanoAtaque && ctx.atacante) {
       if (p.ia) {
         runActions(state, dono, inst, [{
           tipo: 'buscarNoDeck', max: 1, filtro: {}, destino: 'mao',
@@ -15185,7 +15375,7 @@ function afterAction(state, i, ctx = {}) {
     if (premioExtraEf && dono !== i) valor += premioExtraEf.n;
     // v0.12: Munkidori ex (1 Prêmio a menos se Pecharunt ex em
     // jogo) e Hydreigon ex (1 a mais ao nocautear Básico atacando).
-    if (ctx.atacante && ctx.ataqueIndex >= 0 && dono !== i) {
+    if (ctx.atacante && koPorDanoAtaque) {
       const menosNome = habilidadesDef(state, inst.id)
         .find((h) => /^premioMenosSeNomeEmJogo:/.test(h?.passiva || ''));
       if (menosNome && !habilidadesSuprimidas(state, inst) &&
@@ -15421,16 +15611,19 @@ export function resolvePending(state, valor, choices = {}) {
     const donoAtacante = pend.danoAtacanteDono ?? (1 - pend.jogador);
     const atacante = findPokemon(state.jogadores[donoAtacante],
       pend.danoAtacanteUid) || state.jogadores[donoAtacante].ativo;
-    aplicarDanoNovoAtivo(state, donoAtacante, atacante, {
+    const ctxDanoNovo = {
       danoBase: 0, danoExtra: 0, escolhaIdx: 0,
       ataqueIndex: pend.danoAtaqueIndex ?? 0,
       ignorarEfeitosDefensor: pend.danoIgnorarEfeitos,
       ignorarFraqueza: pend.danoIgnorarFraqueza,
       ignorarResistencia: pend.danoIgnorarResistencia,
-      deAtaque: true,
-    }, pend.danoNovoAtivo);
+      deAtaque: true, danoAtaqueUids: [],
+    };
+    aplicarDanoNovoAtivo(state, donoAtacante, atacante, ctxDanoNovo,
+      pend.danoNovoAtivo);
     const rDano = afterAction(state, donoAtacante,
-      { atacante, deAtaque: true });
+      { atacante, deAtaque: true,
+        danoAtaqueUids: ctxDanoNovo.danoAtaqueUids });
     if (state.pendente || state.fase === 'fim') return rDano;
   }
   if (!state.pendente && state.aguardandoFimTurno) {
@@ -15680,6 +15873,8 @@ function concluirPosCheckup(state, i, r) {
   // KO no turno anterior do oponente: vale só durante este turno.
   state.jogadores[i].koNoUltimoTurnoOponente = false;
   state.jogadores[i].koNomesUltimoTurnoOponente = [];
+  state.jogadores[i].koDanoAtaqueUltimoTurnoOponente = false;
+  state.jogadores[i].koNomesDanoAtaqueUltimoTurnoOponente = [];
   state.jogadores[i].premiosTomadosUltimoTurnoCompleto =
     state.jogadores[i].premiosTomadosNesteTurno || 0;
   state.jogadores[i].premiosTomadosNesteTurno = 0;

@@ -1,5 +1,13 @@
 # PokéTCGuin — histórico de versões
 
+## O que a v0.17.5 traz
+
+- Ho-Oh ex do Ethan: selecionar 1 ou 2 Energias de Fogo da mão e depois um único alvo do Ethan no Banco.
+- me04-082 apagada na mão sem a condição de Prêmios, com regra unificada entre motor, tela e IA.
+- Nocaute só por contadores não dispara efeitos de dano de ataque.
+- Energia contando unidades reais, incluindo dupla e flexível.
+- Levincia perguntando 1 ou 2 e Berry não descartando com prevenção total.
+
 ## O que a v0.17.4 traz
 
 - Correção: sair de uma batalha Lendária aleatória volta para

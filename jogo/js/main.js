@@ -46,7 +46,7 @@ import {
   useAbility, abilityUsable, useAbilityFromHand, useStadium, stadiumUsable,
   discardFossil, isFossil, retreatCost, hpMax as hpMaxMotor, habilidadesDef, attackBlockReason,
   effectDef, ataquesDisponiveis, ferramentasDe, limiteBanco, temMarcador,
-  custoDescartarMaoTreinador, preverDanoAtaque,
+  custoDescartarMaoTreinador, condicaoUsoTreinadorSatisfeita, preverDanoAtaque,
   treinadorSemAlvoEvolucao, treinadorSemAlvoDescarte, treinadorSemAlvoCura,
   treinadorSemAlvoGeral, temPassiva, unidadesEnergiaAnexadas,
   selecaoValidaGruposIndependentes,
@@ -6060,18 +6060,12 @@ function alvosValidos(maoIndex) {
     } else if (effectDef(state, id)?.treinador?.metadePar &&
         !eu.mao.includes(effectDef(state, id).treinador.metadePar)) {
       // Estádio lendário sem a outra metade na mão: apagado.
-    } else if (effectDef(state, id)?.treinador?.condicaoUso === 'ultimaCartaMao' &&
-        eu.mao.length !== 1) {
-      // Gladion: só como última carta da mão.
-    } else if (/^marcadorEmJogo:/.test(
-        effectDef(state, id)?.treinador?.condicaoUso || '') &&
-        ![eu.ativo, ...eu.banco].filter(Boolean).some((a) =>
-          temMarcador(state, a,
-            effectDef(state, id).treinador.condicaoUso.split(':')[1]))) {
-      // Glass Trumpet: só com Tera seu em jogo.
-    } else if (effectDef(state, id)?.treinador?.condicaoUso ===
-        'koUltimoTurnoOponente' && !eu.koNoUltimoTurnoOponente) {
-      // Rust Syndicate Grunt: só após KO no turno anterior do oponente.
+    } else if (!condicaoUsoTreinadorSatisfeita(state, 0, maoIndex,
+        effectDef(state, id))) {
+      // Condição de uso não satisfeita (Gladion última carta, Glass
+      // Trumpet com Tera em jogo, Rust após KO, me04-082 com
+      // oponente até 3 Prêmios...): apagada na mão, mesma regra do
+      // motor.
     } else if (custoDescartarMaoTreinador(effectDef(state, id)) >
         eu.mao.length - 1) {
       // Custo de descarte impagável (Ultra Bola sem outras 2 cartas,

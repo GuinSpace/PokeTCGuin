@@ -3974,7 +3974,7 @@ Object.assign(STRINGS.it, {
   grupoApoiador: 'Aiuto', grupoEstadio: 'Stadio',
 });
 for (const lingua of Object.keys(STRINGS)) {
-  Object.assign(STRINGS[lingua], { version: 'v0.17.4' });
+  Object.assign(STRINGS[lingua], { version: 'v0.17.5' });
 }
 
 // v0.16.1: scroll preservado nos redesenhos da mesma tela, modal
@@ -4620,6 +4620,26 @@ Object.assign(STRINGS.de, {
 });
 Object.assign(STRINGS.it, {
   escolhaMoverEnergiaKOEscolha: '{carta}: scegli fino a {max} Energie da spostare, nell’ordine in cui vanno in Panchina:',
+});
+// Ho-Oh ex do Ethan (sv10-039): primeiro quantas da mão (até max),
+// depois o alvo — o título diz "até", não a quantidade exata.
+Object.assign(STRINGS['pt-BR'], {
+  escolhaEnergiaAnexarAte: 'Escolha até {max} Energia(s) da mão para anexar:',
+});
+Object.assign(STRINGS.en, {
+  escolhaEnergiaAnexarAte: 'Choose up to {max} Energy from your hand to attach:',
+});
+Object.assign(STRINGS.es, {
+  escolhaEnergiaAnexarAte: 'Elige hasta {max} Energía(s) de tu mano para unir:',
+});
+Object.assign(STRINGS.fr, {
+  escolhaEnergiaAnexarAte: 'Choisissez jusqu’à {max} Énergie(s) de votre main à attacher :',
+});
+Object.assign(STRINGS.de, {
+  escolhaEnergiaAnexarAte: 'Wähle bis zu {max} Energie(n) aus deiner Hand zum Anlegen:',
+});
+Object.assign(STRINGS.it, {
+  escolhaEnergiaAnexarAte: 'Scegli fino a {max} Energia/e dalla tua mano da assegnare:',
 });
 
 // ---- auditoria de escolhas 1.8 + seção 2: objeto no sim/não em
