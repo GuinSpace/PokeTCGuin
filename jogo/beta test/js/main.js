@@ -85,9 +85,10 @@ import {
 // principal não tem este módulo nem a tela). Mexem só no save
 // beta, de chaves beta-test — nunca no save oficial.
 import {
-  darMoedasBeta, darPacotesBeta, adicionarCartasBeta,
-  buscarCartasBeta, desbloquearLideresBeta, interpretarIdsBeta,
-  prepararMaoBeta,
+  darMoedasBeta, darPacotesBeta, darPacotesTodasColecoesBeta,
+  adicionarCartasBeta, buscarCartasBeta, desbloquearLideresBeta,
+  interpretarIdsBeta, prepararMaoBeta,
+  prepararColecaoRecomendadoBeta,
 } from './core/beta-test.js';
 // Cenários de batalha teste em meio de partida (snapshot
 // imutável via continuar batalha, sem recompensa/save): só
@@ -150,6 +151,7 @@ import {
   atualizarAutoDeck, duplicarAutoDeck, normalizarTiposAutoDeck,
   deckEditavelAutoMontado, aplicarAutoDeckEditor,
   tiposAutoDeckDisponiveis, formatoAutoDeck,
+  montarRecomendado, ehAutoDeckRecomendado,
 } from './core/autodeck.js';
 
 const app = document.getElementById('app');
@@ -1874,6 +1876,24 @@ function telaBetaTest() {
             value="${esc(betaForm.pacotes)}" ${semCarreira}></label>
         <button type="button" class="botao" id="beta-dar-pacotes"
           ${semCarreira}>Dar pacotes guardados</button>
+        <button type="button" class="botao"
+          id="beta-dar-pacotes-todas" ${semCarreira}>
+          Dar essa quantidade de todas as coleções</button>
+        <p class="meta">O segundo botão dá a quantidade acima de
+          cada coleção com pacote, de uma só vez.</p>
+      </section>
+      <section class="beta-cartao">
+        <h3>Auto-deck Recomendado (teste)</h3>
+        <p class="meta">Adiciona à coleção beta quase um deck
+          competitivo inteiro (1 cópia a menos das cartas que
+          pedem 2+) e Treinadores de outras listas como
+          substitutos. Depois é só ir em Decks, Auto-deck e
+          escolher Recomendado: ele deve reconhecer o arquétipo,
+          mostrar quanto você já tem dele e completar o resto
+          com suas cartas.</p>
+        <button type="button" class="botao"
+          id="beta-preparar-recomendado" ${semCarreira}>
+          Preparar coleção p/ o Recomendado</button>
       </section>
       <section class="beta-cartao">
         <h3>Líderes de ginásio</h3>
@@ -2040,6 +2060,21 @@ function telaBetaTest() {
     (r) => `+${r.adicionados} pacotes de ${
       nomeColecao(r.colecao)} guardados ` +
       `(${r.totalColecao} dessa coleção no total).`));
+  campo('beta-dar-pacotes-todas')?.addEventListener('click',
+    () => aplicar(
+      (d) => darPacotesTodasColecoesBeta(d,
+        colecoesComPacote().map((col) => col.id), betaForm.pacotes),
+      (r) => `+${r.porColecao} pacotes de cada uma das ` +
+        `${r.colecoes} coleções (${r.adicionados} no total) ` +
+        'guardados.'));
+  campo('beta-preparar-recomendado')?.addEventListener('click',
+    () => aplicar(
+      (d) => prepararColecaoRecomendadoBeta(
+        d, decksCompetitivos, catalogs.en),
+      (r) => `Coleção preparada p/ o Recomendado: quase o ` +
+        `deck ${r.arquetipo} + ${r.substitutos} Treinadores ` +
+        `substitutos (${r.totalCopias} cópias adicionadas). ` +
+        'Agora vá em Decks > Auto-deck > Recomendado.'));
   campo('beta-desbloquear-lideres')?.addEventListener('click',
     () => aplicar(
       (d) => desbloquearLideresBeta(d, {
@@ -3429,16 +3464,33 @@ const nomeTiposAutoDeck = (tipos) => (tipos || [])
   .map((tipo) => tr(`tipo_${tipo}`)).join(' + ');
 const nomeAutoDeck = (tipos) => tr('autoDeckNome',
   { tipos: nomeTiposAutoDeck(tipos) });
-
-async function montarESalvarAutoDeck(tipos, formato) {
+// Nome do Recomendado diz o que ele montou: o arquétipo
+// competitivo próximo da coleção, ou o tipo mais forte dele.
+const nomeRecomendado = (montagem) => tr('autoDeckRecomendadoNome', {
+  detalhe: montagem?.arquetipo
+    || nomeTiposAutoDeck(montagem?.tipos),
+});
+const montagemAutoDeckEscolhida = (tipos, formato, recomendado) => {
   const dados = carreiraAtual.dados;
-  const montagem = montarAutoDeck({
-    colecao: dados.colecao, tipos, formato, cardsById: catalogs.en, efeitos,
+  const opcoes = {
+    colecao: dados.colecao, formato, cardsById: catalogs.en, efeitos,
     listasCompetitivas: decksCompetitivos,
-  });
+  };
+  return recomendado
+    ? montarRecomendado(opcoes)
+    : montarAutoDeck({ ...opcoes, tipos });
+};
+
+async function montarESalvarAutoDeck(tipos, formato, recomendado = false) {
+  const dados = carreiraAtual.dados;
+  const montagem = montagemAutoDeckEscolhida(tipos, formato, recomendado);
+  // Recomendado sem deck válido possível não cria deck inválido:
+  // quem chama avisa e o pop-up continua aberto.
+  if (recomendado && !montagem.validacao?.valido) return null;
   const deck = deckAutoMontado(montagem, {
     id: `deck-${Date.now().toString(36)}`,
-    nome: nomeAutoDeck(montagem.tipos),
+    nome: recomendado
+      ? nomeRecomendado(montagem) : nomeAutoDeck(montagem.tipos),
     cardsById: catalogs.en,
   });
   dados.decksCarreira.push(deck);
@@ -3446,13 +3498,19 @@ async function montarESalvarAutoDeck(tipos, formato) {
   return deck;
 }
 
-async function atualizarAutoDeckSalvo(deck, tipos, formato) {
+async function atualizarAutoDeckSalvo(deck, tipos, formato,
+  recomendado = false) {
   const dados = carreiraAtual.dados;
-  const { deck: novo } = atualizarAutoDeck(deck, {
+  const { deck: novo, montagem } = atualizarAutoDeck(deck, {
     colecao: dados.colecao, cardsById: catalogs.en, efeitos,
     listasCompetitivas: decksCompetitivos, tipos, formato,
+    recomendado,
   });
-  novo.nome = nomeAutoDeck(novo.autoDeck.tipos);
+  // Recomendado que não fecha mais deck válido não apaga o deck
+  // atual: nada é gravado e quem chama avisa.
+  if (recomendado && !montagem.validacao?.valido) return null;
+  novo.nome = recomendado
+    ? nomeRecomendado(montagem) : nomeAutoDeck(novo.autoDeck.tipos);
   const i = dados.decksCarreira.findIndex((d) => d.id === deck.id);
   if (i >= 0) dados.decksCarreira[i] = novo;
   // Atualizou e ficou inválido sendo o deck das batalhas: o ativo
@@ -3469,14 +3527,18 @@ async function atualizarAutoDeckSalvo(deck, tipos, formato) {
   return novo;
 }
 
-// Pop-up de escolha de elementos, quatro modos: criar auto-deck
-// não editável (lista de decks), atualizar um auto-deck existente
-// (elementos atuais já selecionados p/ trocar a combinação sem
-// apagar o deck, botão "Atualizar deck"), Novo deck editável
-// (pelo menos 1 elemento monta a lista pelo sistema do auto-deck
-// e abre o editor; nenhum elemento abre lista vazia) e gerar
-// dentro do editor (substitui a lista atual, mantém nome e
-// continua editável). Cancelar não cria nem altera deck nenhum.
+// Pop-up de escolha, quatro modos: criar auto-deck não editável
+// (lista de decks), atualizar um auto-deck existente (escolha
+// atual já selecionada p/ trocar sem apagar o deck, botão
+// "Atualizar deck"), Novo deck editável (pelo menos 1 elemento
+// monta a lista pelo sistema do auto-deck e abre o editor;
+// nenhum elemento abre lista vazia) e gerar dentro do editor
+// (substitui a lista atual, mantém nome e continua editável).
+// Além dos elementos, a opção Recomendado (beta): o jogo monta o
+// melhor deck com a coleção dele no formato escolhido (tipo mais
+// forte ou deck competitivo quase possuído, completando com as
+// cartas dele) e mostra antes o que vai montar. Cancelar não
+// cria nem altera deck nenhum.
 function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
   const atualizando = ehAutoDeck(deckAtualizar);
   const novoEditavel = modo === 'novo';
@@ -3487,7 +3549,8 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
   // elementos que fecham deck com a coleção atual NESTE formato:
   // elemento atual que ficou impossível não aparece nem fica
   // pré-selecionado prendendo o Atualizar — ele escolhe outro ou
-  // fecha sem alterar nada.
+  // fecha sem alterar nada. Auto-deck Recomendado reabre com o
+  // Recomendado selecionado (Atualizar recalcula a recomendação).
   let formato = atualizando
     ? formatoAutoDeck(deckAtualizar, catalogs.en)
     : noEditor && editorDeck
@@ -3500,9 +3563,36 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
       colecao: dados.colecao, formato: f, cardsById: catalogs.en,
       efeitos, listasCompetitivas: decksCompetitivos,
     }));
-  const escolhidos = new Set((atualizando
+  let recomendadoSel = atualizando
+    && ehAutoDeckRecomendado(deckAtualizar);
+  const escolhidos = new Set((atualizando && !recomendadoSel
     ? normalizarTiposAutoDeck(deckAtualizar.autoDeck.tipos) : [])
     .filter((t) => disponiveis(formato).includes(t)));
+  // Prévia do Recomendado por formato, calculada só quando ele
+  // escolhe a opção (montar todos os candidatos custa; o núcleo
+  // guarda em cache, então confirmar depois é instantâneo).
+  const previaPorFormato = {};
+  const previaRecomendado = () => previaPorFormato[formato]
+    || (previaPorFormato[formato] = montarRecomendado({
+      colecao: dados.colecao, formato, cardsById: catalogs.en,
+      efeitos, listasCompetitivas: decksCompetitivos,
+    }));
+  const textoPrevia = (montagem) => {
+    if (!montagem?.validacao?.valido) {
+      return tr('autoDeckRecomendadoSemDeck');
+    }
+    return montagem.arquetipo
+      ? tr('autoDeckRecomendadoPreviaCompetitivo', {
+        arquetipo: montagem.arquetipo,
+        percentual: montagem.posse?.percentual ?? 100,
+      })
+      : tr('autoDeckRecomendadoPreviaTipo', {
+        tipos: nomeTiposAutoDeck(montagem.tipos),
+      });
+  };
+  const podeMontar = () => recomendadoSel
+    ? Boolean(previaRecomendado().validacao?.valido)
+    : escolhidos.size > 0 || novoEditavel;
   const desenhar = () => {
     const tiposVisiveis = disponiveis(formato);
     abrirModal(`<h2>${esc(tr(novoEditavel
@@ -3517,6 +3607,15 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
         data-auto-formato="expandido"
         aria-pressed="${formato === 'expandido'}">${esc(tr('formatExpanded'))}</button>
     </div>
+    <button type="button" id="auto-deck-recomendado"
+      class="botao auto-deck-recomendado${recomendadoSel ? ' selecionado' : ''}"
+      aria-pressed="${recomendadoSel}">
+      <span class="auto-deck-recomendado-titulo">${esc(tr('autoDeckRecomendado'))}</span>
+      <span class="auto-deck-recomendado-descricao">${esc(tr('autoDeckRecomendadoDescricao'))}</span>
+    </button>
+    ${recomendadoSel ? `<p class="auto-deck-previa" role="status">${
+      esc(textoPrevia(previaRecomendado()))}</p>` : ''}
+    <p class="auto-deck-ou">${esc(tr('autoDeckOuElementos'))}</p>
     <div class="auto-deck-tipos">${tiposVisiveis.map((tipo) => `
       <button type="button" class="botao auto-deck-tipo${escolhidos.has(tipo) ? ' selecionado' : ''}"
         data-auto-tipo="${esc(tipo)}"
@@ -3527,7 +3626,7 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
       <button type="button" class="botao" id="auto-deck-fechar">
         ${esc(tr('cancelar'))}</button>
       <button type="button" class="botao destaque" id="auto-deck-montar"
-        ${escolhidos.size || novoEditavel ? '' : 'disabled'}>${esc(tr(atualizando
+        ${podeMontar() ? '' : 'disabled'}>${esc(tr(atualizando
           ? 'autoDeckAtualizar' : 'autoDeckMontar'))}</button>
     </div>`, 'caixa-auto-deck');
     const montar = document.getElementById('auto-deck-montar');
@@ -3542,18 +3641,30 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
         }
         desenhar();
       }));
+    document.getElementById('auto-deck-recomendado')
+      .addEventListener('click', () => {
+        recomendadoSel = true;
+        escolhidos.clear();
+        desenhar();
+      });
     document.querySelectorAll('[data-auto-tipo]').forEach((b) =>
       b.addEventListener('click', () => {
         const tipo = b.dataset.autoTipo;
         if (escolhidos.has(tipo)) escolhidos.delete(tipo);
         else escolhidos.add(tipo);
+        // Escolher elemento desliga o Recomendado (e vice-versa).
+        if (recomendadoSel) {
+          recomendadoSel = false;
+          desenhar();
+          return;
+        }
         b.classList.toggle('selecionado', escolhidos.has(tipo));
         b.setAttribute('aria-pressed', String(escolhidos.has(tipo)));
-        montar.disabled = !escolhidos.size && !novoEditavel;
+        montar.disabled = !podeMontar();
       }));
     document.getElementById('auto-deck-fechar').onclick = fecharModal;
     montar.onclick = async () => {
-      if (!escolhidos.size && !novoEditavel) return;
+      if (!podeMontar()) return;
       montar.disabled = true;
       const tipos = TIPOS_AUTO_DECK.filter((t) => escolhidos.has(t));
       if (novoEditavel || noEditor) {
@@ -3568,27 +3679,22 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
             ordem: 'padrao',
           };
         } else filtrosEditor.formato = formato;
+        const montagem = (recomendadoSel || tipos.length)
+          ? montagemAutoDeckEscolhida(tipos, formato, recomendadoSel)
+          : null;
         if (novoEditavel) {
-          editorDeck = tipos.length
-            ? normalizarAutoDeck(deckEditavelAutoMontado(
-              montarAutoDeck({
-                colecao: dados.colecao, tipos, formato,
-                cardsById: catalogs.en, efeitos,
-                listasCompetitivas: decksCompetitivos,
-              }), {
-                nome: nomeAutoDeck(tipos), cardsById: catalogs.en,
-              }))
+          editorDeck = montagem
+            ? normalizarAutoDeck(deckEditavelAutoMontado(montagem, {
+              nome: recomendadoSel
+                ? nomeRecomendado(montagem) : nomeAutoDeck(tipos),
+              cardsById: catalogs.en,
+            }))
             : normalizarAutoDeck({ id: null, nome: '', cartas: [] });
           editorDeckOriginal = normalizarAutoDeck(
             { id: null, nome: '', cartas: [] });
         } else {
           editorDeck = normalizarAutoDeck(aplicarAutoDeckEditor(
-            editorDeck,
-            montarAutoDeck({
-              colecao: dados.colecao, tipos, formato,
-              cardsById: catalogs.en, efeitos,
-              listasCompetitivas: decksCompetitivos,
-            }), catalogs.en));
+            editorDeck, montagem, catalogs.en));
         }
         fecharModal();
         // No editor redesenha a mesma tela (gaveta do celular não
@@ -3600,15 +3706,27 @@ function abrirModalAutoDeck(deckAtualizar = null, modo = 'auto') {
         return;
       }
       if (atualizando) {
-        // Mesmo deck, combinação/formato novos (id mantido); a tela
+        // Mesmo deck, escolha/formato novos (id mantido); a tela
         // de onde veio volta como estava (leitura continua nela).
-        await atualizarAutoDeckSalvo(deckAtualizar, tipos, formato);
+        const atualizado = await atualizarAutoDeckSalvo(
+          deckAtualizar, tipos, formato, recomendadoSel);
+        if (!atualizado) {
+          montar.disabled = false;
+          mostrarFeedback(tr('autoDeckRecomendadoSemDeck'));
+          return;
+        }
         fecharModal();
         telaDecks();
         mostrarFeedback(tr('autoDeckAtualizado'));
         return;
       }
-      await montarESalvarAutoDeck(tipos, formato);
+      const criado = await montarESalvarAutoDeck(
+        tipos, formato, recomendadoSel);
+      if (!criado) {
+        montar.disabled = false;
+        mostrarFeedback(tr('autoDeckRecomendadoSemDeck'));
+        return;
+      }
       fecharModal();
       // Criar mantém na tela de decks: não abre a leitura do
       // auto-deck novo (Ver continua abrindo quando ele quiser).

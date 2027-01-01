@@ -294,6 +294,11 @@ function normalizarDecksCarreira(decks) {
         if (!['padrao', 'expandido'].includes(saida.autoDeck.formato)) {
           delete saida.autoDeck.formato;
         }
+        // Recomendado (beta): só o true vale; qualquer outra
+        // coisa volta a ser auto-deck de elementos.
+        if (saida.autoDeck.recomendado !== true) {
+          delete saida.autoDeck.recomendado;
+        }
       } else delete saida.autoDeck;
     }
     return saida;

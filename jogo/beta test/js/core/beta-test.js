@@ -341,3 +341,72 @@ export function prepararMaoBeta(state, idsPedidos, ehBasico) {
   }
   return resultado;
 }
+
+// Dar a mesma quantidade de pacotes guardados de TODAS as
+// coleções de uma vez (além dos pacotes de uma coleção só):
+// colecoesIds é a lista de coleções com pacote da tela, sem
+// repetição. Quantidade inválida ou lista vazia = null, nada
+// muda. O teto por coleção é o mesmo de darPacotesBeta.
+export function darPacotesTodasColecoesBeta(dados, colecoesIds, valor) {
+  const qtd = quantidadeBeta(valor, MAX_PACOTES_BETA);
+  const ids = [...new Set((Array.isArray(colecoesIds)
+    ? colecoesIds : [])
+    .filter((id) => typeof id === 'string' && id.trim()))];
+  if (!ehObjeto(dados) || !qtd || !ids.length) return null;
+  let adicionados = 0;
+  for (const id of ids) {
+    const r = darPacotesBeta(dados, id, qtd);
+    if (r) adicionados += r.adicionados;
+  }
+  if (!adicionados) return null;
+  return { colecoes: ids.length, porColecao: qtd, adicionados };
+}
+
+// Preparar a coleção beta p/ testar o auto-deck Recomendado:
+// entra quase um deck competitivo inteiro (a primeira lista da
+// biblioteca com todas as cartas no catálogo, 1 cópia a menos
+// de cada carta que pede 2+) mais Treinadores de outras listas
+// como substitutos viáveis — o Recomendado tem que reconhecer o
+// arquétipo, mostrar a posse parcial e completar o que falta
+// com essas cartas. Só adiciona à coleção beta (nunca remove);
+// rodar de novo só completa o que faltar p/ esse estado.
+export function prepararColecaoRecomendadoBeta(
+  dados, listas, cardsById = {}) {
+  if (!ehObjeto(dados) || !Array.isArray(listas)) return null;
+  const ehBasica = (id) => /^mee-00[1-8]$/.test(id);
+  const lista = listas.find((l) => Array.isArray(l?.cartas)
+    && l.cartas.reduce((soma, e) => soma + (e.quantidade || 0), 0) === 60
+    && l.cartas.every((e) => ehBasica(e.id) || cardsById[e.id]));
+  if (!lista) return null;
+  const itens = [];
+  const naLista = new Set();
+  for (const e of lista.cartas) {
+    if (ehBasica(e.id)) continue;
+    naLista.add(e.id);
+    itens.push({
+      id: e.id,
+      quantidade: Math.max(1, (e.quantidade || 1) - 1),
+    });
+  }
+  // Substitutos: Treinadores das outras listas (2 cópias, até 40
+  // nomes, ordem da biblioteca) que não estão na lista escolhida.
+  const substitutos = new Set();
+  for (const outra of listas) {
+    if (outra === lista || substitutos.size >= 40) continue;
+    for (const e of outra?.cartas || []) {
+      if (substitutos.size >= 40) break;
+      const card = cardsById[e.id];
+      if (card?.category !== 'Trainer' || naLista.has(e.id)
+        || substitutos.has(e.id)) continue;
+      substitutos.add(e.id);
+      itens.push({ id: e.id, quantidade: 2 });
+    }
+  }
+  const r = adicionarCartasBeta(dados, itens, cardsById);
+  if (!r?.totalCopias) return null;
+  return {
+    arquetipo: lista.arquetipo || lista.id || 'competitivo',
+    totalCopias: r.totalCopias,
+    substitutos: substitutos.size,
+  };
+}

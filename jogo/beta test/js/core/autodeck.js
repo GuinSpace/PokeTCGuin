@@ -405,6 +405,7 @@ function montarAutoDeckSemCache({
       tiposEnergia,
       validacao: validateDeck([], { cardsById: cardsById || {} }),
       origem: 'generico', arquetipo: null, forca: 0,
+      fidelidade: null, posse: null, substituicoes: [], listaId: null,
     };
   }
   // Genérico estrito no elemento: Pokémon de outro tipo nem entra
@@ -472,6 +473,8 @@ function montarAutoDeckSemCache({
     validacao: generico.validacao,
     origem: 'generico',
     arquetipo: null,
+    fidelidade: null, posse: null, substituicoes: [],
+    listaId: null,
     forca: avaliarDeck(generico.cartas, { cardsById, efeitos }).pontos,
   };
   const listas = (listasCompetitivas || []).filter((lista) =>
@@ -539,6 +542,10 @@ function montarAutoDeckSemCache({
           validacao: candidato.validacao,
           origem: 'competitivo',
           arquetipo: candidato.arquetipo || null,
+          fidelidade: candidato.fidelidade ?? null,
+          posse: candidato.posse || null,
+          substituicoes: candidato.substituicoes || [],
+          listaId: candidato.listaId || null,
           forca,
         };
       }
@@ -563,6 +570,7 @@ function montarAutoDeckSemCache({
       tiposEnergia,
       validacao: validateDeck([], { cardsById }),
       origem: 'generico', arquetipo: null, forca: 0,
+      fidelidade: null, posse: null, substituicoes: [], listaId: null,
     };
   }
   const selo = deckBadge(melhor.cartas, cardsById).selo;
@@ -664,6 +672,11 @@ export function deckAutoMontado(montagem, {
     autoDeck: {
       tipos: normalizarTiposAutoDeck(montagem?.tipos),
       formato: normalizarFormatoAutoDeck(montagem?.formato),
+      // Recomendado (beta): Atualizar recalcula a recomendação
+      // com a coleção do momento, em vez de remontar só os tipos
+      // dominantes gravados. Campo aditivo; sem ele, auto-deck
+      // de elementos de sempre.
+      ...(montagem?.recomendado ? { recomendado: true } : {}),
     },
   };
 }
@@ -673,15 +686,27 @@ export function deckAutoMontado(montagem, {
 // deck), mantendo o id. O nome acompanha a combinação nova em
 // quem chama. Devolve deck novo, sem mutar o antigo — cancelar o
 // pop-up nem chega aqui, então o deck atual fica intacto.
+export function ehAutoDeckRecomendado(deck) {
+  return ehAutoDeck(deck) && deck.autoDeck.recomendado === true;
+}
+
 export function atualizarAutoDeck(deck, opcoes = {}) {
   // tipos: [] explícito é "nenhum" (montagem vazia/inválida), não
   // "usa os atuais" — só a ausência do campo herda os do deck.
+  // recomendado explícito manda; sem ele e sem tipos, um
+  // auto-deck Recomendado continua Recomendado ao atualizar.
+  const recomendado = opcoes.recomendado === true
+    || (opcoes.recomendado === undefined
+      && !Array.isArray(opcoes.tipos)
+      && deck?.autoDeck?.recomendado === true);
   const tipos = normalizarTiposAutoDeck(
     Array.isArray(opcoes.tipos) ? opcoes.tipos : deck?.autoDeck?.tipos);
   const formato = opcoes.formato
     ? normalizarFormatoAutoDeck(opcoes.formato)
     : formatoAutoDeck(deck, opcoes.cardsById || {});
-  const montagem = montarAutoDeck({ ...opcoes, tipos, formato });
+  const montagem = recomendado
+    ? montarRecomendado({ ...opcoes, formato })
+    : montarAutoDeck({ ...opcoes, tipos, formato });
   const novo = deckAutoMontado(montagem, {
     id: deck?.id || null,
     nome: deck?.nome || '',
@@ -728,4 +753,219 @@ export function duplicarAutoDeck(deck, novoId) {
   copia.nome = `${deck?.nome || 'Auto-deck'} (2)`;
   delete copia.autoDeck;
   return copia;
+}
+
+// ---------- Recomendado (beta) ----------
+// Além de escolher elementos: o jogo recomenda o melhor deck que
+// dá p/ montar com a coleção dele no formato escolhido. Concorrem:
+// - um auto-deck por elemento disponível (tipo mais forte que ele
+//   possui, já com o molde competitivo daquele elemento quando
+//   ele tem boa parte da lista — montarAutoDeck de sempre);
+// - o molde competitivo mais próximo que ele possui entre TODAS
+//   as listas (fidelidade/posse), com substituições viáveis da
+//   coleção p/ o que falta — esse candidato também resgata quem
+//   tem quase um deck competitivo mas nenhum elemento com
+//   Básicos suficientes p/ ser oferecido.
+// Só entra candidato válido de 60 cartas, legal no formato, só
+// com carta da coleção + Energia Básica grátis e linha evolutiva
+// completa. Pontuação: força avaliada (competitivo já com o
+// desconto de infidelidade de sempre) + bônus de fidelidade
+// (180 x fidelidade^2: lista inteira +180, 75% +101, 50% +45) —
+// a consistência da lista real não aparece na força bruta, que
+// premia empilhar ex/Mega (mesma razão da regra d2). Empate:
+// maior fidelidade, maior força, ordem dos elementos/arquétipo.
+// Sem candidato válido, devolve montagem vazia/inválida (a tela
+// avisa e não cria deck) em vez de inventar carta.
+export const BONUS_FIDELIDADE_RECOMENDADO = 180;
+
+export function pontuacaoRecomendado({ forca = 0, fidelidade = null } = {}) {
+  const f = Number.isFinite(fidelidade) ? fidelidade : 0;
+  return Math.round((forca + BONUS_FIDELIDADE_RECOMENDADO * f * f) * 10) / 10;
+}
+
+// Tipos dominantes de um deck (p/ nome e p/ gravar no autoDeck):
+// Pokémon por cópias, sem Incolor (apoio); o segundo tipo só
+// entra se tiver pelo menos 25% das cópias de Pokémon. Deck só
+// Incolor devolve ['Colorless'].
+export function tiposDominantesDeck(cartas, cardsById = {}) {
+  const copias = new Map();
+  let pokemon = 0;
+  for (const e of cartas || []) {
+    const card = cardsById[e.id];
+    if (card?.category !== 'Pokemon') continue;
+    pokemon += e.quantidade;
+    for (const t of (card.types || [])
+      .map((x) => canonicalEnergyType(x)).filter(Boolean)) {
+      if (t === 'Colorless') continue;
+      copias.set(t, (copias.get(t) || 0) + e.quantidade);
+    }
+  }
+  const ordenados = [...copias.entries()]
+    .sort((a, b) => b[1] - a[1]
+      || TIPOS_AUTO_DECK.indexOf(a[0]) - TIPOS_AUTO_DECK.indexOf(b[0]));
+  if (!ordenados.length) return pokemon ? ['Colorless'] : [];
+  const tipos = [ordenados[0][0]];
+  if (ordenados[1] && pokemon
+    && ordenados[1][1] / pokemon >= 0.25) tipos.push(ordenados[1][0]);
+  return tipos;
+}
+
+function linhaEvolutivaCompleta(cartas, cardsById) {
+  return (cartas || []).every((e) => {
+    const ancestral = cardsById[e.id]?.evolveFrom;
+    if (!ancestral) return true;
+    const copias = (cartas || [])
+      .filter((x) => cardsById[x.id]?.name === ancestral)
+      .reduce((soma, x) => soma + x.quantidade, 0);
+    return copias >= e.quantidade;
+  });
+}
+
+const cacheRecomendado = new WeakMap();
+export function montarRecomendado(opcoes = {}) {
+  const {
+    colecao = {}, formato = 'padrao', cardsById = null,
+    efeitos = null, listasCompetitivas = [],
+  } = opcoes;
+  if (!cardsById || typeof cardsById !== 'object') {
+    return montarRecomendadoSemCache(opcoes);
+  }
+  let porEfeitos = cacheRecomendado.get(cardsById);
+  if (!porEfeitos) {
+    porEfeitos = new WeakMap();
+    cacheRecomendado.set(cardsById, porEfeitos);
+  }
+  const chaveEfeitos = efeitos && typeof efeitos === 'object'
+    ? efeitos : SEM_EFEITOS_AUTO;
+  let porListas = porEfeitos.get(chaveEfeitos);
+  if (!porListas) {
+    porListas = new WeakMap();
+    porEfeitos.set(chaveEfeitos, porListas);
+  }
+  const chaveListas = Array.isArray(listasCompetitivas)
+    && listasCompetitivas.length ? listasCompetitivas : SEM_LISTAS_AUTO;
+  let porAssinatura = porListas.get(chaveListas);
+  if (!porAssinatura) {
+    porAssinatura = new Map();
+    porListas.set(chaveListas, porAssinatura);
+  }
+  const assinatura = [
+    normalizarFormatoAutoDeck(formato),
+    Object.keys(colecao || {}).sort()
+      .map((id) => `${id}:${collectionCount(colecao, id)}`).join(','),
+  ].join('#');
+  const pronto = porAssinatura.get(assinatura);
+  if (pronto) return structuredClone(pronto);
+  const montagem = montarRecomendadoSemCache(opcoes);
+  if (porAssinatura.size > 16) porAssinatura.clear();
+  porAssinatura.set(assinatura, structuredClone(montagem));
+  return montagem;
+}
+
+function montarRecomendadoSemCache({
+  colecao = {}, formato = 'padrao', cardsById = null,
+  efeitos = null, listasCompetitivas = [],
+} = {}) {
+  const formatoPedido = normalizarFormatoAutoDeck(formato);
+  const vazio = {
+    cartas: [], total: 0, tipos: [], formato: formatoPedido,
+    formatoEfetivo: formatoPedido, tiposEnergia: [],
+    validacao: validateDeck([], { cardsById: cardsById || {} }),
+    origem: 'generico', arquetipo: null, forca: 0,
+    fidelidade: null, posse: null, substituicoes: [], listaId: null,
+    recomendado: true, pontuacao: 0, alternativas: [],
+  };
+  if (!cardsById || !Object.keys(cardsById).length) return vazio;
+  const candidatos = [];
+  const registrar = (montagem, via) => {
+    if (!montagem?.validacao?.valido || montagem.total !== 60) return;
+    if (!cartasNoFormato(montagem.cartas, cardsById, formatoPedido)) return;
+    if (!linhaEvolutivaCompleta(montagem.cartas, cardsById)) return;
+    candidatos.push({
+      ...montagem, via,
+      pontuacao: pontuacaoRecomendado(montagem),
+    });
+  };
+  // Um por elemento disponível (mesma trava de oferta do pop-up:
+  // Básicos utilizáveis suficientes e deck válido de verdade).
+  for (const tipo of tiposAutoDeckDisponiveis({
+    colecao, formato: formatoPedido, cardsById, efeitos,
+    listasCompetitivas,
+  })) {
+    registrar(montarAutoDeck({
+      colecao, tipos: [tipo], formato: formatoPedido, cardsById,
+      efeitos, listasCompetitivas,
+    }), 'tipo');
+  }
+  // Molde competitivo mais próximo entre todas as listas legais
+  // no formato, substituições só da coleção dele no formato.
+  const colecaoFormato = colecaoNoFormato(colecao, cardsById,
+    formatoPedido);
+  const listas = (listasCompetitivas || []).filter((lista) =>
+    lista?.cartas?.length
+    && cartasNoFormato(lista.cartas, cardsById, formatoPedido));
+  if (listas.length) {
+    const candidato = montarDeckCompetitivoRival({
+      inventario: colecaoFormato, tipo: null, cardsById, efeitos,
+      listasCompetitivas: listas,
+    });
+    if (candidato
+      && candidato.fidelidade >= FIDELIDADE_MINIMA_COMPETITIVO_RIVAL) {
+      const bonusColocacao = candidato.colocacao
+        ? Math.max(0, 4 * (17 - Math.min(16, candidato.colocacao)) / 16)
+        : 0;
+      const forca = avaliarDeck(candidato.cartas,
+        { cardsById, efeitos }).pontos
+        - Math.round(420 * Math.pow(1 - candidato.fidelidade, 1.5))
+        + bonusColocacao;
+      registrar({
+        cartas: candidato.cartas, total: candidato.total,
+        validacao: candidato.validacao, origem: 'competitivo',
+        arquetipo: candidato.arquetipo || null,
+        fidelidade: candidato.fidelidade, posse: candidato.posse,
+        substituicoes: candidato.substituicoes || [],
+        listaId: candidato.listaId || null,
+        tipos: tiposDominantesDeck(candidato.cartas, cardsById),
+        tiposEnergia: candidato.tiposEnergia || [],
+        formato: formatoPedido, forca,
+      }, 'competitivo');
+    }
+  }
+  if (!candidatos.length) return vazio;
+  // Mesmo deck vindo por dois caminhos (elemento e molde direto)
+  // conta uma vez, pelo caminho de maior pontuação.
+  const porAssinaturaDeck = new Map();
+  for (const c of candidatos) {
+    const chave = [...c.cartas]
+      .sort((a, b) => a.id.localeCompare(b.id))
+      .map((e) => `${e.id}:${e.quantidade}`).join(',');
+    const atual = porAssinaturaDeck.get(chave);
+    if (!atual || c.pontuacao > atual.pontuacao) {
+      porAssinaturaDeck.set(chave, c);
+    }
+  }
+  const ordenados = [...porAssinaturaDeck.values()].sort((a, b) =>
+    b.pontuacao - a.pontuacao
+    || (b.fidelidade || 0) - (a.fidelidade || 0)
+    || b.forca - a.forca
+    || String(a.arquetipo || a.tipos?.[0] || '')
+      .localeCompare(String(b.arquetipo || b.tipos?.[0] || '')));
+  const melhor = ordenados[0];
+  const selo = deckBadge(melhor.cartas, cardsById).selo;
+  return {
+    ...melhor,
+    tipos: normalizarTiposAutoDeck(melhor.tipos).length
+      ? normalizarTiposAutoDeck(melhor.tipos)
+      : tiposDominantesDeck(melhor.cartas, cardsById),
+    formato: formatoPedido,
+    formatoEfetivo: selo === 'expandido' ? 'expandido' : 'padrao',
+    recomendado: true,
+    alternativas: ordenados.slice(0, 5).map((c) => ({
+      via: c.via, origem: c.origem, tipos: c.tipos,
+      arquetipo: c.arquetipo, forca: Math.round(c.forca),
+      fidelidade: c.fidelidade,
+      possePercentual: c.posse?.percentual ?? null,
+      pontuacao: c.pontuacao,
+    })),
+  };
 }

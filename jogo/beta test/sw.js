@@ -4,7 +4,7 @@
 // mora no armazenamento local (platform.js) e no executável
 // Windows continua na pasta save/ ao lado do Jogo.exe — as rotas
 // /api/ do shell local nunca são cacheadas nem interceptadas.
-const CACHE = 'beta-test-poketcguin-v0.17.4-beta';
+const CACHE = 'beta-test-poketcguin-v0.17.4-beta3';
 // Versão que o SW anuncia ao ativar (main.js recarrega a página
 // antiga uma vez por versão nova — ver registrarServiceWorker).
 const VERSAO = CACHE.replace('beta-test-poketcguin-', '');
